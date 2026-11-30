@@ -385,7 +385,7 @@ def steam(out):
             key = PBKDF2HMAC(algorithm=hashes.SHA1(), length=32, salt=salt, iterations=50000).derive(passkey)
             padder = padding.PKCS7(128).padder()
             data = padder.update(json.dumps(mafile(name, steamid)).encode()) + padder.finalize()
-            enc = Cipher(algorithms.AES(key), modes.CBC(iv)).encryptor()
+            enc = Cipher(algorithms.AES(key), modes.CBC(iv)).encryptor()  # nosemgrep: crypto-mode-without-authentication (test fixture: Steam Desktop Authenticator encrypts maFiles with AES-CBC, so the importer test needs that exact format)
             body = base64.b64encode(enc.update(data) + enc.finalize()).decode()
             filename = steamid + ".maFile"
             info = zipfile.ZipInfo("maFiles/" + filename, date_time=(2026, 10, 18, 0, 0, 0))
