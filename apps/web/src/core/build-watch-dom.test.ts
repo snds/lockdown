@@ -2,7 +2,9 @@ import { RELOADED_KEY } from "./build-watch"
 import { holdReload, pageAtRest, pageBuild, reloadHolds, resetBuildWatchForTests, startBuildWatch } from "./build-watch-dom"
 
 function page(html: string) {
-  document.body.innerHTML = html
+  // Parsed apart from the live page, then moved in: no innerHTML on the document under test.
+  const parsed = new DOMParser().parseFromString(html, "text/html")
+  document.body.replaceChildren(...Array.from(parsed.body.childNodes))
 }
 
 afterEach(() => {

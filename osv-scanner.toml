@@ -1,0 +1,6 @@
+# osv-scanner ignores. Each entry needs a reason, an owner and an expiry.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-02-28
+reason = "curve25519-dalek 4.1.3 via opaque-ke 4.0.1 / voprf 0.5.0 (pin ^4, no 4.x fix). Bug is AVX-512 backend only; Lockdown builds on stable with no backend override. 5.x bumped to fixed 5.1.0. Approved by Sean 2026-11-30; owner Sean. Same waiver in deny.toml."

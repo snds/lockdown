@@ -29,6 +29,14 @@ ignore = [
     # today). D379, audit item.
     { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via elliptic-curve 0.13 traits only; OPAQUE runs on Ristretto255 (dalek), no crypto-bigint arithmetic on secrets" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: merged into zbus 6; same path" },
+    # curve25519-dalek's AVX-512 backend can compute a wrong scalar
+    # multiplication on an attacker-chosen point. 5.x is bumped to the fixed
+    # 5.1.0; 4.1.3 stays because opaque-ke 4.0.1 and voprf 0.5.0 pin ^4 and no
+    # 4.x fix exists. Lockdown builds on stable with no backend override, so
+    # 4.1.3 runs its AVX2/serial backend, never AVX-512. Waiver approved by
+    # Sean 2026-11-30; owner Sean; expires 2027-02-28 (remove sooner if
+    # opaque-ke ships on dalek 5).
+    { id = "RUSTSEC-2026-0620", reason = "dalek 4.1.3 via opaque-ke/voprf; AVX-512 backend never built (stable, no override). Owner Sean, expires 2027-02-28" },
 ]
 
 [licenses]

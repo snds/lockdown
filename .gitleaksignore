@@ -1,0 +1,81 @@
+# Findings checked by hand and found to be test or demo values, never real credentials.
+# Each group says why. A real secret is never listed here: it is revoked and rotated instead.
+
+# A worked TOTP example in the README (audit 2026-11-30).
+33013cfc0e6ccf84d31a1a5c4ca9057298c2e51f:README.md:generic-api-key:58
+
+# Design screenshots: a made-up vault for the capture fixture (audit 2026-11-30).
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/commands.ts:generic-api-key:73
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:generic-api-key:393
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:generic-api-key:394
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:generic-api-key:642
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:generic-api-key:655
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:generic-api-key:688
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:private-key:611
+44d159114283177d550225364e41fc20445c58d5:design/capture/src/fixture/seed.ts:private-key:626
+871f71f55d1fd355bb5f9cb85bb816659b2046af:design/capture/src/fixture/commands.ts:generic-api-key:90
+
+# Desktop tests: made-up Secret Keys for the first-run and recovery screens (audit 2026-11-30).
+871f71f55d1fd355bb5f9cb85bb816659b2046af:apps/desktop/src/test/fake-first-run.ts:generic-api-key:45
+bfb8110f90a0f4d8a0e372b8dd62e13f0e06cc86:apps/desktop/src/features/status/once-page.test.tsx:generic-api-key:18
+bfb8110f90a0f4d8a0e372b8dd62e13f0e06cc86:apps/desktop/src/features/status/once-page.test.tsx:generic-api-key:9
+dd50db068ff2d0722f9094dddc3f4cdec140eac9:apps/desktop/src/features/recovery/recovery-view.test.tsx:generic-api-key:29
+
+# Import and export tests: made-up passwords, TOTP seeds, Steam and age keys in fixtures and test modules (audit 2026-11-30).
+2924f221e2b82144913a02bb436374afa7e2967d:crates/cxf/src/convert.rs:generic-api-key:722
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/src/import/steam.rs:generic-api-key:330
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/src/import/steam.rs:generic-api-key:371
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/2fas-plain.2fas:generic-api-key:24
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/2fas-plain.2fas:generic-api-key:5
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/aegis-encrypted.json:generic-api-key:17
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/aegis-plain.json:generic-api-key:19
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/aegis-plain.json:generic-api-key:36
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/aegis-plain.json:generic-api-key:51
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/age-reference.key:age-secret-key:1
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/src/make-age-fixtures.py:age-secret-key:26
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/steam-app-v2.json:generic-api-key:4
+307d003b6ffaf54a71e0a9b2883c856534e9abcd:crates/cxf/tests/fixtures/steam.maFile:generic-api-key:1
+3c03e911f272a7049c81c9abd7932cd711106e43:crates/cxf/src/convert.rs:generic-api-key:435
+dd7f0452d81346ae6f33e34d7798691974ebf7a1:crates/cxf/src/kdbx_out.rs:private-key:32
+dd7f0452d81346ae6f33e34d7798691974ebf7a1:crates/cxf/tests/fixtures/lastpass.csv:generic-api-key:16
+e84830d41c8510eee579b4030cc2db77cc230dd9:crates/cxf/src/convert.rs:generic-api-key:1223
+
+# Plan docs: wording that names keys, no value (audit 2026-11-30).
+92dd3c4e532072caf6efeb20d85d3156b7e385b7:docs/plan/decisions.md:generic-api-key:143
+dd7f0452d81346ae6f33e34d7798691974ebf7a1:docs/plan/14-import-export.md:generic-api-key:91
+
+# Recovery kit test module: a made-up Secret Key (audit 2026-11-30).
+335e87f182dee913a37e4972327575ee3d2627eb:crates/app/src/kit_pdf.rs:generic-api-key:510
+
+# Security Center test: a made-up TOTP seed (audit 2026-11-30).
+a3ca4f8207a6b97e3d56ea4abfa443731d3a9a92:crates/app/tests/security_center.rs:generic-api-key:236
+
+# Test module: a made-up TOTP seed (audit 2026-11-30).
+e84830d41c8510eee579b4030cc2db77cc230dd9:crates/vault/src/compose.rs:generic-api-key:1838
+
+# Test module: a made-up server key (audit 2026-11-30).
+871f71f55d1fd355bb5f9cb85bb816659b2046af:crates/policy/src/managed.rs:generic-api-key:149
+
+# The demo pack: generated items for QA, never a real account; never in a release build (audit 2026-11-30).
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:1143
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:1195
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:1937
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:1957
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:1974
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:525
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6000
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6020
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6040
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6060
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6080
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6100
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6120
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:generic-api-key:6140
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/demo/default-pack.json:private-key:2224
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/examples/make-default-pack.rs:generic-api-key:1238
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/examples/make-default-pack.rs:private-key:765
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/src/demo/fresh.rs:private-key:161
+e10f43a8fcb376e87aa557767c637f97685eb917:crates/devtools/src/demo/fresh.rs:private-key:67
+
+# The extension public key that fixes its ID; public by design (audit 2026-11-30).
+accf2cbc716692ac70fefcdbfed30c31ae2e90f7:extension/manifest.base.json:generic-api-key:26

@@ -93,7 +93,9 @@ jobs:
       real: ${{ steps.meta.outputs.real }}
       publish: ${{ steps.meta.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: meta
         name: Read the version; check every manifest agrees; stamp the main channel's
         run: |
@@ -146,7 +148,9 @@ jobs:
       SOURCE_DATE_EPOCH: ${{ needs.meta.outputs.epoch }}
       LOCKDOWN_DEVTOOLS: ${{ needs.meta.outputs.real == 'true' && 'off' || 'on' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python3 packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
@@ -161,12 +165,12 @@ jobs:
           # What the Flatpak job packs: the same release binaries.
           cp build/stage/* stage/
           ls -la out stage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-packages
           path: out/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-flatpak-stage
           path: stage/*
@@ -192,8 +196,10 @@ jobs:
             kind: rpm
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: linux-packages
           path: pkgs
@@ -228,8 +234,10 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47@sha256:8ac0732eb12cfdaa9a12c083718c3809fb5ae95af6d67bc182ef7140da69caec
       options: --privileged
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: linux-flatpak-stage
           path: stage
@@ -256,7 +264,7 @@ jobs:
       # the host-side wrapper (docs/plan/29-release-polish.md §3).
       - name: A browser reaches the app inside the Flatpak
         run: sh packaging/flatpak/browser-test.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-flatpak
           path: lockdown-*.flatpak
@@ -282,23 +290,27 @@ jobs:
       HAVE_SELFSIGNED: ${{ secrets.MACOS_SELFSIGNED_CERTIFICATE != '' && (needs.meta.outputs.publish == 'true' || needs.meta.outputs.real == 'true') }}
       LOCKDOWN_DEVTOOLS: ${{ needs.meta.outputs.real == 'true' && 'off' || 'on' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python3 packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-macos
-      - uses: pnpm/action-setup@v4
+          lookup-only: true
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: apps/desktop/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: pnpm
+          # No package cache in a release: a poisoned cache would end up in what's published.
+          package-manager-cache: false
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install
         working-directory: apps/desktop
@@ -449,12 +461,12 @@ jobs:
             ls -la updater
           fi
           rm -f "$RUNNER_TEMP/throwaway-updater.key"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-universal
           path: out/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: needs.meta.outputs.real != 'true'
         with:
           name: updater-macos
@@ -478,18 +490,21 @@ jobs:
       HAVE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAVE_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python3 packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
       - name: Remapped paths (no runner path in the binary)
         run: echo "RUSTFLAGS=--remap-path-prefix=$GITHUB_WORKSPACE=/lockdown --remap-path-prefix=$HOME/.cargo=/cargo" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-macos-cli
+          lookup-only: true
       - name: Build (both architectures, lipo)
         run: packaging/macos-cli/build.sh out
       - name: The developer tools and legacy-install are never in it
@@ -537,7 +552,7 @@ jobs:
           cmp out/lockdown unpacked/lockdown-*-macos-universal/lockdown
           codesign --verify --strict unpacked/lockdown-*-macos-universal/lockdown
           ls -la release unpacked/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-cli
           path: release/*
@@ -559,21 +574,25 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-windows
-      - uses: pnpm/action-setup@v4
+          lookup-only: true
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: apps/desktop/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: pnpm
+          # No package cache in a release: a poisoned cache would end up in what's published.
+          package-manager-cache: false
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install
         working-directory: apps/desktop
@@ -667,12 +686,12 @@ jobs:
           fi
           rm -f "$RUNNER_TEMP/throwaway-updater.key"
           ls -la out/release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-installers
           path: out/release/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: needs.meta.outputs.real != 'true'
         with:
           name: updater-windows
@@ -693,20 +712,23 @@ jobs:
       run:
         working-directory: extension
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: wasm-bindgen-cli@0.2.129
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: extension/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: pnpm
+          # No package cache in a release: a poisoned cache would end up in what's published.
+          package-manager-cache: false
           cache-dependency-path: extension/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:wasm
@@ -718,7 +740,7 @@ jobs:
         run: |
           git -C .. archive --format=zip -o "extension/dist/packages/lockdown-extension-source-${{ needs.meta.outputs.version }}.zip" HEAD \
             extension crates Cargo.toml Cargo.lock rust-toolchain.toml LICENSE NOTICE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: extension-packages
           path: extension/dist/packages/*.zip
@@ -735,19 +757,22 @@ jobs:
     env:
       SOURCE_DATE_EPOCH: ${{ needs.meta.outputs.epoch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python3 packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: apps/web/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          cache: pnpm
+          # No package cache in a release: a poisoned cache would end up in what's published.
+          package-manager-cache: false
           cache-dependency-path: apps/web/pnpm-lock.yaml
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: The web vault the image serves (its core built in the pinned image)
         run: |
           packaging/repro/build-web.sh
@@ -772,7 +797,7 @@ jobs:
             -C out -cf - lockdown-server lockdown | gzip -n -9 > "release/lockdown-$v-x86_64-linux.tar.gz"
           cp out/lockdown-server-image.oci.tar "release/lockdown-server-$v-image.oci.tar"
           ls -la release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server
           path: release/*
@@ -806,7 +831,7 @@ jobs:
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: server
           path: dist
@@ -839,7 +864,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "::notice::published $image:$VERSION and $image:main ($pushed)"
       - name: Build provenance for the image
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.push.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
@@ -879,8 +904,10 @@ jobs:
         run: |
           echo "::notice title=Server feed skipped::the secret RELEASES_TOKEN isn't set, so $FEED_TAG on $FEED_REPO wasn't written. The image was pushed, and main-build's latest.json names it."
           echo "The server feed \`$FEED_TAG\` on $FEED_REPO was **not** written: the secret \`RELEASES_TOKEN\` isn't set." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.HAVE_FEED_TOKEN == 'true'
+        with:
+          persist-credentials: false
       - name: Name this build in lockdown-server-main on snds/releases
         if: env.HAVE_FEED_TOKEN == 'true'
         env:
@@ -911,12 +938,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Stamp the version (every build but a tag's)
         if: needs.meta.outputs.real != 'true'
         run: python3 packaging/update/stamp-version.py "${{ needs.meta.outputs.version }}"
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: taiki-e/install-action@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-cyclonedx@0.5.9
       - name: Rust workspace
@@ -938,21 +967,21 @@ jobs:
             echo "$f: $(jq '.components | length' "$f") components"
           done
       - name: Desktop UI (apps/desktop)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           path: apps/desktop
           format: cyclonedx-json
           output-file: sbom/lockdown-desktop-ui.cdx.json
           upload-artifact: false
       - name: Web vault (apps/web)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           path: apps/web
           format: cyclonedx-json
           output-file: sbom/lockdown-web-vault.cdx.json
           upload-artifact: false
       - name: Browser extension (extension)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           path: extension
           format: cyclonedx-json
@@ -968,7 +997,7 @@ jobs:
           done
           tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
             -C sbom -cf - . | gzip -n -9 > "lockdown-${{ needs.meta.outputs.version }}-sbom.tar.gz"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: lockdown-*-sbom.tar.gz
@@ -987,7 +1016,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
@@ -997,14 +1026,14 @@ jobs:
         run: |
           sha256sum $(ls | sort) > SHA256SUMS
           cat SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ needs.meta.outputs.version }}
           path: dist/*
           if-no-files-found: error
       - name: Build provenance (tag pushes only)
         if: needs.meta.outputs.real == 'true'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: dist/*
       - name: Draft release (tag pushes only)
@@ -1078,23 +1107,26 @@ jobs:
       - name: Without the signing key, nothing is published
         if: env.HAVE_KEY != 'true'
         run: echo "::notice::TAURI_SIGNING_PRIVATE_KEY isn't set, so the main channel wasn't published (a dry run)"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.HAVE_KEY == 'true'
-      - uses: actions/download-artifact@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: env.HAVE_KEY == 'true'
         with:
           path: dist
           merge-multiple: true
           pattern: "{updater-macos,updater-windows,linux-packages,linux-flatpak,macos-universal}"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         if: env.HAVE_KEY == 'true'
         with:
           package_json_file: apps/desktop/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: env.HAVE_KEY == 'true'
         with:
           node-version: 22
-          cache: pnpm
+          # No package cache in a release: a poisoned cache would end up in what's published.
+          package-manager-cache: false
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Sign the deb (the Linux app's link)
         if: env.HAVE_KEY == 'true'
