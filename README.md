@@ -121,7 +121,7 @@ The identity crate is **consumed, not copied** (D12, D34): `[workspace.dependenc
 
 ## Build and test
 
-Stable Rust (`rust-toolchain.toml`; MSRV 1.90) and network access to crates.io and GitHub for the identity crate.
+Stable Rust (`rust-toolchain.toml`; MSRV 1.94) and network access to crates.io and GitHub for the identity crate.
 
 ```sh
 cargo build                         # the default members: every pure-Rust crate

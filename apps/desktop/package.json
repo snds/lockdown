@@ -27,7 +27,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/api": "^2.12.3",
+    "@tauri-apps/api": "^2.13.0",
     "@unicron/tokens": "file:../../vendor/unicron/unicron-tokens-1.1.0.tgz",
     "@unicron/ui": "file:../../vendor/unicron/unicron-ui-1.1.0.tgz",
     "next-themes": "^0.4.6",
@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@snds/dsa": "git+https://github.com/snds/dsa.git#cc4cb051cf6097f7810eacc770ebaaba3feb97ea",
-    "@tauri-apps/cli": "^2.12.2",
+    "@tauri-apps/cli": "^2.13.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.0",
