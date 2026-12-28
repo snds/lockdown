@@ -625,39 +625,6 @@ pub struct RestoreDrill {
     pub client_read_back: bool,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bodies_round_trip_and_binary_stays_binary() {
-        let push = ItemPush {
-            if_match: 3,
-            item: vec![1, 2, 3],
-        };
-        let bytes = encode(&push).unwrap();
-        assert_eq!(decode::<ItemPush>(&bytes).unwrap(), push);
-        // The item bytes are a CBOR byte string (major type 2), not an array.
-        assert!(bytes.windows(4).any(|w| w == [0x43, 1, 2, 3]));
-
-        let reply = PushReply::Stale {
-            current: ItemWire {
-                rev: 4,
-                item: vec![9],
-            },
-        };
-        assert_eq!(
-            decode::<PushReply>(&encode(&reply).unwrap()).unwrap(),
-            reply
-        );
-        let err = ErrorBody {
-            code: ErrorCode::OlderSeq,
-            message: "m".into(),
-        };
-        assert_eq!(decode::<ErrorBody>(&encode(&err).unwrap()).unwrap(), err);
-    }
-}
-
 // --- session renewal (docs/plan/33-session-renewal.md) -----------------------
 
 /// The renewal messages' format version.
@@ -692,4 +659,37 @@ pub struct RenewFinish {
     /// `lockdown_crypto::auth::session_renew_message`.
     #[serde(with = "serde_bytes")]
     pub signature: Vec<u8>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bodies_round_trip_and_binary_stays_binary() {
+        let push = ItemPush {
+            if_match: 3,
+            item: vec![1, 2, 3],
+        };
+        let bytes = encode(&push).unwrap();
+        assert_eq!(decode::<ItemPush>(&bytes).unwrap(), push);
+        // The item bytes are a CBOR byte string (major type 2), not an array.
+        assert!(bytes.windows(4).any(|w| w == [0x43, 1, 2, 3]));
+
+        let reply = PushReply::Stale {
+            current: ItemWire {
+                rev: 4,
+                item: vec![9],
+            },
+        };
+        assert_eq!(
+            decode::<PushReply>(&encode(&reply).unwrap()).unwrap(),
+            reply
+        );
+        let err = ErrorBody {
+            code: ErrorCode::OlderSeq,
+            message: "m".into(),
+        };
+        assert_eq!(decode::<ErrorBody>(&encode(&err).unwrap()).unwrap(), err);
+    }
 }
