@@ -36,7 +36,7 @@ export function MasterPasswordFields({
   readOnly,
   strength,
   passwordLabel = "Master password",
-  passwordHelp = "A long phrase beats a clever word: four or more ordinary words that don't belong together are hard to guess.",
+  passwordHelp = "Three or four unrelated words work well.",
 }: FieldsProps) {
   const [caps, onKey] = useCapsLock()
   return (
@@ -49,7 +49,7 @@ export function MasterPasswordFields({
           onChange={(e) => onChange({ ...values, name: e.target.value })}
           readOnly={readOnly}
           autoComplete="name"
-          helper="Shown when Lockdown is locked. It stays on this computer."
+          helper="Shown on the lock screen and your recovery kit."
           error={errors.name}
         />
       )}

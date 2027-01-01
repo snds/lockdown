@@ -60,3 +60,12 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 | D1048 | **Selection is neutral**, with the accent bar. | Built (Sean, 2026-11-24) |
 | D1049 | **No "//", no padded counts, no capitals** in labels. Replaces the count and countdown formats of doc 93. | Built (Sean, 2026-11-23) |
 | D1050 | **Retired type roles are not used.** | Built |
+
+## 6. The boards
+
+| Board | Built as | ID |
+|---|---|---|
+| Unlock | One centred card: Lockdown's mark, "Welcome back" and the name, one sentence on why it is locked, the password, a full-width Unlock, "Forgot your password?" and the computer. The web vault uses the same card with its login and "Sign out of this tab". A phone draws it without the card. The board's Touch ID button waits until Touch ID can open the vault. | D1051 |
+| First run | One card for every screen before the vault, with a bar per part in place of "Step 01". Step 1 is "Make your vault", with "Where it's kept" beside it. The vault is always made on this computer; choosing a server adds one step at the end, which is the same key check and move as Settings → Server. Joining, the migration, a forgotten password and the web vault's sign-in pages use the same card. | D1052 |
+
+**First run and Touch ID (D1053, Sean, 2026-12-31).** First run doesn't ask about Touch ID or Windows Hello until one of them opens the vault. Setup has three parts, and nothing on screen is turned off. The step comes back by itself, as a fourth part, in a build where the core says it works.

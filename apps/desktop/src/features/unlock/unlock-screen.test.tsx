@@ -49,13 +49,13 @@ function mount(frc: FirstRunClient, client: Partial<Client> = {}, reason: "idle"
 const IDLE = { locked: true, reason: "idle" as const, idle_secs: 300, idle_timeout_secs: 300, hidden_timeout_secs: null }
 
 describe("the unlock screen (doc 39 §1.10)", () => {
-  it("shows the reason and the name in the overline, refuses a wrong password in words, and opens with the right one", async () => {
+  it("greets by name and says why it locked, refuses a wrong password in words, and opens with the right one", async () => {
     const unlockWithPassword = vi.fn((p: string) => (p === PASSWORD ? Promise.resolve(opened) : Promise.reject(WRONG)))
     const onOpened = mount(fakeFirstRun({ unlockWithPassword }), { lockState: () => Promise.resolve(IDLE) }, "idle")
     const user = userEvent.setup()
-    // Brief F1 and Q15: the frame's title, the person's name in the small line above, the timer that fired.
-    expect(await screen.findByRole("heading", { level: 1, name: "Lockdown is locked." })).toBeInTheDocument()
-    expect(await screen.findByText("Locked · Idle 5:00 · Sean")).toBeInTheDocument()
+    // The Unlock board: a greeting by name, then the timer that fired.
+    expect(await screen.findByRole("heading", { level: 1, name: "Welcome back, Sean" })).toBeInTheDocument()
+    expect(await screen.findByText("Locked after 5 minutes idle.")).toBeInTheDocument()
     // Focus is in the field.
     expect(screen.getByLabelText("Master password")).toHaveFocus()
     // No server words, ever, on this screen.
@@ -66,7 +66,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
       await user.click(screen.getByRole("button", { name: "Unlock" }))
       await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("That isn't the master password for this vault."))
     }
-    expect(screen.getByRole("button", { name: "Still not it? Use your recovery kit" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Use your recovery kit" })).toBeInTheDocument()
     await user.clear(screen.getByLabelText("Master password"))
     await user.type(screen.getByLabelText("Master password"), PASSWORD)
     await user.click(screen.getByRole("button", { name: "Unlock" }))
@@ -80,7 +80,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
       .mockResolvedValueOnce(opened)
     const onOpened = mount(fakeFirstRun({ resetWithKit }))
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Forgot your password? Use your recovery kit" }))
+    await user.click(await screen.findByRole("button", { name: "Forgot your password?" }))
     expect(await screen.findByRole("heading", { level: 1, name: "Use your recovery kit" })).toBeInTheDocument()
     await user.type(screen.getByLabelText("Secret Key"), "A3-WRONG")
     await user.type(screen.getByLabelText("Recovery code"), "RC4F")
@@ -159,14 +159,14 @@ describe("the unlock screen (doc 39 §1.10)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Lockdown can't start." })).toBeInTheDocument()
     expect(screen.getByRole("alert")).toHaveTextContent("the identity root isn't readable")
     await userEvent.click(screen.getByRole("button", { name: "Try again" }))
-    expect(await screen.findByRole("heading", { level: 1, name: "Lockdown is locked." })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Welcome back, Sean" })).toBeInTheDocument()
     expect(probe).toHaveBeenCalledTimes(2)
   })
 
-  it("draws the lockup and a skeleton bar while the core starts, and nothing else", async () => {
+  it("draws the mark and a skeleton bar while the core starts, and nothing else", async () => {
     mount(fakeFirstRun(), { probe: () => new Promise(() => {}) })
     expect(screen.getByRole("heading", { level: 1, name: "Lockdown is starting" })).toBeInTheDocument()
-    expect(document.querySelector('[data-slot="app-lockup"]')).not.toBeNull()
+    expect(document.querySelector('[data-slot="locked-mark"]')).not.toBeNull()
     expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
     expect(screen.queryByRole("textbox")).toBeNull()
     expect(screen.queryByRole("button")).toBeNull()
@@ -222,12 +222,12 @@ describe("the unlock screen (doc 39 §1.10)", () => {
   it("says the gate locked it after three wrong passwords, in place of the usual sentence", async () => {
     mount(fakeFirstRun(), {}, null, true)
     expect(await screen.findByText("The password was wrong three times, so the vault locked.")).toBeInTheDocument()
-    expect(screen.queryByText(/Your master password opens it/)).toBeNull()
+    expect(screen.queryByText("Lockdown is locked.")).toBeNull()
   })
 
   it("says why it locked without a timer it doesn't know", async () => {
     mount(fakeFirstRun(), {}, "hidden")
-    expect(await screen.findByText("Locked · Out of view · Sean")).toBeInTheDocument()
+    expect(await screen.findByText("Locked when you left it.")).toBeInTheDocument()
   })
 
   // Replaces the wash's test (brief §4, Q15): behind Locked nothing readable is drawn, and nothing of the vault is read.
@@ -247,7 +247,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
         </FirstRunClientProvider>
       </ClientProvider>,
     )
-    await screen.findByRole("heading", { level: 1, name: "Lockdown is locked." })
+    await screen.findByRole("heading", { level: 1, name: "Welcome back, Sean" })
     // The lock screen asks the core what is on this computer and why it locked, and nothing about the vault.
     expect(new Set(asked)).toEqual(new Set(["probe", "lockState"]))
     // No list, no navigation, no rows or their skeletons, no item names: the frame and the form alone.
@@ -257,7 +257,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
     expect(screen.getAllByRole("heading")).toHaveLength(1)
     // The only words are the frame's own.
     const words = document.body.textContent ?? ""
-    expect(words).toContain("Lockdown is locked.")
+    expect(words).toContain("Welcome back, Sean")
     expect(words).not.toMatch(/Personal|Family|vault names/)
   })
 })

@@ -241,7 +241,7 @@ export function SearchView({ rows, selected, onSelect, onChanged, onNotice }: Se
               // The Empty State keeps its own 16 from the edge, under the field, as Mobile / 14 draws it. Beside the
               // sidebar the pane's gutter is that edge already, so it steps back by its own 16 and lines up with the
               // field, as Desktop / 11 draws it (a Unicron gap: EmptyState has no flush form).
-              <div className={frame.phone ? undefined : "-ms-4"}>
+              <div className={frame.phone ? undefined : "-ms-3"}>
                 <EmptyState
                   overline={`Search · ${count(0)}`}
                   title={`No item for ${q}.`}

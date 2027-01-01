@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 
-import { Banner, Button, Checkbox, Icon, Label, NavItem, NavSection, SectionHeader } from "@unicron/ui"
+import { Banner, Button, Checkbox, Icon, Label, NavItem, NavSection, RadioGroup, RadioRow, SectionHeader } from "@unicron/ui"
 import { LargeTypeView } from "@unicron/ui/security/large-type-view"
 
 import { describeError, useClient } from "@/core/client"
 import type { ImportFormatView, OncePage, Status } from "@/core/types"
 import { useCaptureProtect } from "@/features/hygiene/hygiene-client"
 import { ImportWizard } from "@/features/import/import-wizard"
+import { ServerSettings } from "@/features/server/server-settings"
 import { usePaper, usePrinting } from "@/features/paper/paper-client"
 import { kitValues, type ShownPage } from "@/features/status/once-page"
 import { countName } from "@/lib/format"
@@ -17,28 +18,29 @@ import { hostOf, useFirstRunClient, type Candidate, type FirstRunClient, type Qu
 import { JoinScreen } from "./join"
 import { EMPTY_VALUES, checkValues, decodePage, useMasterStrength, type MasterPasswordValues } from "./master-password"
 import { MasterPasswordFields } from "./master-password-fields"
-import { WelcomeActions, WelcomeColumn, WelcomeScreen, stepFolio, useFormFill } from "./welcome"
+import { WelcomeActions, WelcomeColumn, WelcomeScreen, useFormFill } from "./welcome"
 
 /**
  * The first run (brief F2; docs/plan/39-first-run.md §1.9; D94: one
  * sentence per screen, detail behind Learn more; D95: the proofs once, at
- * account creation). Every screen is the focus frame, with the step folio
- * (`Step 01 // 04`) where it is a step. No server words anywhere on the
- * create path:
+ * account creation). Every screen is the focus frame, with the step
+ * bar where it is a step. The create path needs no server; "Where it's
+ * kept" beside step 1 offers one, and only choosing it adds its step:
  *
  * 0. Welcome: what Lockdown is; **New vault**, or **I already use
  *    Lockdown** (screen J), and **Explore demo** in a build that has one.
  * 1. Your name and master password, with the expectations set plainly.
  * 2. Your recovery kit: Save as PDF, Print, and where to keep it.
- * 3. Unlock with Touch ID? (only where this computer has it; its yes is
- *    disabled with the core's reason where it doesn't work yet).
+ * 3. Unlock with Touch ID? Only where the core says it opens the vault, so
+ *    no build asks yet; the step comes back by itself once one does (D1053).
  * 4. Bring your passwords (optional: Not now).
+ *    Then the server, only if one was chosen: the move Settings offers.
  * 5. The proof moment, then the vault.
  *
  * Skip is "Not now" and next is "Continue" (cross-app decisions §4). One
  * primary per step. A working button keeps its label.
  */
-export type FirstRunScreen = "welcome" | "password" | "kit" | "quick" | "import" | "proof" | "join"
+export type FirstRunScreen = "welcome" | "password" | "kit" | "quick" | "import" | "server" | "proof" | "join"
 
 interface FirstRunProps {
   onOpened: (status: Status) => void
@@ -48,8 +50,8 @@ interface FirstRunProps {
   kit?: ShownPage | null
 }
 
-/** This computer has Touch ID or Windows Hello, working or not yet (brief F2). */
-const hasQuick = (q: QuickUnlock | null): q is QuickUnlock => q !== null && q.kind !== "none"
+/** Touch ID or Windows Hello opens the vault on this computer. Having the reader isn't enough: a step that can't be used is left out (D1053). */
+const hasQuick = (q: QuickUnlock | null): q is QuickUnlock => q !== null && q.kind !== "none" && q.available
 
 export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: FirstRunProps) {
   const client = useClient()
@@ -58,11 +60,12 @@ export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: F
   const [kit, setKit] = useState<ShownPage | null>(resumed)
   const [name, setName] = useState<string | undefined>(undefined)
   const [quick, setQuick] = useState<QuickUnlock | null>(null)
+  const [kept, setKept] = useState<KeptWhere>("here")
 
   useEffect(() => {
     frc?.quickUnlock().then(setQuick, () => setQuick(null))
   }, [frc])
-  // The folio counts three steps where the computer has no quick unlock.
+  // The step bar counts three steps without quick unlock.
   const steps = hasQuick(quick) ? 4 : 3
   const stage = (s: Parameters<FirstRunClient["stage"]>[0]) => frc?.stage(s).catch(() => {})
   const finish = async () => {
@@ -83,6 +86,8 @@ export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: F
         <PasswordScreen
           frc={frc}
           steps={steps}
+          kept={kept}
+          onKept={setKept}
           onBack={() => setScreen("welcome")}
           onMade={(page, made) => {
             setName(made)
@@ -121,10 +126,12 @@ export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: F
           step={[steps, steps]}
           onDone={() => {
             void stage("import_done")
-            setScreen("proof")
+            setScreen(kept === "here" ? "proof" : "server")
           }}
         />
       )
+    case "server":
+      return <ServerScreen frc={frc} onDone={() => setScreen("proof")} />
     case "proof":
       return <ProofScreen onOpen={finish} />
   }
@@ -207,8 +214,81 @@ const PASSWORD_LEARN_MORE = [
 ]
 
 
+/** Where the vault is kept: here, on the server found nearby, or on one typed later. */
+type KeptWhere = "here" | "found" | "other"
+
+/**
+ * "Where it's kept", beside step 1 (the First run board). The vault is
+ * always made on this computer first; a server chosen here gets its own
+ * step at the end, where its key is confirmed before anything is sent.
+ */
+function KeptAside({ frc, value, onChange, disabled }: { frc: FirstRunClient; value: KeptWhere; onChange: (v: KeptWhere) => void; disabled: boolean }) {
+  const [found, setFound] = useState<Candidate | null>(null)
+  useEffect(() => {
+    let live = true
+    frc.candidates(true).then(
+      (l) => live && setFound(l.find((c) => c.state === "ready") ?? null),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [frc])
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 id="kept-where" className="type-overline text-text-label">
+        Where it's kept
+      </h2>
+      <RadioGroup aria-labelledby="kept-where" name="kept-where" value={value} onValueChange={(v) => onChange(v as KeptWhere)} disabled={disabled}>
+        <RadioRow value="here" label="On this computer" description="Works offline. Add devices later." />
+        {found ? <RadioRow value="found" label="Server found nearby" description={hostOf(found.address)} /> : null}
+        <RadioRow value="other" label={found ? "Another server" : "A server"} description="For self-hosting. You'll connect it at the end." />
+      </RadioGroup>
+      <p className="type-caption text-text-secondary">Moving from 1Password, Bitwarden, or Vaultwarden? You can bring everything in after this.</p>
+    </div>
+  )
+}
+
+/** The chosen server's step: the same picker, key check and move as Settings → Server. */
+function ServerScreen({ frc, onDone }: { frc: FirstRunClient; onDone: () => void }) {
+  const client = useClient()
+  const [status, setStatus] = useState<Status | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const read = useCallback(() => client.status().then(setStatus, (e) => setError(describeError(e))), [client])
+  useEffect(() => {
+    void read()
+  }, [read])
+  const moved = status?.account != null && status.account.local !== true
+  return (
+    <WelcomeColumn>
+      <WelcomeScreen title="Connect your server" sentence="Your vault is on this computer. Pick the server to keep a locked copy on." />
+      {status ? <ServerSettings frc={frc} status={status} onNotice={() => {}} onChanged={() => void read()} /> : null}
+      {error ? <Banner tone="critical" size="compact" title={error} /> : null}
+      <WelcomeActions>
+        <Button size="lg" block variant={moved ? "default" : "secondary"} onClick={onDone}>
+          {moved ? "Continue" : "Not now"}
+        </Button>
+      </WelcomeActions>
+    </WelcomeColumn>
+  )
+}
+
 /** Screen 1: the name and the master password, with the expectations set. */
-function PasswordScreen({ frc, steps, onBack, onMade }: { frc: FirstRunClient; steps: number; onBack: () => void; onMade: (page: OncePage, name: string) => void }) {
+function PasswordScreen({
+  frc,
+  steps,
+  kept,
+  onKept,
+  onBack,
+  onMade,
+}: {
+  frc: FirstRunClient
+  steps: number
+  kept: KeptWhere
+  onKept: (v: KeptWhere) => void
+  onBack: () => void
+  onMade: (page: OncePage, name: string) => void
+}) {
   const [values, setValues] = useState<MasterPasswordValues>(EMPTY_VALUES)
   const [errors, setErrors] = useState<ReturnType<typeof checkValues>>({})
   const [busy, setBusy] = useState(false)
@@ -238,13 +318,13 @@ function PasswordScreen({ frc, steps, onBack, onMade }: { frc: FirstRunClient; s
     }
   }
   return (
-    <WelcomeColumn folio={stepFolio([1, steps])}>
+    <WelcomeColumn step={[1, steps]} aside={<KeptAside frc={frc} value={kept} onChange={onKept} disabled={busy} />}>
       <WelcomeScreen
-        title="Choose your master password"
-        sentence="This is the one password to remember: it opens your vault, and Lockdown can't see it or reset it."
+        title="Make your vault"
+        sentence="Your name and one master password are all it takes. Everything stays on this computer until you choose otherwise."
         learnMore={{ title: "Your master password", paragraphs: PASSWORD_LEARN_MORE }}
       />
-      <form onSubmit={submit} className={fill} noValidate aria-label="Choose your master password">
+      <form onSubmit={submit} className={fill} noValidate aria-label="Make your vault">
         <MasterPasswordFields idPrefix="fr" values={values} onChange={setValues} errors={errors} withName readOnly={busy} strength={strength} />
         <p className="type-caption text-text-secondary">If you forget it, only your recovery kit gets you back in. You'll make the kit next.</p>
         {/* A form that could not save: a compact critical Banner over its buttons (brief 4.0). */}
@@ -321,7 +401,7 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
   const printKit = () => void print()
   const kitName = name ? `Recovery kit for ${name}` : "Your recovery kit"
   return (
-    <WelcomeColumn folio={step ? stepFolio(step) : undefined}>
+    <WelcomeColumn step={step}>
       <WelcomeScreen
         title="Save your recovery kit"
         sentence="If you forget your master password, this page is the only way back into your vault."
@@ -341,7 +421,7 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
         {!shown && (
           <div className="flex flex-col items-start gap-1">
             <p className="type-body text-text-secondary">The kit is hidden while you're away from it.</p>
-            <div className="-ms-4">
+            <div className="-ms-3">
               <Button variant="ghost" onClick={() => setShown(true)}>
                 Show again
               </Button>
@@ -386,12 +466,11 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
   )
 }
 
-/** Screen 3: Touch ID or Windows Hello, where this computer has it. */
+/** Screen 3: Touch ID or Windows Hello, where it opens the vault. */
 function QuickScreen({ quick, step, onDone }: { quick: QuickUnlock | null; step: [number, number]; onDone: () => void }) {
   const hello = quick?.kind === "windows_hello"
-  const ready = quick?.available === true
   return (
-    <WelcomeColumn folio={stepFolio(step)}>
+    <WelcomeColumn step={step}>
       <WelcomeScreen
         title={hello ? "Unlock with Windows Hello?" : "Unlock with Touch ID?"}
         sentence={
@@ -411,7 +490,7 @@ function QuickScreen({ quick, step, onDone }: { quick: QuickUnlock | null; step:
       />
       <p className="type-caption text-text-secondary">You can change this later in Settings → Lock.</p>
       <WelcomeActions>
-        <Button size="lg" block onClick={onDone} disabled={!ready} disabledReason={ready ? undefined : (quick?.why ?? "It doesn't work on this computer yet.")}>
+        <Button size="lg" block onClick={onDone}>
           {hello ? "Use Windows Hello" : "Use Touch ID"}
         </Button>
         <Button size="lg" block variant="secondary" onClick={onDone}>
@@ -438,7 +517,7 @@ function ImportScreen({ step, onDone }: { step: [number, number]; onDone: () => 
       .catch(() => setFormats([]))
   }, [client])
   return (
-    <WelcomeColumn folio={stepFolio(step)}>
+    <WelcomeColumn step={step}>
       <WelcomeScreen
         title="Bring your passwords"
         sentence="Move your passwords in from the app you use now, or skip this and add them as you go."

@@ -11,7 +11,7 @@ import { JoinWithDevice, SecondFactorWait, useShownWhen, type JoinStage } from "
 import { ServerPicker } from "@/features/server/server-picker"
 
 import { foundWords, hostOf, useFirstRunClient, withCandidate, type Candidate } from "./first-run-client"
-import { WelcomeActions, WelcomeColumn, WelcomeScreen, stepFolio, useFormFill } from "./welcome"
+import { WelcomeActions, WelcomeColumn, WelcomeScreen, useFormFill } from "./welcome"
 
 type Way = "device" | "signin" | "kit"
 
@@ -29,7 +29,7 @@ const WAYS: Array<{ way: Way; label: string; help?: string }> = [
   },
 ]
 
-/** The device way's three steps, for the folio: the code, the six digits, the password. */
+/** The device way's three steps, for the step bar: the code, the six digits, the password. */
 const DEVICE_STEPS: Record<JoinStage, number> = {
   code: 1,
   compare: 2,
@@ -50,7 +50,7 @@ const DOMAIN_PAUSE_MS = 600
  * password (§1.3): the core seals the new device's keys under it in the
  * same step as the sign-in or recovery, so no plain key file is ever
  * written (docs/plan/45-desktop-join-sealed.md), then opens the vault with
- * it. The device way shows a folio of three steps; the other two are one
+ * it. The device way shows three steps; the other two are one
  * step each and show none.
  */
 export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened: (s: Status) => void }) {
@@ -194,10 +194,10 @@ export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened:
   // Once a join from another device is under way, the screen holds only it: the digits, then the password.
   const joining = way === "device" && stage !== "code"
   const showPicker = !joining && !(way === "device" && noneFound)
-  const folio = way === "device" ? stepFolio([DEVICE_STEPS[stage], 3]) : undefined
+  const step: [number, number] | undefined = way === "device" ? [DEVICE_STEPS[stage], 3] : undefined
 
   return (
-    <WelcomeColumn folio={folio}>
+    <WelcomeColumn step={step}>
       <WelcomeScreen
         title="Add this computer to your Lockdown"
         sentence="Let a device you already use approve this one, or sign in to your server."
@@ -248,11 +248,9 @@ export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened:
           {/* While the digits show, Cancel is the way out: it ends the join on both devices. */}
           {stage !== "compare" && (
             <WelcomeActions>
-              <div className="-ms-4">
-                <Button type="button" variant="ghost" onClick={onBack}>
-                  Back
-                </Button>
-              </div>
+              <Button size="lg" block type="button" variant="secondary" onClick={onBack}>
+              Back
+            </Button>
             </WelcomeActions>
           )}
         </div>
@@ -320,11 +318,9 @@ export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened:
             <Button size="lg" block type="submit" loading={busy}>
               {way === "signin" ? "Sign in" : "Recover"}
             </Button>
-            <div className="-ms-4">
-              <Button type="button" variant="ghost" onClick={onBack} disabled={busy}>
-                Back
-              </Button>
-            </div>
+            <Button size="lg" block type="button" variant="secondary" onClick={onBack} disabled={busy}>
+              Back
+            </Button>
           </WelcomeActions>
         </form>
       )}

@@ -129,8 +129,9 @@ describe("the web vault's sign-in", () => {
     const s = session()
     const onUnlocked = vi.fn()
     render(<WebUnlockScreen session={s} login="me@example.com" reason="hidden" onUnlocked={onUnlocked} onSignedOut={vi.fn()} />)
-    // Brief W1 as F1: the reason and the login in the overline, the frame's title.
-    expect(screen.getByText("Locked · Out of view · me@example.com")).toBeInTheDocument()
+    // Brief W1 as F1: the title, then the reason and the login under it.
+    expect(screen.getByText(/Locked when you left it\./)).toBeInTheDocument()
+    expect(screen.getByText("me@example.com")).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1, name: "Lockdown is locked." })).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText("Master password"), "correct horse")
     await userEvent.click(screen.getByRole("button", { name: "Unlock" }))

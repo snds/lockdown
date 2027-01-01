@@ -49,7 +49,7 @@ Profile:        0190e6a0-0000-7000-8000-000000000001
 Made:           2026-10-29 on Lockdown on test
 
 To use this kit, open Lockdown on this computer and choose
-"Forgot your password? Use your recovery kit".
+"Forgot your password?".
 `
 
 /** What the core reports once the vault opened. */

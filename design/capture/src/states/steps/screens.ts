@@ -23,8 +23,6 @@ export const create: Step[] = [
 ]
 /** The kit put away. */
 export const kitSaved: Step[] = [{ click: "I saved, printed or wrote down the kit" }, { click: "Continue", role: "button" }]
-/** Quick unlock passed by (the fixture's computer has Touch ID that doesn't work yet). */
-export const quickSkipped: Step[] = [{ wait: "Unlock with Touch ID?", role: "heading" }, { click: "Not now", role: "button" }]
 
 /** Settings, drawn, on one of its sections (doc 64: Settings is a list of sections; each state opens the one it shows). */
 export const settingsAt = (section: SettingsPlace): Step[] => [...open, ...go(section)]

@@ -18,7 +18,7 @@ import { fakeLink, waitingCredentials } from "../host/web-link"
 import type { World } from "../fixture/world"
 import type { StateDef } from "../harness/types"
 import { d, linkPage, w } from "./defs"
-import { create, inPage, kitSaved, settingsDrawn, open, pickImportFile, quickSkipped, settings, settingsAt, toBackups, webOpen } from "./steps/screens"
+import { create, inPage, kitSaved, settingsDrawn, open, pickImportFile, settings, settingsAt, toBackups, webOpen } from "./steps/screens"
 import { DIALOG, go } from "./steps/shell"
 
 const PERSON_LOGIN = PERSON.login
@@ -43,21 +43,21 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Unlock",
     state: "Locked",
     brief_row: "Unlock",
-    notes: "Mobile / 13, Desktop / 10 (brief F1): the focus frame alone, LOCKED and the name in the overline, \"Lockdown is locked.\", the master password, Unlock (a float button on a phone) and the way back in with the kit. Touch ID is left out: this build has no quick unlock. No vault names, no server words, no wash.",
+    notes: "Mobile / 13, Desktop / 10 (brief F1): one centred card, a greeting by name, why it is locked, the master password, Unlock (a float button on a phone) and the way back in with the kit. Touch ID is left out: this build has no quick unlock. No vault names, no server words, no wash.",
     built: { area: "locked", screen: "locked", kind: "drawn" },
-    steps: [{ wait: "Lockdown is locked.", role: "heading" }, { wait: "Unlock", role: "button" }],
+    steps: [{ wait: /^Welcome back/, role: "heading" }, { wait: "Unlock", role: "button" }],
   }),
   d({
     id: "desktop-unlock-idle",
     screen: "Unlock",
     state: "Locked after idle",
     brief_row: "Unlock",
-    notes: "Locked by the idle timer: the overline says so, with the timer that fired as the core reports it (brief F1).",
+    notes: "Locked by the idle timer: the line under the greeting says so, with the timer that fired as the core reports it (brief F1).",
     built: { area: "locked", screen: "idle", kind: "undrawn" },
     setup: (w) => {
       w.lock = { ...w.lock, reason: "idle" }
     },
-    steps: [{ wait: /^Locked · Idle 10:00/ }],
+    steps: [{ wait: "Locked after 10 minutes idle." }],
   }),
   d({
     id: "desktop-unlock-error",
@@ -75,7 +75,7 @@ export const SCREENS_STATES: StateDef[] = [
     brief_row: "Unlock",
     notes: "Brief F4: Forgot your password? The focus frame with no folio, the kit's two lines as SecretFields (K1), Check kit waiting with its reason until both are typed, Back.",
     built: { area: "forgot-password", screen: "kit", kind: "undrawn" },
-    steps: [{ click: "Forgot your password? Use your recovery kit" }, { wait: "Use your recovery kit", role: "heading" }],
+    steps: [{ click: "Forgot your password?" }, { wait: "Use your recovery kit", role: "heading" }],
   }),
   d({
     id: "desktop-unlock-forgot-new",
@@ -85,7 +85,7 @@ export const SCREENS_STATES: StateDef[] = [
     notes: "Brief F4: then a new master password with its strength rule, Type it again, the sentence that the old one stops working, Save new password (K2).",
     built: { area: "forgot-password", screen: "new-password", kind: "undrawn" },
     steps: [
-      { click: "Forgot your password? Use your recovery kit" },
+      { click: "Forgot your password?" },
       { fill: "Secret Key", value: "A3-K7QF2M-9XWD4R-HT6PLC-8ZB3NV-Q5EY7J" },
       { fill: "Recovery code", value: "RC4F-9K2M-XQ7H-TDPL-8B3Z-NW5V-6YEA-J2KD" },
       { click: "Check kit", role: "button" },
@@ -164,7 +164,7 @@ export const SCREENS_STATES: StateDef[] = [
     setup: (w) => {
       w.device = { identity: false, deviceKey: false }
     },
-    steps: [{ click: "New vault", role: "button" }, { wait: "Choose your master password", role: "heading" }, { fill: "Your name", value: "Sam Rivera" }, { fill: "Master password", value: MASTER_PASSWORD }, { pause: 400 }],
+    steps: [{ click: "New vault", role: "button" }, { wait: "Make your vault", role: "heading" }, { fill: "Your name", value: "Sam Rivera" }, { fill: "Master password", value: MASTER_PASSWORD }, { pause: 400 }],
   }),
   d({
     id: "desktop-first-run-join",
@@ -350,9 +350,9 @@ export const SCREENS_STATES: StateDef[] = [
   ),
   d({ id: "desktop-first-run-kit", screen: "Kit page", state: "Shown once after create", brief_row: "Kit page (D69)", notes: "Step 02: the Secret Key and recovery code in large type, Save as PDF and Print, where to keep it; Continue waits for the box, with its reason.", built: { area: "first-run", screen: "kit", kind: "undrawn" }, setup: fresh, steps: [...create, { wait: "Save your recovery kit", role: "heading" }, { pause: 400 }] }),
   d({ id: "desktop-first-run-kit-saved", screen: "Kit page", state: "Saved as a PDF", brief_row: "Kit page (D69)", notes: "Saved, with the reminder that a PDF on this computer alone won't help if it's lost (doc 38, doc 39).", built: { area: "first-run", screen: "kit-saved", kind: "undrawn" }, setup: fresh, steps: [...create, { wait: "Save your recovery kit", role: "heading" }, { click: "Save as PDF", role: "button" }, { wait: /A PDF on this computer alone/ }] }),
-  d({ id: "desktop-first-run-import", screen: "First run", state: "Bring your passwords", brief_row: "First run: create", notes: "The last step: one Nav Item per importer Lockdown has, with how to export, then other apps; Continue waits for something brought in, with its reason; Not now. Screens-8 restyles the wizard it opens.", built: { area: "first-run", screen: "import", kind: "undrawn" }, setup: fresh, steps: [...create, ...kitSaved, ...quickSkipped, { wait: "Bring your passwords", role: "heading" }] }),
-  d({ id: "desktop-first-run-quick", screen: "First run", state: "Unlock with Touch ID?", brief_row: "First run: create", notes: "Step 03, where the computer has Touch ID or Windows Hello: Use Touch ID disabled with the core's reason (it doesn't open the vault yet, #37), Not now.", built: { area: "first-run", screen: "quick-unlock", kind: "undrawn" }, setup: fresh, steps: [...create, ...kitSaved, { wait: "Unlock with Touch ID?", role: "heading" }, { wait: /needs the signed Lockdown app/ }] }),
-  d({ id: "desktop-first-run-proofs", screen: "First run", state: "Locked, even from us", brief_row: "First run: create", notes: "The proofs, once, as part of account creation (D95): no folio, three checkmark lines, Open vault.", built: { area: "first-run", screen: "proof", kind: "undrawn" }, setup: fresh, steps: [...create, ...kitSaved, ...quickSkipped, { click: "Not now", role: "button" }, { wait: "Locked, even from us", role: "heading" }] }),
+  d({ id: "desktop-first-run-import", screen: "First run", state: "Bring your passwords", brief_row: "First run: create", notes: "The last step: one Nav Item per importer Lockdown has, with how to export, then other apps; Continue waits for something brought in, with its reason; Not now. Screens-8 restyles the wizard it opens.", built: { area: "first-run", screen: "import", kind: "undrawn" }, setup: fresh, steps: [...create, ...kitSaved, { wait: "Bring your passwords", role: "heading" }] }),
+  d({ id: "desktop-first-run-quick", screen: "First run", state: "Unlock with Touch ID?", brief_row: "First run: create", notes: "A fourth part, only where Touch ID or Windows Hello opens the vault. No build says so yet (D1053); here the core says it does.", built: { area: "first-run", screen: "quick-unlock", kind: "undrawn" }, setup: fresh, answers: () => ({ quick_unlock_status: () => ({ kind: "touch_id", available: true, why: null }) }), steps: [...create, ...kitSaved, { wait: "Unlock with Touch ID?", role: "heading" }] }),
+  d({ id: "desktop-first-run-proofs", screen: "First run", state: "Locked, even from us", brief_row: "First run: create", notes: "The proofs, once, as part of account creation (D95): no folio, three checkmark lines, Open vault.", built: { area: "first-run", screen: "proof", kind: "undrawn" }, setup: fresh, steps: [...create, ...kitSaved, { click: "Not now", role: "button" }, { wait: "Locked, even from us", role: "heading" }] }),
   {
     ...d({
       id: "desktop-first-run-weak-password",
