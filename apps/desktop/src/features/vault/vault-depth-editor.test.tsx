@@ -110,7 +110,8 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     await user.tab()
     expect(await within(picker).findByText(/about 65 bits/)).toBeInTheDocument()
     expect(within(picker).getByText("Fair")).toBeInTheDocument()
-    expect(generatorPreview).toHaveBeenCalledWith(expect.objectContaining({ style: "words", words: 5 }), "https://example.com", undefined)
+    // The preview follows typing a moment later, so the words above can still be from the count before this one.
+    await waitFor(() => expect(generatorPreview).toHaveBeenCalledWith(expect.objectContaining({ style: "words", words: 5 }), "https://example.com", undefined))
     // Changes apply as made: Escape closes the picker and keeps them.
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Password options" })).not.toBeInTheDocument())
