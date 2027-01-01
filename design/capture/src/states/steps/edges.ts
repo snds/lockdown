@@ -101,21 +101,13 @@ export const openRow = (list: string, title: string, pane: string = list): Step 
   },
 })
 
-/** Opens a person's row only where the detail stands beside the list (the expanded width), so a phone keeps its list. */
-export const openRowBeside = (list: string, title: string, pane: string = list): Step => ({
-  run: async () => {
-    if (window.innerWidth < 1024) return
-    await (openRow(list, title, pane) as { run: () => Promise<void> }).run()
-  },
-})
-
 /**
- * Runs one of the open person's actions: the detail's own button, the phone's bottom row (COMPARE), or the
- * top bar's ⋯ menu (CHECK WITH A PHRASE, FORGET), as the shell draws them at this width.
+ * Runs one of the open person's actions: the detail's own button, or the phone's top bar ⋯ menu, as the
+ * shell draws them at this width.
  */
 export const personAction = (name: "Compare fingerprints" | "Check with a phrase" | "Forget"): Step => ({
   run: async () => {
-    const direct = buttonNamed(name) ?? (name === "Compare fingerprints" ? buttonNamed("Compare") : undefined)
+    const direct = buttonNamed(name)
     if (direct) {
       direct.click()
       return

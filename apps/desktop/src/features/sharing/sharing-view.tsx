@@ -3,22 +3,22 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Banner, Button, EmptyState, Skeleton, Tabs, TabsList, TabsTrigger, useAppFrame } from "@unicron/ui"
 
 import { NeedsYouSlot } from "@/app/needs-you"
-import { ScreenHead } from "@/app/page-head"
+import { usePageHead } from "@/app/page-head"
 import { membersPlace, usePlaces } from "@/app/places"
 import { useSettings } from "@/app/settings"
 import { describeError } from "@/core/client"
 import type { ItemSummary } from "@/core/types"
 import { useVaults } from "@/features/organization/vaults-context"
-import { count } from "@/lib/format"
 
 import { setShownGrant, useWantedGrant, wantGrant } from "./emergency-model"
 import { EmergencyRequests, EmergencyTab } from "./emergency-section"
 import { KeyResets } from "./key-resets"
 import { LinksTab } from "./links-section"
-import { PeopleTab } from "./people-section"
+import { InviteDialog, PeopleTab, YourCodeDialog } from "./people-section"
 import { SharingPaused } from "./sharing-paused"
+import { SharingHead } from "./sharing-panes"
 import { useSharingClient, utf8, type SharingOverview } from "./sharing-client"
-import { shareableVaults, VaultsTab } from "./vault-sharing"
+import { VaultsTab } from "./vault-sharing"
 
 /** The part of Sharing a tab shows (redesign brief §3: People, Vaults, Links, Emergency are places). */
 export type SharingSection = "people" | "vaults" | "links" | "emergency"
@@ -41,15 +41,10 @@ interface SharingViewProps {
   onNotice: (text: string) => void
 }
 
-/** The page head's overline (brief S1): `SHARING // 03 PEOPLE // 02 SHARED VAULTS`. */
-function overlineOf(o: SharingOverview, sharedVaults: number): string {
-  return `Sharing · ${count(o.contacts.length)} ${o.contacts.length === 1 ? "person" : "people"} · ${count(sharedVaults)} shared ${sharedVaults === 1 ? "vault" : "vaults"}`
-}
-
 /**
- * Sharing (brief S1, doc 90): one Page split by what the person wants to
- * do, in four tabs, PEOPLE · VAULTS · LINKS · EMERGENCY, each a list and a
- * detail. The tabs are found-3's places; a vault's members are its members
+ * Sharing (the approved board, D1061): one column with its name, one line,
+ * Your code and Invite someone, then four tabs, People · Vaults · Links ·
+ * Emergency. What is opened from a tab takes the page. The tabs are found-3's places; a vault's members are its members
  * place. What waits on the person here (someone who reset their account,
  * needs-you row 6) is the block under the page head, or the strip on a
  * phone. Offline, the lists stay readable and each action that needs the
@@ -66,6 +61,8 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
   const { vaults, reload: reloadVaults } = useVaults()
   const { go } = usePlaces()
   const frame = useAppFrame()
+  // What the shell puts under a page's head: its Banner, and what waits on the person.
+  const { below } = usePageHead({ title: "Sharing" })
   const [ownTab, setOwnTab] = useState<SharingSection>("people")
   const tab = section ?? ownTab
   const routed = onSection !== undefined
@@ -75,7 +72,8 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
   const [overview, setOverview] = useState<SharingOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [links, setLinks] = useState<number | null>(null)
+  const [inviting, setInviting] = useState(false)
+  const [showingCode, setShowingCode] = useState(false)
   const [grant, setGrant] = useState<string | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const wanted = useWantedGrant()
@@ -91,10 +89,6 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
         setError(null)
       })
       .catch((e) => setError(describeError(e)))
-    // The Links tab's count: the links and requests made here (a read the Links tab makes too).
-    void Promise.all([sharing.sends(), sharing.requests()])
-      .then(([s, r]) => setLinks(s.length + r.length))
-      .catch(() => setLinks(null))
   }, [sharing])
   // Read again after every sync, which a pull and "Check again" run (brief S1: a pull reads the overview again).
   const synced = rows.length === 0 ? null : rows
@@ -114,16 +108,9 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
     onChanged()
   }, [load, reloadVaults, onChanged])
 
-  const shown = shareableVaults(vaults)
-  const sharedVaults = shown.filter((v) => v.sharing).length
-  const counts: Record<SharingSection, number | null> = {
-    people: overview?.contacts.length ?? null,
-    vaults: overview ? shown.length : null,
-    links,
-    emergency: overview?.emergency.length ?? null,
-  }
+  // Something opened from a tab takes the page, at every width.
   const pushed =
-    !frame.split && ((tab === "people" && person !== null) || (tab === "vaults" && openVault !== null) || (tab === "emergency" && grant !== null) || (tab === "links" && linkOpen))
+    ((tab === "people" && person !== null) || (tab === "vaults" && openVault !== null) || (tab === "emergency" && grant !== null) || (tab === "links" && linkOpen))
 
   // A REVIEW on needs-you row 4: the Emergency tab, that grant open.
   const review = useCallback(
@@ -153,17 +140,27 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
   }
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      {!pushed && <ScreenHead overline={overview ? overlineOf(overview, sharedVaults) : "Sharing"} title="Sharing" />}
-      {pushed && !frame.phone && <NeedsYouSlot />}
+    <div className={`mx-auto flex w-full max-w-190 flex-col gap-6 pb-12 ${frame.phone ? "" : "pt-8"}`}>
       {!pushed && (
-        <div ref={tabRow} className="no-scrollbar -mt-2 overflow-x-auto">
+        <SharingHead>
+          {overview?.fingerprint && (
+            <Button type="button" variant="ghost" onClick={() => setShowingCode(true)}>
+              Your code
+            </Button>
+          )}
+          <Button type="button" variant="secondary" disabled={!overview} onClick={() => setInviting(true)}>
+            Invite someone
+          </Button>
+        </SharingHead>
+      )}
+      {pushed && <h1 className="sr-only">Sharing</h1>}
+      {pushed && <NeedsYouSlot />}
+      {!pushed && (
+        <div ref={tabRow} className="no-scrollbar overflow-x-auto">
           <Tabs value={tab} onValueChange={(v) => pick(v as SharingSection)}>
             <TabsList variant="line" aria-label="Sharing">
               {SECTIONS.map((s) => (
-                // The count is in the tab's name too ("Requests, 2"), so a screen reader hears what is
-                // seen (Lockdown 30, WCAG 1.3.1): unicron 1.1's mark, drawn after the label.
-                <TabsTrigger key={s} value={s} mark={counts[s] ?? undefined}>
+                <TabsTrigger key={s} value={s}>
                   {SECTION_LABELS[s]}
                 </TabsTrigger>
               ))}
@@ -171,6 +168,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
           </Tabs>
         </div>
       )}
+      {!pushed && below}
       {error && overview && (
         <Banner
           tone="critical"
@@ -197,7 +195,9 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
           {!overview.online && <Banner tone="info" size="compact" title="You're offline." body="Sharing needs the server." />}
           {failed && <Banner tone="critical" size="compact" title="Not done." body={failed} onDismiss={() => setFailed(null)} />}
           <KeyResets resets={overview.resets ?? []} online={overview.online} onChanged={changed} onNotice={onNotice} onError={setFailed} />
-          {tab === "people" && <PeopleTab overview={overview} selected={person} onSelect={setPerson} onChanged={changed} onNotice={onNotice} onCopyCode={copyCode} />}
+          {tab === "people" && (
+            <PeopleTab overview={overview} vaults={vaults} selected={person} onSelect={setPerson} onChanged={changed} onNotice={onNotice} onInvite={() => setInviting(true)} onOpenVaults={() => pick("vaults")} />
+          )}
           {tab === "vaults" && (
             <VaultsTab
               overview={overview}
@@ -214,7 +214,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
           )}
           {/* Needs-you row 4 (brief X3): a request for your vaults. Until the shell mounts EmergencyWatch for every screen, Sharing registers it. */}
           <EmergencyRequests grants={overview.emergency} online={overview.online && !overview.paused} onGrants={setGrants} onReview={review} onNotice={onNotice} onError={setFailed} />
-          {tab === "links" && <LinksTab online={overview.online} onNotice={onNotice} onCount={setLinks} onDetail={setLinkOpen} />}
+          {tab === "links" && <LinksTab online={overview.online} onNotice={onNotice} onDetail={setLinkOpen} />}
           {tab === "emergency" && (
             <EmergencyTab
               grants={overview.emergency}
@@ -230,6 +230,20 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
               onOpenPeople={() => pick("people")}
             />
           )}
+          <InviteDialog
+            open={inviting}
+            online={overview.online}
+            paused={Boolean(overview.paused)}
+            onClose={() => setInviting(false)}
+            onFound={(c) => {
+              setInviting(false)
+              onNotice(`${c.login}'s keys checked out against the log`)
+              changed()
+              pick("people")
+              setPerson(c.account_id)
+            }}
+          />
+          <YourCodeDialog open={showingCode} overview={overview} onClose={() => setShowingCode(false)} onCopy={copyCode} />
         </>
       )}
     </div>

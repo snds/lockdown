@@ -10,7 +10,7 @@ import { LOGIN as LOGIN_ENTRY, editor, newItem, typeOwnPassword } from "./steps/
 import { answerGate } from "./steps/gate.ts"
 import { alert, go, lock, vaultOpen } from "./steps/nav.ts"
 import { openPalette, paletteResults } from "./steps/search.ts"
-import { lookUp, people, theyMatch, yourCode } from "./steps/sharing.ts"
+import { lookUp, person, theyMatch, yourCode } from "./steps/sharing.ts"
 import { signIn, unlockForm } from "./steps/unlock.ts"
 
 /**
@@ -136,7 +136,7 @@ test("the contacts screen checks someone's keys by the code they paste over", as
   const theirs = await browser.newContext()
   const b = await signedIn(theirs, "b")
   await go(b, "people")
-  const code = (await yourCode(b).textContent())!.trim()
+  const code = (await (await yourCode(b)).textContent())!.trim()
   expect(code).toMatch(/^lockdown:contact:v1:/)
   await theirs.close()
 
@@ -149,7 +149,7 @@ test("the contacts screen checks someone's keys by the code they paste over", as
   await theyMatch(compare, "lockdown:contact:v1:not-them:00")
   await expect(alert(compare)).toBeVisible()
   await theyMatch(compare, code)
-  await expect(people(a)).toContainText("Fingerprint compared")
+  await expect(person(a).getByText("Compared", { exact: true })).toBeVisible()
   await mine.close()
 })
 

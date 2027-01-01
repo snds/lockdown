@@ -423,8 +423,8 @@ function StatusLine({ surface, collapsed, children }: { surface: Surface; collap
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
   const groups = useSidebarGroups(collapsed)
-  // The boards of the lists, of Health and of Codes have no line over them (D1054, D1059, D1060).
-  if (groups && (nav.area === "vault" || nav.area === "security" || nav.area === "codes")) return null
+  // The boards of these have no line over them (D1054, D1059, D1060, D1061).
+  if (groups && (nav.area === "vault" || nav.area === "security" || nav.area === "codes" || nav.area === "sharing")) return null
   const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
   return (
     <AppFrameStatusLine crumbs={crumbs} className="h-12 ps-8 pe-6 pt-0">

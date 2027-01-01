@@ -75,7 +75,7 @@ describe("the priority table (brief X3)", () => {
     const seven = entry({ id: "kit", priority: 7 })
     const one = entry({ id: "sign-in", priority: 1, expiresAt: 100_000 })
     const nine = entry({ id: "drill", priority: 9 })
-    expect(pick([seven, nine, one], everywhere, 0)).toEqual({ top: one, more: 2, waiting: [] })
+    expect(pick([seven, nine, one], everywhere, 0)).toEqual({ top: one, more: 2, here: [one, seven, nine], waiting: [] })
     // Run out: it no longer counts.
     expect(pick([seven, nine, one], everywhere, 100_000).top).toBe(seven)
   })
@@ -92,7 +92,7 @@ describe("the priority table (brief X3)", () => {
     const one = entry({ id: "sign-in", priority: 1 })
     const conflict = entry({ id: "c", priority: 5, shows: { item: "i1" } })
     const kit = entry({ id: "kit", priority: 7 })
-    expect(pick([kit, conflict, one], { sharing: false, item: "i1" }, 0)).toEqual({ top: one, more: 2, waiting: [conflict] })
+    expect(pick([kit, conflict, one], { sharing: false, item: "i1" }, 0)).toEqual({ top: one, more: 2, here: [one, conflict, kit], waiting: [conflict] })
   })
 
   it("writes the time left as decisions §13 does", () => {
@@ -103,15 +103,15 @@ describe("the priority table (brief X3)", () => {
 })
 
 describe("the desktop block", () => {
-  it("draws one block, the higher one, with `· +1`, one solid action and no close", () => {
+  it("draws one card, the higher one, with which of how many, one solid action and no close", () => {
     render(<Harness entries={[entry({ id: "drill", priority: 9, title: "Recovery drill · due" }), entry({ id: "kit", priority: 7, title: "Recovery kit · not tested" })]} />)
     const block = screen.getByRole("region", { name: /Recovery kit · not tested/ })
-    expect(block).toHaveTextContent("· +1")
-    expect(block).toHaveAccessibleName("Recovery kit · not tested, 1 more waiting")
+    expect(block).toHaveTextContent("1 of 2 need you")
+    expect(block).toHaveAccessibleName("Recovery kit · not tested")
     expect(yellow()).toHaveLength(1)
     // One solid action, one text action, and nothing that closes it.
-    expect(block.querySelectorAll('[data-variant="needs-you"]')).toHaveLength(1)
-    expect(within(block).getAllByRole("button").map((b) => b.textContent)).toEqual(["Review", "Decline"])
+    expect(block.querySelectorAll('[data-variant="default"]')).toHaveLength(1)
+    expect(within(block).getAllByRole("button").map((b) => b.textContent)).toEqual(["Decline", "Review", "", "", "View all"])
     expect(within(block).queryByRole("button", { name: /close|dismiss/i })).toBeNull()
   })
 
@@ -120,8 +120,8 @@ describe("the desktop block", () => {
     expect(document.querySelector("[data-needs-you-announce]")).toHaveTextContent("Recovery kit · not tested. Test your recovery kit.")
   })
 
-  it("shows the screen's own lower item as an ordinary row with secondary buttons", () => {
-    render(<Harness place={{ sharing: false, item: "i1" }} entries={[entry({ id: "c", priority: 5, title: "Conflict · 2 copies", shows: { item: "i1" } }), entry({ id: "one", priority: 1, title: "Sign-in request" })]} />)
+  it("on a phone, shows the screen's own lower item as an ordinary row with secondary buttons", () => {
+    render(<Harness phone place={{ sharing: false, item: "i1" }} entries={[entry({ id: "c", priority: 5, title: "Conflict · 2 copies", shows: { item: "i1" } }), entry({ id: "one", priority: 1, title: "Sign-in request" })]} />)
     expect(yellow()).toHaveLength(1)
     const waiting = screen.getByRole("region", { name: "Waiting on you" })
     expect(within(waiting).getByRole("heading")).toHaveTextContent(/Waiting on you\s*1/i)
@@ -196,7 +196,7 @@ describe("under an open layer", () => {
       return el!
     })
     // The block is covered: one yellow shape shows.
-    expect(document.querySelector('[data-slot="needs-you"][data-size="default"]')).toHaveAttribute("data-covered")
+    expect(document.querySelector('[data-slot="needs-you"]:not([data-size])')).toHaveAttribute("data-covered")
     expect(yellow()).toHaveLength(1)
     // The dialog did not change: no notice inside it.
     expect(screen.getByRole("dialog").querySelector('[data-slot="dialog-notice"]')).toBeNull()

@@ -44,10 +44,10 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     expect(dueReminders(reminders({ drill: { due: true, kit: "none" } }))).toEqual([])
   })
 
-  it("is a block, not a dialog, and shows one at a time with `· +1`", async () => {
+  it("is a block, not a dialog, and shows one at a time, with which of how many", async () => {
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ drill: { kit_test_pending: true, due: true } })) }))
     const block = await screen.findByRole("region", { name: /Recovery kit · not tested/ })
-    expect(block).toHaveTextContent("· +1")
+    expect(block).toHaveTextContent("1 of 2 need you")
     expect(block).toHaveTextContent("Test your recovery kit.")
     expect(screen.queryByRole("dialog")).toBeNull()
   })
