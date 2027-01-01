@@ -227,7 +227,10 @@ export const detailsRowAction = (row: string, action: string): Step => ({
 // --- Health (brief H1 to H4, V3) ------------------------------------------------------------------
 
 /** Opens a row of Health's lists by its title (a finding's item, an item in Needs attention or Expiring), and waits for its detail. */
-export const healthRow = (title: string): Step[] => [{ click: starts(title), within: "main" }, { wait: title, role: "heading" }]
+export const healthRow = (title: string): Step[] => [{ click: new RegExp(`^${title}`), role: "button", within: "main" }, { wait: title, role: "heading" }]
+
+/** One of Health's rows that can wait: beside the lists its first finding opens, on a phone its own list. */
+export const healthLater = (name: RegExp): Step[] => [{ click: name, role: "button" }, { pause: 300 }]
 
 /** SKIP FOR NOW's menu on the open finding: its button beside the fix on a desktop, the top bar's ⋯ on a phone. */
 export const skipForNow = (): Step => ({

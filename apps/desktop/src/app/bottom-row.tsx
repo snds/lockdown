@@ -2,15 +2,15 @@ import { useState } from "react"
 
 import { AppFrameBottomRow, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, FloatButton, TabBar, TabBarItem, useAppFrame } from "@unicron/ui"
 
+import type { HealthMark } from "@/features/security/health-model"
 import { QuickCreateItems } from "@/features/vault/new-item-menu"
-import { countName } from "@/lib/format"
 
 import { usePushed } from "./detail-bottom-row"
 import { SECTIONS_BAR, sectionOf, usePlaces, type Section } from "./places"
 
 interface BottomRowProps {
   /** How many things Health has to fix: its tab's count mark. */
-  toFix: number
+  health: HealthMark | null
   /** Opens the list of every kind to make (a sheet on a phone). */
   onCreate: () => void
   /** Makes one of quick create's four kinds at once. */
@@ -29,7 +29,7 @@ interface BottomRowProps {
  * trailing column with the tab bar turned vertical, and while the on-screen
  * keyboard is up the frame hides it.
  */
-export function BottomRow({ toFix, onCreate, onQuickCreate, onReselect }: BottomRowProps) {
+export function BottomRow({ health, onCreate, onQuickCreate, onReselect }: BottomRowProps) {
   const frame = useAppFrame()
   const { nav, go } = usePlaces()
   const [quick, setQuick] = useState(false)
@@ -48,7 +48,7 @@ export function BottomRow({ toFix, onCreate, onQuickCreate, onReselect }: Bottom
           onReselect={(id) => onReselect(id as Section)}
         >
           {SECTIONS_BAR.map((s) => (
-            <TabBarItem key={s.id} value={s.id} icon={s.icon} label={s.label} mark={s.id === "health" && toFix > 0 ? { count: toFix, label: countName(toFix, "to fix", "to fix") } : undefined} />
+            <TabBarItem key={s.id} value={s.id} icon={s.icon} label={s.label} mark={s.id === "health" ? (health ?? undefined) : undefined} data-health-level={s.id === "health" ? health?.level : undefined} />
           ))}
         </TabBar>
       }
