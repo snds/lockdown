@@ -235,35 +235,32 @@ for (const motion of ["no-preference", "reduce"] as const) {
   });
 }
 
-test("red team: a lookalike page gets a hard stop, in the menu and the popup", async () => {
+test("red team: a lookalike page offers nothing by itself; the person's pick says what it is saved for, and fills once", async () => {
   const page = await ctx.newPage();
   await page.goto(at("paypal.com.evil.net", "/ext/login.html"));
   await page.focus("#user");
   const menu = await lockdownFrame(page);
-  const stop = menu.getByRole("alert");
-  await expect(stop).toHaveText(/^Stop: \S+ isn't www\.paypal\.com\. It looks like a site you have a login for, so Lockdown won't fill here\.$/);
+  await expect(menu.getByRole("status")).toHaveText("No saved logins for this site.");
+  await expect(menu.getByRole("button")).toHaveCount(0);
+  await menu.getByRole("searchbox", { name: "Search logins" }).fill("paypal");
+  const found = menu.getByRole("button", { name: /PayPal/i });
+  await expect(found).toBeEnabled();
+  await found.click();
+  // Nothing was read or filled: the menu says what the login is for (G12).
+  await expect(menu.getByRole("status")).toHaveText("Saved for www.paypal.com, not this site.");
   // The header's host keeps the registrable domain whole; only the subdomains may give way (Lockdown 26).
   await expect(menu.locator(".host-end")).toHaveText(/^evil\.net(:\d+)?$/);
   await expect(menu.locator(".host-start")).toHaveText("paypal.com.");
-  // The whole sentence shows (design review R3): the frame takes its larger
-  // height for a stop, and the stop's box ends inside it with nothing cut.
-  await expect
-    .poll(() =>
-      stop.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth;
-      }),
-    )
-    .toBe(true);
-  await expect(menu.getByRole("button", { name: /PayPal/ })).toHaveCount(0);
+  await expect(page.locator("#pass")).toHaveValue("");
+  // The popup: no stop card, no Fill, and a copy takes a second press.
   const tab = await tabId("*://paypal.com.evil.net/*");
   const p = await popup(`?tab=${tab}`);
-  await expect(p.getByRole("alert")).toContainText("www.paypal.com");
   await p.getByRole("searchbox").fill("paypal");
   const copy = p.getByRole("button", { name: /^Copy password for / });
   await expect(copy).toHaveCount(1);
+  await expect(p.getByRole("button", { name: /^Fill / })).toHaveCount(0);
   await copy.click();
-  await expect(p.getByRole("button", { name: "Copy anyway" })).toBeVisible();
+  await expect(p.getByText("Saved for www.paypal.com, not this site.")).toBeVisible();
   const copied = desktop.next("copied");
   await p.getByRole("button", { name: "Copy anyway" }).click();
   expect((await copied).len).toBe("paypal-pass-3".length);

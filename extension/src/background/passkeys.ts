@@ -249,7 +249,7 @@ export class Passkeys {
     // The extension's own matcher first (the second deliberate action and
     // the cover rule), then the core decides again.
     const pre = await matcher.check({ top: tab.url ?? "", frame: p.frameUrl, field_visible: visible, user_confirmed: confirmed, kind: "passkey", decision: "exact" })
-    if (pre.verdict === "refuse") return { refuse: pre.reason ?? "Lockdown won't sign in here." }
+    if (pre.verdict === "refuse") return { refuse: pre.reason ?? "Lockdown couldn't sign in here." }
     if (pre.verdict === "confirm" && !confirmed) return { confirm: `Sign in to ${p.rpId} as ${offered.user_name || offered.title}?` }
     try {
       const o = await this.link.call<Outcome<unknown>>("passkey_get", {

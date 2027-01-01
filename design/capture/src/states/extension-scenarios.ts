@@ -83,7 +83,7 @@ export const EXT_SCENARIOS: Record<string, () => ExtScenario> = {
       suggest: { words: "20 characters: letters, digits and symbols", bits: 129, strength: "strong", site: { host: "boards.pinecone.example", rule: "minlength: 12; maxlength: 64; required: digit;", words: "12 to 64 characters, with a digit", source: "published" } },
     }),
   }),
-  "menu-lookalike": () => ({ link: LINK.ready(), menu: menu({ host: "secure.b1uefin-bank.example", lookalike_of: ["bluefin-bank.example"] }) }),
+  "menu-lookalike": () => ({ link: LINK.ready(), menu: menu({ host: "secure.b1uefin-bank.example", lookalike_of: ["bluefin-bank.example"], search: true }) }),
   "menu-locked": () => ({ link: LINK.locked(), menu: menu({ link: LINK.locked() }) }),
   "menu-unpaired": () => ({ link: LINK.unpaired(), menu: menu({ link: LINK.unpaired() }) }),
   "menu-no-app": () => ({ link: LINK.noApp(), menu: menu({ link: LINK.noApp() }) }),

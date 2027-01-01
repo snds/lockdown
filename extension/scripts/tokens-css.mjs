@@ -60,6 +60,7 @@ export const ROLES = [
   "critical-soft",
   "state-hover",
   "state-pressed",
+  "label-amber",
   "ring",
   "radius",
   "radius-lg",

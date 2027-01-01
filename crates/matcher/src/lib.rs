@@ -13,7 +13,7 @@
 //! | `never` | the item is not offered here | |
 //!
 //! Lookalike hosts (homoglyphs, typo-squats, `paypal.com.evil.net`) get a
-//! hard stop, never a fill. Cross-origin frames never get a fill without a
+//! match for no login: only the person can choose to fill there (D1067). Cross-origin frames never get a fill without a
 //! confirmation (the DEF CON 33 clickjacking lesson). Related origins from
 //! `/.well-known/webauthn` count for passkeys only, capped at five labels.
 
@@ -379,7 +379,7 @@ pub fn fill_check(ctx: &FillContext, decision: MatchDecision) -> FillVerdict {
     match decision {
         MatchDecision::Lookalike => {
             return FillVerdict::Refuse(format!(
-                "{} looks like a different site you have a login for; Lockdown won't fill here",
+                "{} looks like a different site you have a login for",
                 ctx.frame.host
             ));
         }

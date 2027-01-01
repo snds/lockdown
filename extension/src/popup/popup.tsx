@@ -20,7 +20,6 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 
 import {
   Badge,
-  Banner,
   Button,
   DigitGroups,
   DropdownMenu,
@@ -439,11 +438,10 @@ function SiteSection({ site, say }: { site: Site; say: Say }) {
   const m = site.matches
   const { shown, left, show } = useShownCode(say)
   if (!m) return null
-  const stop = m.lookalike_of.length > 0
   const fill = async (itemId: string, title: string) => {
     if (site.tab_id === undefined) return
     const r = await send<PickAnswer & { error?: string }>({ t: "fill_tab", tab_id: site.tab_id, item_id: itemId })
-    say(r?.done ? `Filled ${title}.` : (r?.confirm ?? r?.refuse ?? r?.error ?? "Lockdown didn't fill."))
+    say(r?.done ? `Filled ${title}.` : (r?.confirm ?? r?.other_site?.reason ?? r?.refuse ?? r?.error ?? "Lockdown didn't fill."))
   }
   const copyCode = async (itemId: string, field: string, title: string) => {
     const r = await send<{ clears_in_secs?: number; error?: string }>({ t: "copy", item_id: itemId, field_id: field })
@@ -451,10 +449,6 @@ function SiteSection({ site, say }: { site: Site; say: Say }) {
   }
   return (
     <>
-      {stop && (
-        // D166: the stop, and no Fill anywhere on a page that imitates a saved site.
-        <Banner size="compact" title="Stop:" body={`${m.host} isn't ${m.lookalike_of.join(", ")}. It only looks like a site you have a login for. Lockdown won't fill here.`} />
-      )}
       {m.logins.length > 0 && (
         <section className="flex flex-col gap-1">
           <SectionHeader inset title="For this site" />
@@ -466,21 +460,19 @@ function SiteSection({ site, say }: { site: Site; say: Say }) {
               const rows = [
                 <Row
                   key={c.item_id}
-                  first={i === 0 && !stop}
+                  first={i === 0}
                   tile={<Tile title={title} />}
                   title={title}
                   line={c.crown_jewel ? <Guarded /> : [c.username, c.asked && "From quick access"].filter(Boolean).join(" · ")}
                   action={
-                    stop ? undefined : (
-                      <Button variant={i === 0 ? "default" : "ghost"} size="sm" aria-label={`Fill ${title}`} onClick={() => void fill(c.item_id, title)}>
-                        Fill
-                      </Button>
-                    )
+                    <Button variant={i === 0 ? "default" : "ghost"} size="sm" aria-label={`Fill ${title}`} onClick={() => void fill(c.item_id, title)}>
+                      Fill
+                    </Button>
                   }
                   menu={<ChangePassword itemId={c.item_id} title={title} say={say} />}
                 />,
               ]
-              if (field && !stop)
+              if (field)
                 rows.push(
                   <Row
                     key={`${c.item_id}:code`}
@@ -745,9 +737,9 @@ function Search({ query, onQuery, lookalike, listed, say, children }: SearchProp
 
   const copy = async (item: SearchItem) => {
     if (lookalike.length > 0 && confirming !== item.item_id) {
-      // The paste path's explicit confirm (D166): this page imitates a saved site.
+      // A page that looks like a saved site: say what the login is for, and the next press copies (D166, G12).
       setConfirming(item.item_id)
-      say(`This page imitates ${lookalike.join(", ")}. Copy only if you mean to paste somewhere else.`)
+      say(`Saved for ${item.host || "another site"}, not this site.`)
       return
     }
     setConfirming(null)

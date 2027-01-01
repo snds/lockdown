@@ -51,6 +51,18 @@ const frameDrawn: Step = {
   },
 }
 
+/** Types into the menu's own search, in the frame. */
+const searchFor = (text: string): Step => ({
+  run: async () => {
+    const input = document.querySelector<HTMLIFrameElement>("iframe[name^='ld-extframe:']")?.contentDocument?.querySelector("input")
+    if (!input) throw new Error("the in-page frame has no search")
+    input.focus()
+    input.value = text
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 900))
+  },
+})
+
 type ExtDef = Omit<StateDef, "surface" | "widths" | "frame">
 const p = (s: ExtDef): StateDef => ({ surface: "extension", widths: "natural", frame: "[data-capture-frame]", ...s })
 
@@ -64,7 +76,7 @@ export const EXTENSION_STATES: StateDef[] = [
   p({ id: "extension-popup-results", built: { area: "extension", screen: "popup-results", kind: "undrawn" }, screen: "Popup", state: "Unlocked with results", brief_row: "Popup", notes: "The page's two logins (the first from quick access, the second protected) and recent items.", mount: popup("popup-results"), steps: [{ wait: /^Fill /, role: "button" }, { pause: 300 }] }),
   p({ id: "extension-popup-search", built: { area: "extension", screen: "popup-search", kind: "undrawn" }, screen: "Popup", state: "Search with a close match", brief_row: "Popup", notes: "A search; the last result was found by forgiving a typo.", mount: popup("popup-close-match"), steps: [{ fill: "Search Lockdown", value: "bluefin" }, { pause: 500 }] }),
   p({ id: "extension-popup-code", built: { area: "extension", screen: "popup-code", kind: "undrawn" }, screen: "Popup", state: "Code shown in place", brief_row: "Popup", notes: "A one-time code shown in the popup for 30 seconds.", mount: popup("popup-results"), steps: [{ fill: "Search Lockdown", value: "kestrel" }, { click: /^Show code for Kestrel/ }, { wait: /^Copy code for/, role: "button" }, { pause: 300 }] }),
-  p({ id: "extension-popup-lookalike", built: { area: "extension", screen: "popup-lookalike", kind: "undrawn" }, screen: "Popup", state: "Lookalike stop", brief_row: "Popup", notes: "This page imitates a saved site: no fill, and a copy asks first.", mount: popup("popup-lookalike"), steps: [{ wait: /^Stop:/ }, { pause: 300 }] }),
+  p({ id: "extension-popup-lookalike", built: { area: "extension", screen: "popup-lookalike", kind: "undrawn" }, screen: "Popup", state: "No login for this site", brief_row: "Popup", notes: "This page only looks like a saved site: nothing to fill, and a copy says what it is saved for first (G12).", mount: popup("popup-lookalike"), steps: [{ wait: "Recently used" }, { pause: 300 }] }),
   p({ id: "extension-popup-lookalike-copy", built: { area: "extension", screen: "popup-lookalike-copy", kind: "undrawn" }, screen: "Popup", state: "Lookalike: Copy anyway", brief_row: "Popup", notes: "Copying on a lookalike page asks for a second press.", mount: popup("popup-lookalike"), steps: [{ fill: "Search Lockdown", value: "bluefin bank" }, { wait: /^Bluefin Bank alerts/ }, { click: /^Copy password for Bluefin Bank alerts/ }, { wait: "Copy anyway", role: "button" }] }),
   p({ id: "extension-popup-fix", built: { area: "extension", screen: "popup-fix", kind: "undrawn" }, screen: "Popup → Fix this page", state: "Name the fields", brief_row: "Popup → Fix this page", notes: "Name a stubborn page's fields, or never fill there.", mount: popup("popup-results"), steps: [{ click: "More" }, { click: "Fix this page", role: "menuitem" }, { wait: "Save fix", role: "button" }, { pause: 300 }] }),
   p({ id: "extension-popup-hide-email", built: { area: "extension", screen: "popup-hide-email", kind: "undrawn" }, screen: "Popup → Hide my email", state: "Alias services", brief_row: "Popup → Hide my email", notes: "Make an alias into the page's email field.", mount: popup("popup-hide-email"), steps: [{ wait: /^New alias from/, role: "button" }, { pause: 300 }] }),
@@ -78,7 +90,9 @@ export const EXTENSION_STATES: StateDef[] = [
   p({ id: "extension-menu-card-confirm", built: { area: "extension", screen: "menu-card-confirm", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Card: second press", brief_row: "Fill menu (in page)", notes: "A card fills only after a second deliberate press (brief §6 rule 3). In the review build, tap the card.", mount: page("menu", "menu-card"), steps: [frameDrawn], trusted: ["Bluefin Visa Visa ending 1111"], live_clock: true }),
   p({ id: "extension-menu-identity", built: { area: "extension", screen: "menu-identity", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Identity", brief_row: "Fill menu (in page)", notes: "An address form.", mount: page("menu", "menu-identity"), steps: [frameDrawn], live_clock: true }),
   p({ id: "extension-menu-suggest", built: { area: "extension", screen: "menu-suggest", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Suggest a password", brief_row: "Fill menu (in page)", notes: "A new-password field: a strong password by the site's rules.", mount: page("menu", "menu-suggest"), steps: [frameDrawn], live_clock: true }),
-  p({ id: "extension-menu-lookalike", built: { area: "extension", screen: "menu-lookalike", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Lookalike stop", brief_row: "Fill menu (in page)", notes: "The page imitates a saved site: Lockdown won't fill here.", mount: page("menu", "menu-lookalike"), steps: [frameDrawn], live_clock: true }),
+  p({ id: "extension-menu-lookalike", built: { area: "extension", screen: "menu-lookalike", kind: "undrawn" }, screen: "Fill menu (in page)", state: "No login for this site", brief_row: "Fill menu (in page)", notes: "No login is saved for this site, here one that only looks like a saved one: a search of all logins (G12).", mount: page("menu", "menu-lookalike"), steps: [frameDrawn], live_clock: true }),
+  p({ id: "extension-menu-found", built: { area: "extension", screen: "menu-found", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Search logins", brief_row: "Fill menu (in page)", notes: "What the search finds.", mount: page("menu", "menu-lookalike"), steps: [frameDrawn, searchFor("bluefin")], live_clock: true }),
+  p({ id: "extension-menu-other-site", built: { area: "extension", screen: "menu-other-site", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Saved for another site", brief_row: "Fill menu (in page)", notes: "The login picked is saved for another site: Fill once, or Allow this site (G12). In the review build, pick a login.", mount: page("menu", "menu-lookalike"), steps: [frameDrawn, searchFor("bluefin")], trusted: ["Bluefin Bank samrivera"], live_clock: true }),
   p({ id: "extension-menu-locked", built: { area: "extension", screen: "menu-locked", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Locked", brief_row: "Fill menu (in page)", notes: "Unlock in the app to fill.", mount: page("menu", "menu-locked"), steps: [frameDrawn], live_clock: true }),
   p({ id: "extension-menu-unpaired", built: { area: "extension", screen: "menu-unpaired", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Unpaired", brief_row: "Fill menu (in page)", notes: "Pair from the menu.", mount: page("menu", "menu-unpaired"), steps: [frameDrawn], live_clock: true }),
   p({ id: "extension-menu-pairing", built: { area: "extension", screen: "menu-pairing", kind: "undrawn" }, screen: "Fill menu (in page)", state: "Pairing code", brief_row: "Fill menu (in page)", notes: "Pairing from the menu: the code to compare in the app. In the review build, tap Pair this browser.", mount: page("menu", "menu-unpaired"), steps: [frameDrawn], trusted: ["Pair this browser"], live_clock: true }),

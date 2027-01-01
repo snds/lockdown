@@ -162,7 +162,7 @@ URL matching is per URL, synced end to end, enforced by the matcher crate:
 | `starts_with` | the saved URL is a prefix | opt-in |
 | `never` | the item is not offered on this URL | |
 
-Cross-origin frames never get a fill without a confirmation. Lookalike hosts (homoglyphs, typo-squats) get a hard stop. Related origins from `/.well-known/webauthn` count for passkeys only, capped at five labels as browsers do.
+Cross-origin frames never get a fill without a confirmation. Lookalike hosts (homoglyphs, typo-squats) are never offered a login; one the person picks there says which site it is saved for, and they choose Fill once or Allow this site (D1067). Related origins from `/.well-known/webauthn` count for passkeys only, capped at five labels as browsers do.
 
 ## 11. Import and export
 

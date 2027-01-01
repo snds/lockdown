@@ -49,6 +49,8 @@ export type FillAnswer =
   | { verdict: "fill"; values: FillValue[] }
   | { verdict: "confirm"; reason: string }
   | { verdict: "refuse"; reason: string }
+  /** A login saved for another site (G12): nothing was read, and the person decides. `allow`: Allow this site is on offer too. */
+  | { verdict: "other_site"; reason: string; allow: boolean }
   | { verdict: "none"; reason: string }
 
 export interface SearchItem {
@@ -108,6 +110,8 @@ export interface MenuData {
   lookalike_of: string[]
   /** Why there is nothing to offer, in plain words. */
   note: string | null
+  /** No login is saved for this site: the menu is a search of all of them (G12). */
+  search?: boolean
   /** Passkeys for a page that asked for one with conditional mediation,
    *  listed with its logins. */
   passkeys: PasskeyOption[]
@@ -130,6 +134,8 @@ export interface PickAnswer {
   done?: boolean
   confirm?: string
   refuse?: string
+  /** Saved for another site (G12): Fill once, or Allow this site where `allow`. */
+  other_site?: { reason: string; allow: boolean }
 }
 
 /** One passkey a page may be offered (no secret): from `passkey_options`. */

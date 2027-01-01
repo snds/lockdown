@@ -1,4 +1,4 @@
-//! Lookalike detection (02-model §10: "lookalike hosts get a hard stop").
+//! Lookalike detection (02-model §10: lookalike hosts are never offered a login).
 //!
 //! Three checks, run against the registrable label of a host the person
 //! has a login for:

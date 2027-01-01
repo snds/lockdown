@@ -67,6 +67,7 @@ fn facts() -> PageFacts {
         frame: "https://mail.example.com/login".into(),
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     }
 }
 
