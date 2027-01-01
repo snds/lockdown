@@ -25,7 +25,7 @@ const M1_LEARN_MORE = [
  * Existing installs (docs/plan/39-first-run.md §1.6; brief F4; Q2:
  * required, with no "Not now"). The vault opened with the device's key one
  * last time; before the list draws, it gets a master password. Each screen
- * is the focus frame with no folio: this happens once, not as a flow.
+ * is one card with no step bar: this happens once, not as a flow.
  *
  * - M1, a "This device only" install: a name and a master password;
  *   Continue when M2 follows, Lock my vault when it doesn't (the yes on the

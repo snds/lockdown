@@ -5,25 +5,33 @@ import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, 
 import { ClosedFrame } from "./closed-frame"
 
 /**
- * The first run's steps, written as the focus frame's folio says them
- * (brief F2; cross-app decisions §4): `Step 01 // 04`. A flow of one step,
- * Welcome and the proof show none.
+ * Where a flow of several steps is (the First run board): one bar per part,
+ * filled up to this one. A flow of one step, Welcome and the proof show none.
  */
-export function stepFolio([n, of]: [number, number]): string {
-  const two = (x: number) => String(x).padStart(2, "0")
-  return `Step ${two(n)} · ${two(of)}`
+export function StepBar({ step: [n, of] }: { step: [number, number] }) {
+  return (
+    <div role="img" aria-label={`Part ${n} of ${of}`} className="flex w-24 shrink-0 gap-1">
+      {Array.from({ length: of }, (_, i) => (
+        <span key={i} className={`h-1 flex-1 rounded-round ${i < n ? "bg-primary-fill" : "bg-line-strong"}`} />
+      ))}
+    </div>
+  )
 }
 
 /**
  * The frame every screen before the vault draws in (brief F2, F3, F4;
- * cross-app decisions §4): Unicron's focus frame, one 432 column with the
- * lockup at its top and the step folio at the end of the lockup's row. The
+ * cross-app decisions §4): one card with the lockup at its top and the
+ * step bar at the end of the lockup's row. The
  * first run, joining, the migration and a forgotten password share it with
  * the lock screen (`ClosedFrame`). Nothing animates in; nothing of the vault
  * is drawn.
  */
-export function WelcomeColumn({ children, folio }: { children: ReactNode; folio?: ReactNode; /** Kept for callers; the wash is gone (Q15). */ locked?: boolean }) {
-  return <ClosedFrame folio={folio}>{children}</ClosedFrame>
+export function WelcomeColumn({ children, step, aside }: { children: ReactNode; step?: [number, number]; aside?: ReactNode }) {
+  return (
+    <ClosedFrame progress={step ? <StepBar step={step} /> : undefined} aside={aside}>
+      {children}
+    </ClosedFrame>
+  )
 }
 
 interface ScreenProps {
@@ -48,14 +56,14 @@ export function WelcomeScreen({ title, sentence, learnMore, children }: ScreenPr
   }, [title])
   return (
     <>
-      <div className="flex flex-col gap-4">
-        <h1 ref={heading} tabIndex={-1} className="type-title text-text-body outline-none">
+      <div className="flex flex-col gap-2">
+        <h1 ref={heading} tabIndex={-1} className="type-lead text-text-body outline-none">
           {title}
         </h1>
         <p className="type-body text-text-secondary">{sentence}</p>
         {learnMore && (
           // A text button hangs its word on the column's edge, as the title does.
-          <div className="-ms-3 -mt-2">
+          <div className="-ms-3">
             <Button variant="ghost" onClick={() => setOpen(true)}>
               Learn more
             </Button>
@@ -92,13 +100,13 @@ export function WelcomeGroup({ children }: { children: ReactNode }) {
 }
 
 /**
- * The screen's buttons (brief F2): full column width and labelled at every
- * width, one primary, then a secondary, then a text button. On a phone they
- * sit at the foot of the column.
+ * The screen's buttons (the First run board): in one row at the card's end,
+ * the primary last. On a phone they are full width at the foot of the
+ * column, the primary first.
  */
 export function WelcomeActions({ children }: { children: ReactNode }) {
   const { phone } = useAppFrame()
-  return <div className={`flex flex-col gap-3 [&>[data-slot=button]]:w-full ${phone ? "mt-auto" : ""}`}>{children}</div>
+  return <div className={phone ? "mt-auto flex flex-col gap-3 [&>[data-slot=button]]:w-full" : "flex flex-row-reverse flex-wrap items-start justify-start gap-2 [&>*]:w-auto"}>{children}</div>
 }
 
 /** On a phone a screen's form fills the column, so its buttons sit at the foot (first run, joining, the migration, forgot). */

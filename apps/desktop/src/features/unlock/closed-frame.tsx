@@ -7,23 +7,64 @@ import { isMac } from "@/features/palette/palette-model"
 import { countName } from "@/lib/format"
 
 /**
- * Everything that stands before the vault (brief F1, W1, W2; cross-app
- * decisions §4): the whole app is closed, so no shell is drawn, only
- * Unicron's focus frame: one 432 column with the lockup at its top and one
- * primary. On a phone `end` is that primary, as a float button in the
- * bottom row (Mobile / 13); on a desktop it draws nothing there.
+ * Everything that stands before the vault (the First run board; brief F1,
+ * W1, W2): the whole app is closed, so no shell is drawn, only Unicron's
+ * focus frame holding one card: the lockup, where the person is in a flow
+ * (`progress`), the content and one primary. `aside` is a second, smaller
+ * card beside it (under it when narrow). A phone draws the column with no
+ * card, and `end` is its primary, as a float button in the bottom row.
  *
  * Locked means nothing readable is drawn: nothing in here comes from the
  * vault, and nothing animates in or out (brief 4.0, D107 as changed by Q15).
  */
-export function ClosedFrame({ children, end, folio }: { children: ReactNode; end?: ReactNode; folio?: ReactNode }) {
+export function ClosedFrame({ children, end, progress, aside }: { children: ReactNode; end?: ReactNode; progress?: ReactNode; aside?: ReactNode }) {
   return (
     <AppFrame>
-      <AppFrameFocus lockup={<AppLockup name="Lockdown" />} folio={folio}>
+      <ClosedColumn progress={progress} aside={aside}>
         {children}
-      </AppFrameFocus>
+      </ClosedColumn>
       {end ? <AppFrameBottomRow variant="detail" end={end} /> : null}
     </AppFrame>
+  )
+}
+
+const CARD = "bg-surface-raised rule-box"
+
+function ClosedColumn({ children, progress, aside }: { children: ReactNode; progress?: ReactNode; aside?: ReactNode }) {
+  const { phone } = useAppFrame()
+  const main = (
+    <div data-slot="closed-card" className={`flex min-w-0 flex-col gap-8 ${phone ? "grow" : `${CARD} flex-[999_1_--spacing(110)] rounded-xl p-10`}`}>
+      <div data-slot="closed-head" className="flex items-center justify-between gap-4">
+        <AppLockup name="Lockdown" mark={<LockMark />} />
+        {progress}
+      </div>
+      {children}
+    </div>
+  )
+  return (
+    // The board's widths: 560 for one card, 960 with a second beside it.
+    <AppFrameFocus className={phone ? undefined : aside ? "[--c-app-frame-focus:--spacing(240)]" : "[--c-app-frame-focus:--spacing(140)]"}>
+      {phone ? (
+        <>
+          {main}
+          {aside}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-start gap-6 px-6">
+          {main}
+          {aside ? <aside className={`${CARD} min-w-0 flex-[1_1_--spacing(75)] rounded-lg p-5`}>{aside}</aside> : null}
+        </div>
+      )}
+    </AppFrameFocus>
+  )
+}
+
+/** Lockdown's mark: the lock on the accent, filling whatever square holds it. */
+function LockMark() {
+  return (
+    <span className="flex size-full items-center justify-center bg-primary-fill text-primary-on-fill">
+      <Icon name="locked" size={16} />
+    </span>
   )
 }
 

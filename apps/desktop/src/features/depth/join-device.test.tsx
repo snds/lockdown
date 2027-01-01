@@ -96,7 +96,7 @@ describe("joining from another device: the digits and a refusal (brief F3)", () 
 })
 
 describe("screen J's ways in (brief F3)", () => {
-  it("asks for the server in its own field when discovery found none, with a folio of three steps", async () => {
+  it("asks for the server in its own field when discovery found none, with a bar of three steps", async () => {
     mountJoin(fakeFirstRun({ candidates: () => Promise.resolve([]) }))
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "I already use Lockdown" }))
@@ -106,7 +106,7 @@ describe("screen J's ways in (brief F3)", () => {
     await user.click(screen.getByRole("radio", { name: /Approve from another device/ }))
     expect(await screen.findByLabelText("Server")).toBeInTheDocument()
     expect(screen.getByLabelText("Code from the other device")).toBeInTheDocument()
-    expect(screen.getByText("Step 01 · 03")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Part 1 of 3" })).toBeInTheDocument()
     // One way to name the server, not two.
     expect(screen.queryByRole("button", { name: "Type address" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "Join" })).toHaveLength(1)

@@ -14,7 +14,7 @@ import { WelcomeActions, WelcomeColumn, WelcomeScreen, useFormFill } from "./wel
 /**
  * "Forgot your password?" (docs/plan/39-first-run.md
  * §1.10; brief F4): K1 takes the kit's two lines, K2 a new master password,
- * each in the focus frame with no folio. The core checks the kit when it
+ * each in one card with no step bar. The core checks the kit when it
  * saves; a kit that doesn't open this vault comes back to K1 with its
  * words, as a compact critical Banner. Save new password keeps its label
  * while it works.

@@ -55,13 +55,13 @@ const PASSWORD = "orbit lantern pickle meadow"
 
 /** The strength rule's word, as the field writes it (a screen reader hears "Strength: Weak"). */
 const strengthIs = (word: string) => expect(document.querySelector('[data-slot="secret-field-meter"]')).toHaveTextContent(`Strength: ${word}`)
-/** The step folio at the end of the lockup's row (brief F2). */
-const folio = () => document.querySelector('[data-slot="app-frame-focus-head"]')?.textContent ?? ""
+/** The step bar at the end of the lockup's row (the First run board). */
+const part = () => document.querySelector('[data-slot="closed-head"] [role="img"]')?.getAttribute("aria-label") ?? ""
 /** One primary per step (rules §12): every solid Button on screen, the dialogs' left out. */
 const primaries = () => [...document.querySelectorAll('main [data-slot="button"][data-variant="default"]')]
 
 describe("the first run (brief F2, doc 39 §1.9)", () => {
-  it("walks Welcome, the master password, the kit, quick unlock, passwords and the proof, with no server words", async () => {
+  it("walks Welcome, the master password, the kit, quick unlock, passwords and the proof, and needs no server", async () => {
     const create = vi.fn(() => Promise.resolve({ lines: ["Your vault is ready."], page: new TextEncoder().encode(KIT_PAGE) }))
     const stage = vi.fn(() => Promise.resolve())
     const saveKitPdf = vi.fn(() => Promise.resolve("saved" as const))
@@ -70,22 +70,24 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     const user = userEvent.setup()
     const noServerWords = () => expect(document.body.textContent ?? "").not.toMatch(/server|sync/i)
 
-    // Welcome: no folio, one primary.
+    // Welcome: no step bar, one primary.
     expect(await screen.findByRole("heading", { level: 1, name: "Every way you sign in. Locked down, even from us." })).toBeInTheDocument()
     expect(screen.getByText("Lockdown keeps your passwords, passkeys and one-time codes in one vault on this computer.", { exact: false })).toBeInTheDocument()
-    expect(folio()).not.toMatch(/Step/)
+    expect(part()).toBe("")
     expect(primaries()).toHaveLength(1)
     noServerWords()
     await user.click(screen.getByRole("button", { name: "New vault" }))
 
     // Your name and master password: the expectations, plainly.
-    expect(await screen.findByRole("heading", { level: 1, name: "Choose your master password" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 01 · 04")
-    expect(screen.getByText(/the one password to remember: it opens your vault, and Lockdown can't see it or reset it/)).toBeInTheDocument()
-    expect(screen.getByText(/A long phrase beats a clever word/)).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Make your vault" })).toBeInTheDocument()
+    expect(part()).toBe("Part 1 of 4")
+    expect(screen.getByText(/Your name and one master password are all it takes/)).toBeInTheDocument()
+    expect(screen.getByText("Three or four unrelated words work well.")).toBeInTheDocument()
     expect(screen.getByText(/only your recovery kit gets you back in/)).toBeInTheDocument()
     expect(primaries()).toHaveLength(1)
-    noServerWords()
+    // The vault is kept here unless the person says otherwise; the aside is the one place a server is named.
+    expect(screen.getByRole("radio", { name: /^On this computer/ })).toBeChecked()
+    expect(document.querySelector('[data-slot="closed-card"]')?.textContent ?? "").not.toMatch(/server|sync/i)
     await user.click(screen.getByRole("button", { name: "Learn more" }))
     const learn = await screen.findByRole("dialog")
     expect(learn).toHaveTextContent("Your master password")
@@ -115,7 +117,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // The kit: saved, and Continue only once the person says so, with the reason in words.
     expect(await screen.findByRole("heading", { level: 1, name: "Save your recovery kit" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 02 · 04")
+    expect(part()).toBe("Part 2 of 4")
     expect(screen.getByRole("heading", { level: 2, name: "Recovery kit for Sean" })).toBeInTheDocument()
     expect(screen.getByText(/such as a drawer at home or with your important papers/)).toBeInTheDocument()
     const kitContinue = screen.getByRole("button", { name: "Continue" })
@@ -134,7 +136,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Quick unlock: this computer has Touch ID, not working yet, so its yes is disabled with the core's reason.
     expect(await screen.findByRole("heading", { level: 1, name: "Unlock with Touch ID?" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 03 · 04")
+    expect(part()).toBe("Part 3 of 4")
     const touch = screen.getByRole("button", { name: "Use Touch ID" })
     expect(touch).toHaveAttribute("aria-disabled", "true")
     expect(touch).toHaveAccessibleDescription("Touch ID unlock needs the signed Lockdown app.")
@@ -145,7 +147,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Bring your passwords: only importers that exist; Continue waits for something brought in; Not now skips.
     expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 04 · 04")
+    expect(part()).toBe("Part 4 of 4")
     expect(await screen.findByRole("button", { name: /^1Password \(\.1pux\)/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^Other apps and authenticator files/ })).toBeInTheDocument()
     expect(screen.queryByText("A list of otpauth:// links")).not.toBeInTheDocument()
@@ -156,7 +158,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     // The proof moment, once (D95), then the vault.
     expect(await screen.findByRole("heading", { level: 1, name: "Locked, even from us" })).toBeInTheDocument()
     expect(screen.getByText("Your master password never leaves this computer.")).toBeInTheDocument()
-    expect(folio()).not.toMatch(/Step/)
+    expect(part()).toBe("")
     expect(primaries()).toHaveLength(1)
     noServerWords()
     await user.click(screen.getByRole("button", { name: "Open vault" }))
@@ -169,22 +171,56 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     mount(fakeFirstRun({ create, quickUnlock: () => Promise.resolve({ kind: "none", available: false, why: null }) }))
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "New vault" }))
-    expect(folio()).toContain("Step 01 · 03")
+    expect(part()).toBe("Part 1 of 3")
     await user.type(screen.getByLabelText("Your name"), "Sean")
     await user.type(screen.getByLabelText("Master password"), PASSWORD)
     await user.type(screen.getByLabelText("Type it again"), PASSWORD)
     await user.click(screen.getByRole("button", { name: "Create my vault" }))
     expect(await screen.findByRole("heading", { level: 1, name: "Save your recovery kit" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 02 · 03")
+    expect(part()).toBe("Part 2 of 3")
     await user.click(screen.getByRole("checkbox", { name: "I saved, printed or wrote down the kit" }))
     await user.click(screen.getByRole("button", { name: "Continue" }))
     // No quick unlock step: straight to the last one.
     expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 03 · 03")
+    expect(part()).toBe("Part 3 of 3")
     expect(screen.queryByRole("button", { name: /skip/i })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Not now" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /next/i })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument()
+  })
+
+  it("offers the server it found beside step 1, and connects it at the end only when chosen", async () => {
+    const create = vi.fn(() => Promise.resolve({ lines: [], page: new TextEncoder().encode(KIT_PAGE) }))
+    const confirm = vi.fn(() => Promise.resolve(readyServer("https://nas.local")))
+    const local = { ...opened, account: { server: "", login: "", local: true } } as unknown as typeof opened
+    mount(
+      fakeFirstRun({
+        create,
+        confirm,
+        candidates: () => Promise.resolve([readyServer("https://nas.local")]),
+        quickUnlock: () => Promise.resolve({ kind: "none", available: false, why: null }),
+      }),
+      { status: () => Promise.resolve(local) },
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "New vault" }))
+    await user.click(await screen.findByRole("radio", { name: /^Server found nearby/ }))
+    await user.type(screen.getByLabelText("Your name"), "Sean")
+    await user.type(screen.getByLabelText("Master password"), PASSWORD)
+    await user.type(screen.getByLabelText("Type it again"), PASSWORD)
+    await user.click(screen.getByRole("button", { name: "Create my vault" }))
+    await user.click(await screen.findByRole("checkbox", { name: "I saved, printed or wrote down the kit" }))
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    await user.click(await screen.findByRole("button", { name: "Not now" }))
+    // Its key is asked about before anything is sent there; Not now leaves the vault here.
+    expect(await screen.findByRole("heading", { level: 1, name: "Connect your server" })).toBeInTheDocument()
+    await user.click(await screen.findByRole("radio", { name: /nas\.local/ }))
+    const ask = await screen.findByRole("dialog")
+    expect(ask).toHaveTextContent("Use nas.local?")
+    expect(confirm).not.toHaveBeenCalled()
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }))
+    await user.click(screen.getByRole("button", { name: "Not now" }))
+    expect(await screen.findByRole("heading", { level: 1, name: "Locked, even from us" })).toBeInTheDocument()
   })
 
   it("keeps Create my vault's label while it works", async () => {
@@ -217,7 +253,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     await user.click(screen.getByRole("button", { name: "Create my vault" }))
     expect(await screen.findByText(/at least fair/)).toBeInTheDocument()
     expect(screen.getByLabelText("Master password")).toHaveAttribute("aria-invalid", "true")
-    expect(screen.getByRole("heading", { level: 1, name: "Choose your master password" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Make your vault" })).toBeInTheDocument()
   })
 
   it("puts any other failure in a compact critical Banner over the buttons", async () => {

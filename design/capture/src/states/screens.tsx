@@ -164,7 +164,7 @@ export const SCREENS_STATES: StateDef[] = [
     setup: (w) => {
       w.device = { identity: false, deviceKey: false }
     },
-    steps: [{ click: "New vault", role: "button" }, { wait: "Choose your master password", role: "heading" }, { fill: "Your name", value: "Sam Rivera" }, { fill: "Master password", value: MASTER_PASSWORD }, { pause: 400 }],
+    steps: [{ click: "New vault", role: "button" }, { wait: "Make your vault", role: "heading" }, { fill: "Your name", value: "Sam Rivera" }, { fill: "Master password", value: MASTER_PASSWORD }, { pause: 400 }],
   }),
   d({
     id: "desktop-first-run-join",
