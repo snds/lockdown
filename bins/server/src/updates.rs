@@ -5,18 +5,22 @@
 //! and says. Every merge to `main` publishes the image
 //! `ghcr.io/snds/lockdown-server` tagged with the main-channel version
 //! (`x.y.z-main.<commit time>`) and `main` (release.yml, `server-image`),
-//! and the desktop app's manifest (`latest.json` on the `main-build`
-//! pre-release) names the same version. The server reads that manifest:
+//! and two manifests name it: the server's own on the shared feed
+//! ([`FEED`], `lockdown-server-main` on snds/releases), and the desktop
+//! app's on `main-build` ([`BRIDGE`]). The server reads both and goes by
+//! the newer build, so one that is missing, unreadable or left behind
+//! never hides an update the other names (docs/plan/66-shared-feed.md §6).
+//! It reads them:
 //!
 //! - at start and every six hours while "Check for updates automatically"
 //!   is on (the admin page; on by default, kept in `operator_settings`),
 //!   and whenever the operator presses Check for updates;
 //! - with the shared kit's rules (`snds-app-updates`): the channel is read
-//!   from the running version, the manifest and every redirect must be
+//!   from the running version, each manifest and every redirect must be
 //!   https on GitHub's hosts ([`app_updates::allowed`]), and only a
 //!   strictly newer version counts ([`app_updates::is_newer`]);
-//! - sending nothing about the server: one `GET` with `accept` and the
-//!   user agent `lockdown-server` (no version, no address, no account).
+//! - sending nothing about the server: one `GET` each, with `accept` and
+//!   the user agent `lockdown-server` (no version, no address, no account).
 //!
 //! When a newer build is out, the admin page shows its version. The server
 //! has no Docker socket and no way to restart itself, so who takes it
@@ -49,16 +53,27 @@ use crate::helper::{Action, HostHelper, Kind, Progress, Setting};
 use crate::pages::{esc, see_other};
 use crate::storage::{Result, SqlStorage};
 
-/// Where the server's builds are announced: the same feed as the desktop
-/// app's main channel.
+/// Where the server's builds are announced: its own manifest on the shared
+/// feed (release.yml, `server-feed`). The page people open stays on this
+/// repository, where only Lockdown's own CI can write.
 pub const FEED: Feed = Feed {
     app: "Lockdown server",
-    main_endpoint: "https://github.com/snds/lockdown/releases/download/main-build/latest.json",
+    main_endpoint: "https://github.com/snds/releases/releases/download/lockdown-server-main/latest.json",
     main_page: "https://github.com/snds/lockdown/releases/tag/main-build",
     stable_endpoint: None,
     stable_page: None,
     hosts: &GITHUB_HOSTS,
 };
+
+/// The desktop app's manifest on this repository, which names the server's
+/// image too (D692). Servers from before the shared feed read only this one.
+/// It is still published on every merge, and read beside [`FEED`].
+pub const BRIDGE: &str =
+    "https://github.com/snds/lockdown/releases/download/main-build/latest.json";
+
+/// The `app` the server's own manifest must carry: the shared feed's
+/// repository holds every snds app's.
+const APP: &str = "lockdown-server";
 
 /// The published image (release.yml, `server-image`).
 pub const IMAGE: &str = "ghcr.io/snds/lockdown-server";
@@ -184,8 +199,36 @@ pub enum Outcome {
     Newer(Version, Option<String>),
 }
 
+/// The newest build a manifest names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Published {
+    version: Version,
+    /// The server image's digest, when the manifest names one.
+    digest: Option<String>,
+}
+
+/// The server's own manifest (packaging/update/write-server-manifest.py).
 #[derive(Deserialize)]
-struct Manifest {
+struct ServerManifest {
+    app: String,
+    version: String,
+    images: ServerImages,
+}
+
+#[derive(Deserialize)]
+struct ServerImages {
+    server: NamedImage,
+}
+
+#[derive(Deserialize)]
+struct NamedImage {
+    repository: String,
+    digest: String,
+}
+
+/// The desktop app's manifest, as far as the server reads it.
+#[derive(Deserialize)]
+struct BridgeManifest {
     version: String,
     #[serde(default)]
     server_image: Option<ServerImage>,
@@ -202,26 +245,69 @@ fn is_digest(d: &str) -> bool {
         .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// Reads a manifest (`latest.json`, the desktop app's: its `version`, and
-/// the server image's digest when it names one) against the running version.
-/// A malformed digest is dropped, not trusted: Update then checks the tag
-/// only, as before manifests carried one.
-pub fn judge(current: &Version, body: &[u8]) -> std::result::Result<Outcome, String> {
+/// A manifest's JSON, if it isn't too large.
+fn parse<'a, T: Deserialize<'a>>(body: &'a [u8]) -> std::result::Result<T, String> {
     if body.len() > MANIFEST_LIMIT {
         return Err(UNREADABLE.into());
     }
-    let manifest: Manifest = serde_json::from_slice(body).map_err(|_| UNREADABLE.to_string())?;
-    let offered = Version::parse(manifest.version.trim().trim_start_matches('v'))
-        .map_err(|_| UNREADABLE.to_string())?;
-    let digest = manifest
-        .server_image
-        .map(|i| i.digest)
-        .filter(|d| is_digest(d));
-    Ok(if app_updates::is_newer(current, &offered) {
-        Outcome::Newer(offered, digest)
+    serde_json::from_slice(body).map_err(|_| UNREADABLE.to_string())
+}
+
+fn parse_version(v: &str) -> std::result::Result<Version, String> {
+    Version::parse(v.trim().trim_start_matches('v')).map_err(|_| UNREADABLE.to_string())
+}
+
+/// Reads the server's own manifest. It always names this server's image by
+/// digest, so one for another app or image, or with a malformed digest, is
+/// not read at all: the bridge answers instead.
+fn read_server(body: &[u8]) -> std::result::Result<Published, String> {
+    let m: ServerManifest = parse(body)?;
+    let image = m.images.server;
+    if m.app != APP || image.repository != IMAGE || !is_digest(&image.digest) {
+        return Err(UNREADABLE.into());
+    }
+    Ok(Published {
+        version: parse_version(&m.version)?,
+        digest: Some(image.digest),
+    })
+}
+
+/// Reads the desktop app's manifest: its `version`, and the server image's
+/// digest when it names one. A malformed digest is dropped, not trusted:
+/// Update then checks the tag only, as before manifests carried one.
+fn read_bridge(body: &[u8]) -> std::result::Result<Published, String> {
+    let m: BridgeManifest = parse(body)?;
+    Ok(Published {
+        version: parse_version(&m.version)?,
+        digest: m.server_image.map(|i| i.digest).filter(|d| is_digest(d)),
+    })
+}
+
+/// The newer of what the two manifests name; the server's own when they
+/// name the same build. With one unread, the other answers. With neither,
+/// the server's own says what went wrong.
+fn newest(
+    own: std::result::Result<Published, String>,
+    bridge: std::result::Result<Published, String>,
+) -> std::result::Result<Published, String> {
+    match (own, bridge) {
+        (Ok(own), Ok(bridge)) => Ok(if app_updates::is_newer(&own.version, &bridge.version) {
+            bridge
+        } else {
+            own
+        }),
+        (Ok(one), Err(_)) | (Err(_), Ok(one)) => Ok(one),
+        (Err(why), Err(_)) => Err(why),
+    }
+}
+
+/// The newest published build against the running version.
+fn judge(current: &Version, published: Published) -> Outcome {
+    if app_updates::is_newer(current, &published.version) {
+        Outcome::Newer(published.version, published.digest)
     } else {
         Outcome::UpToDate
-    })
+    }
 }
 
 /// Where the server's update check stands, as the admin page shows it.
@@ -260,7 +346,7 @@ pub const OFFER_CHANGED: &str =
 /// Why a build that isn't on the main channel doesn't check.
 pub const OFF_NOT_MAIN: &str = "Update checks are off for this build: it was built from source or from a tagged release, and only main-channel builds (the published image) check for now.";
 
-/// The server's update check: its status and where it reads the manifest.
+/// The server's update check: its status and where it reads the manifests.
 pub struct Updates {
     version: Version,
     status: Mutex<Status>,
@@ -416,9 +502,16 @@ impl Updates {
             source.clone()
         };
         let result = match source {
-            Some(source) => source
-                .fetch(endpoint)
-                .and_then(|body| judge(&self.version, &body)),
+            Some(source) => {
+                let own = source.fetch(endpoint).and_then(|body| read_server(&body));
+                let bridge = source.fetch(BRIDGE).and_then(|body| read_bridge(&body));
+                for (url, read) in [(endpoint, &own), (BRIDGE, &bridge)] {
+                    if let Err(e) = read {
+                        eprintln!("lockdown-server: update check: {url}: {e}");
+                    }
+                }
+                newest(own, bridge).map(|published| judge(&self.version, published))
+            }
             None => Err(UNREACHABLE.to_string()),
         };
         let mut s = lock(&self.status);
@@ -940,6 +1033,7 @@ mod tests {
 
     #[test]
     fn only_a_strictly_newer_manifest_is_an_update() {
+        let judge = |at: &Version, body: &[u8]| read_bridge(body).map(|p| super::judge(at, p));
         let at = v("0.1.0-main.20261108090000");
         let newer = br#"{"version":"0.1.0-main.20261108120000","platforms":{}}"#;
         assert_eq!(
@@ -989,9 +1083,100 @@ mod tests {
         assert_eq!(judge(&at, &huge), Err(UNREADABLE.into()));
     }
 
+    /// The server's own manifest, as write-server-manifest.py writes it.
+    fn server_manifest(version: &str, digest: &str) -> String {
+        format!(
+            r#"{{"app":"{APP}","version":"{version}","commit":"{}","pubDate":"2026-11-09T00:00:00Z","images":{{"server":{{"repository":"{IMAGE}","digest":"{digest}"}}}}}}"#,
+            "0".repeat(40)
+        )
+    }
+
+    fn digest(pair: &str) -> String {
+        format!("sha256:{}", pair.repeat(32))
+    }
+
+    #[test]
+    fn the_servers_own_manifest_must_name_this_servers_image() {
+        let good = server_manifest("0.1.0-main.20261109000000", &digest("ab"));
+        assert_eq!(
+            read_server(good.as_bytes()),
+            Ok(Published {
+                version: v("0.1.0-main.20261109000000"),
+                digest: Some(digest("ab")),
+            })
+        );
+        for bad in [
+            good.replace(APP, "warpcore-server"),
+            good.replace(IMAGE, "ghcr.io/someone/else"),
+            good.replace("sha256:", "md5:"),
+            good.replace("0.1.0-main.20261109000000", "soon"),
+            // The desktop app's shape has no image by this name.
+            r#"{"version":"0.1.0-main.20261109000000","platforms":{}}"#.into(),
+            format!("{good}{}", " ".repeat(MANIFEST_LIMIT)),
+        ] {
+            assert_eq!(read_server(bad.as_bytes()), Err(UNREADABLE.into()));
+        }
+    }
+
+    /// Answers each address with its own text, or as if nothing was there.
+    struct Two {
+        own: Option<String>,
+        bridge: Option<String>,
+    }
+
+    impl ManifestSource for Two {
+        fn fetch(&self, url: &str) -> std::result::Result<Vec<u8>, String> {
+            let body = match url {
+                BRIDGE => &self.bridge,
+                _ if url == FEED.main_endpoint => &self.own,
+                _ => panic!("asked {url}"),
+            };
+            body.clone()
+                .map(String::into_bytes)
+                .ok_or_else(|| NOTHING_PUBLISHED.to_string())
+        }
+    }
+
+    #[test]
+    fn a_missing_or_stale_feed_never_hides_a_build_the_other_names() {
+        let (running, old, new) = (
+            "0.1.0-main.20261108000000",
+            "0.1.0-main.20261108120000",
+            "0.1.0-main.20261109000000",
+        );
+        let own = |v: &str| Some(server_manifest(v, &digest("ab")));
+        let bridge = |v: &str| {
+            Some(format!(
+                r#"{{"version":"{v}","server_image":{{"digest":"{}"}}}}"#,
+                digest("cd")
+            ))
+        };
+        let check = |own: Option<String>, bridge: Option<String>| {
+            Updates::new(v(running), Some(Arc::new(Two { own, bridge }))).check(1)
+        };
+        for (own, bridge, offered, from) in [
+            (own(new), bridge(new), new, "ab"),
+            (own(new), None, new, "ab"),
+            (own(new), bridge(old), new, "ab"),
+            (own(running), bridge(new), new, "cd"),
+            (None, bridge(new), new, "cd"),
+            (Some("not json".into()), bridge(new), new, "cd"),
+        ] {
+            let s = check(own, bridge);
+            assert_eq!(s.state, UpdateState::Available);
+            assert_eq!(s.offered.as_deref(), Some(offered));
+            assert_eq!(s.offered_digest, Some(digest(from)));
+        }
+        assert_eq!(check(own(running), None).state, UpdateState::UpToDate);
+        let s = check(None, None);
+        assert_eq!(s.state, UpdateState::Failed);
+        assert_eq!(s.error.as_deref(), Some(NOTHING_PUBLISHED));
+    }
+
     #[test]
     fn checks_go_only_to_githubs_hosts_over_https() {
         assert!(hop_allowed(FEED.main_endpoint, 0).is_ok());
+        assert!(hop_allowed(BRIDGE, 0).is_ok());
         assert!(
             hop_allowed(
                 "https://release-assets.githubusercontent.com/github-production-release-asset/1/2",
@@ -1030,7 +1215,7 @@ mod tests {
     }
 
     #[test]
-    fn a_main_build_checks_the_main_manifest_and_says_what_it_found() {
+    fn a_main_build_checks_both_manifests_and_says_what_it_found() {
         let source = Arc::new(Fixed(
             Ok(br#"{"version":"0.1.0-main.20261109000000"}"#.to_vec()),
             Mutex::default(),
@@ -1053,7 +1238,10 @@ mod tests {
             status_line(&s, true),
             "Version 0.1.0-main.20261109000000 is out."
         );
-        assert_eq!(*lock(&source.1), vec![FEED.main_endpoint.to_string()]);
+        assert_eq!(
+            *lock(&source.1),
+            vec![FEED.main_endpoint.to_string(), BRIDGE.to_string()]
+        );
 
         let failing = Arc::new(Fixed(Err(UNREACHABLE.into()), Mutex::default()));
         let u = Updates::new(v("0.1.0-main.20261108000000"), Some(failing));

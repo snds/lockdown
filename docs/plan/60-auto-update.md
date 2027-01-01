@@ -30,7 +30,7 @@ _It builds on D62 (wire and stored shapes only grow), D86 and D87 (the session t
   - `.github/workflows/release.yml`: `meta`, `macos`, `windows` and `main-channel`.
   - `.github/workflows/ci.yml`: `updater`, `update-e2e` and `keychain-macos`.
   - `packaging/update/`.
-  - `docs/plan/66-shared-feed.md`: since 2026-11-14 the same signed files also go to `lockdown-main` on snds/releases. The app still reads `main-build`.
+  - `docs/plan/66-shared-feed.md`: since 2026-11-14 the same signed files also go to `lockdown-main` on snds/releases. Since 2026-12-31 the app reads that one; `main-build` is still published first, for copies installed before, and stays the page people download from by hand.
 - **Do not:**
   - Give the webview an updater permission. The page asks through the five commands.
   - Pass `TAURI_SIGNING_PRIVATE_KEY` to any step of a run other than a push to `main`. In the build jobs the expression yields an empty string unless `meta.publish` is true, and `main-channel` checks the event and the ref itself.
@@ -142,7 +142,7 @@ The manifest names:
 - `windows-x86_64` (+ `-nsis`): the setup exe;
 - `linux-x86_64` (+ `-deb`): the deb, which the app only links to.
 
-**Endpoint:** `https://github.com/snds/lockdown/releases/download/main-build/latest.json`. The stable channel is designed for but not built (`Channel::Stable` has no endpoint yet, and a tag build says updates come later). When it is built, it is expected to read `releases/latest/download/latest.json` from published `v*` releases.
+**Endpoint:** `https://github.com/snds/releases/releases/download/lockdown-main/latest.json` since 2026-12-31 (doc 66 §6). Builds from before read `https://github.com/snds/lockdown/releases/download/main-build/latest.json`, which every merge still publishes. The stable channel is designed for but not built (`Channel::Stable` has no endpoint yet, and a tag build says updates come later). When it is built, it is expected to read `releases/latest/download/latest.json` from published `v*` releases.
 
 ## 3. macOS: no keychain dialog after an update
 
@@ -332,6 +332,8 @@ Run from the worktree, with their final lines in the PR body:
 | D687 | **The test-only endpoint and key live in the `update-test` feature.** It is off in every shipped build, build.rs refuses it in a release, and the developer-tools check looks for its marker. It lets the end-to-end job install build A, serve build B from this computer, and see A update itself and B open the vault (macOS and Windows). Plain version: the tests can point the app at a fake update server, and no real build can. | Proposed; audit item |
 | D688 | **Where an app can't replace itself, it links.** Linux packages, a machine-wide Windows install, and a Mac app in a folder the account can't write to show "Version … is out" with "Get it from GitHub" and never download. Self-updating Linux is a recorded gap. Plain version: where Lockdown can't update itself without a password or the package manager, it tells you and links to the build. | Proposed; **flagged for Sean** (the wording) |
 | D689 | **Recorded gaps:**<br>• `lockdown update` for the CLI (D546's gap 3);<br>• the stable channel;<br>• self-updating Linux;<br>• MSI in dry runs;<br>• release notes;<br>• "Restart to update" on the locked screen.<br>Plain version: what this slice leaves for later, written down. | Proposed; recorded gap |
+
+_Since 2026-12-31 (D745, doc 66 §6):_ D681 holds word for word, because snds/releases is on the same GitHub hosts. D685's job also writes `lockdown-main` on snds/releases, which the app now reads. A holder of that repository's token can stop updates, but can't push one: the app still needs Lockdown's own signature.
 
 ## 11. The shared update kit (2026-11-08)
 

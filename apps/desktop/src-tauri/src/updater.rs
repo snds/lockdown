@@ -1,8 +1,10 @@
 //! Automatic updates for the desktop app (docs/plan/60-auto-update.md).
 //!
-//! CI publishes every merge to `main` as one rolling GitHub pre-release,
-//! `main-build`, with a signed bundle per platform and the updater manifest
-//! `latest.json`. The app follows it: it checks at launch and every six
+//! CI publishes every merge to `main` with a signed bundle per platform and
+//! the updater manifest `latest.json`, to two rolling GitHub pre-releases:
+//! `lockdown-main` on snds/releases, which the app follows, and `main-build`
+//! on this repository, which copies installed before the move still read
+//! (docs/plan/66-shared-feed.md §6). The app follows its feed: it checks at launch and every six
 //! hours (or when asked), downloads a newer build in the background, checks
 //! its minisign signature against the public key built in from
 //! `updater.pub`, and offers "Restart to update". An update not taken
@@ -29,17 +31,20 @@ pub use app_updates::{
 };
 
 /// The "main" channel's manifest: the `latest.json` asset of the rolling
-/// `main-build` pre-release. No part of the URL depends on this device,
+/// `lockdown-main` pre-release on snds/releases, where every snds app's feed
+/// lives. Who can write there can't push an update: the bundle must carry
+/// Lockdown's own signature. No part of the URL depends on this device,
 /// this person or this build.
 pub const MAIN_ENDPOINT: &str =
-    "https://github.com/snds/lockdown/releases/download/main-build/latest.json";
+    "https://github.com/snds/releases/releases/download/lockdown-main/latest.json";
 
 /// The page people are sent to where the app can't replace itself (Linux
 /// packages, a machine-wide Windows install, a Mac app folder they can't
-/// write to).
+/// write to). It stays on this repository: nothing checks what people
+/// download by hand, so only Lockdown's own CI may write it.
 pub const MAIN_PAGE: &str = "https://github.com/snds/lockdown/releases/tag/main-build";
 
-/// Lockdown's feed: the main channel on its own releases, GitHub's hosts,
+/// Lockdown's feed: the main channel on the shared releases, GitHub's hosts,
 /// and no stable channel yet.
 pub const FEED: Feed = Feed {
     app: "Lockdown",
@@ -192,9 +197,9 @@ mod tests {
             "https://objects.githubusercontent.com/github-production-release-asset/1/2?x=y",
             "https://release-assets.githubusercontent.com/github-production-release-asset/1/2",
             "https://GitHub.com/snds/lockdown/releases/download/main-build/Lockdown.app.tar.gz",
-            // The shared feed (docs/plan/66-shared-feed.md): another repository
-            // on the same hosts, so the rule already lets it through unchanged.
-            "https://github.com/snds/releases/releases/download/lockdown-main/latest.json",
+            // The feed before the move (docs/plan/66-shared-feed.md §6): another
+            // repository on the same hosts, so one rule covers both.
+            "https://github.com/snds/lockdown/releases/download/main-build/latest.json",
             "https://github.com/snds/releases/releases/download/lockdown-main/Lockdown.app.tar.gz",
         ] {
             assert_eq!(allowed(ok, &hosts), Ok(()), "{ok}");
