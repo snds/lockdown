@@ -2,8 +2,8 @@
 
 import type { Locator, Page } from "@playwright/test"
 
-/** One choice of Appearance → Theme: System, Stone or Graphite. */
-export const theme = (page: Page, name: "System" | "Stone" | "Graphite"): Locator => page.getByRole("radio", { name })
+/** One choice of Appearance → Theme: System, Light or Dark. */
+export const theme = (page: Page, name: "System" | "Light" | "Dark"): Locator => page.getByRole("radio", { name })
 
 /** Signs this tab out. */
 export async function signOut(page: Page) {

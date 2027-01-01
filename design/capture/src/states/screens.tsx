@@ -336,9 +336,9 @@ export const SCREENS_STATES: StateDef[] = [
     answers: (w) => ({ ...settingsAnswers(w), update_status: () => updateStatus({ state: "ready", offered: "1.8.1" }) }),
     steps: [...open, ...go("settings-about"), { wait: "Restart to update", role: "button" }, { pause: 300 }],
   }),
-  ...(["System", "Stone", "Graphite"] as const).map((choice) =>
+  ...([["System", "system"], ["Light", "stone"], ["Dark", "graphite"]] as const).map(([choice, id]) =>
     d({
-      id: `desktop-settings-theme-${choice.toLowerCase()}`,
+      id: `desktop-settings-theme-${id}`,
       screen: "Settings → Appearance",
       state: `Theme: ${choice}`,
       brief_row: "Settings",

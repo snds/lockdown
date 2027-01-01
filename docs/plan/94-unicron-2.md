@@ -50,6 +50,9 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 
 - Its `NOTICE` still credits IBM Carbon for the icons. They are Material Symbols since 2.0.
 - `apca-w3` still brings `colorparsley` (AGPL) into every install. It runs only in `unicron-contrast` and ships in no build.
+- `NavItem` has no place for a word at a row's end, so a shared vault shows the people glyph where the board writes "Shared".
+- There is no compose glyph (`edit_square`), so New item wears the pencil.
+- `SettingsFrame` adds no gutter beside the edge-to-edge sidebar. `app-extension.css` adds it.
 
 ## 5. Decisions
 
@@ -70,3 +73,5 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 | Vault: sidebar and list | The sidebar runs edge to edge: Search, All items, Favorites, Health, Sharing, the kinds, the vaults and tags. Only Health counts; Sharing shows a mark when someone waits. The foot says how the vault is kept, who is signed in, and holds Settings. There is no Lock button: Lockdown locks by the person's rules or with ⌘⇧L (Ctrl+Shift+L). The list is 320 wide with its name and its sort on top, one flat list from A to Z, and a tile, a title and one line per row. An amber dot marks a row that needs the person, with the reason in words. Search is the sidebar's row and `/`. The open item comes next. | D1054 |
 
 **First run and Touch ID (D1053, Sean, 2026-12-31).** First run doesn't ask about Touch ID or Windows Hello until one of them opens the vault. Setup has three parts, and nothing on screen is turned off. The step comes back by itself, as a fourth part, in a build where the core says it works.
+
+**Theme names (D1055, Sean's rule for every app).** Settings calls the themes System, Light and Dark, in place of Stone and Graphite. What is stored on a device keeps its old names, so nobody's choice is lost.

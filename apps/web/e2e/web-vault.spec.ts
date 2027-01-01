@@ -148,10 +148,10 @@ test("sign in as a new device, find, create, edit, find, lock, unlock and sign o
   await expect(html).toHaveAttribute("data-theme", "lockdown")
   await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/)
   await expect(theme(page, "System")).toBeChecked()
-  // Graphite changes the whole page at once.
-  await theme(page, "Graphite").click()
+  // Dark changes the whole page at once.
+  await theme(page, "Dark").click()
   await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
-  await expect(theme(page, "Graphite")).toBeChecked()
+  await expect(theme(page, "Dark")).toBeChecked()
 
   // Sign out: the edit reaches the server first, then the tab forgets it all.
   await go(page, "this-browser")
