@@ -1,7 +1,8 @@
 #!/bin/sh
 # Makes the stable self-signed code-signing identity the main channel's Mac
 # builds are signed with when there is no Developer ID
-# (docs/plan/60-auto-update.md §3, D684). Run it once, on your Mac:
+# (docs/plan/60-auto-update.md §3, D684). set-up-signing.sh runs this and adds
+# the GitHub secrets too, asking nothing. To do it by hand, once, on your Mac:
 #
 #   sh packaging/macos/make-self-signed-identity.sh [folder]
 #
