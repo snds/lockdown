@@ -70,7 +70,7 @@ describe("adding a device (brief T2, A1)", () => {
     // The new device joined: the compare review on the ApprovalSheet.
     const review = await screen.findByRole("dialog", { name: "Add Phone?" }, SLOW)
     expect(within(review).getByLabelText("Digits to compare")).toHaveTextContent("123 456")
-    expect(review).toHaveTextContent(/New device · \d{2}:\d{2} left/i)
+    expect(review).toHaveTextContent(/New device · (9:\d{2}|10:00) left/i)
     await armed()
     await user.click(within(review).getByRole("button", { name: "They match" }))
     await waitFor(() => expect(onNotice).toHaveBeenCalledWith("Phone is now one of your devices."))
