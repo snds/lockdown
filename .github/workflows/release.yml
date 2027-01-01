@@ -59,7 +59,7 @@
 #                                    main only)
 #   MACOS_SELFSIGNED_CERTIFICATE, MACOS_SELFSIGNED_CERTIFICATE_PASSWORD
 #                                   (the stable self-signed Mac identity, D684;
-#                                    packaging/macos/make-self-signed-identity.sh)
+#                                    packaging/macos/set-up-signing.sh)
 name: Release
 
 on:
@@ -276,8 +276,9 @@ jobs:
   # stable self-signed identity when its secret exists (D684: every build
   # then shares one identity, so the keychain keeps the session token
   # across updates; it does nothing for Gatekeeper); else ad hoc (D450).
-  # A pull request never gets the self-signed identity: the keychain trusts
-  # whatever it signs.
+  # A pull request never gets that identity: the keychain trusts whatever it
+  # signs. It signs with a throwaway one made here by the same script, so
+  # every dry run proves the path main's builds take.
   macos:
     name: macos · universal
     needs: meta
@@ -288,6 +289,7 @@ jobs:
       HAVE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAVE_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
       HAVE_SELFSIGNED: ${{ secrets.MACOS_SELFSIGNED_CERTIFICATE != '' && (needs.meta.outputs.publish == 'true' || needs.meta.outputs.real == 'true') }}
+      THROWAWAY_IDENTITY: ${{ needs.meta.outputs.publish != 'true' && needs.meta.outputs.real != 'true' }}
       LOCKDOWN_DEVTOOLS: ${{ needs.meta.outputs.real == 'true' && 'off' || 'on' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -337,12 +339,23 @@ jobs:
       # The stable self-signed identity (D684), imported like the Developer
       # ID into a keychain of the job's own; Tauri signs the app and the
       # browser host with it by its SHA-1.
-      - name: Self-signed identity (no Developer ID; main or a tag, with the secret)
-        if: env.HAVE_SIGNING != 'true' && env.HAVE_SELFSIGNED == 'true'
+      - name: Self-signed identity (no Developer ID; the secret's on main or a tag, a throwaway in a dry run)
+        if: env.HAVE_SIGNING != 'true' && (env.HAVE_SELFSIGNED == 'true' || env.THROWAWAY_IDENTITY == 'true')
         env:
-          MACOS_SELFSIGNED_CERTIFICATE: ${{ secrets.MACOS_SELFSIGNED_CERTIFICATE }}
-          MACOS_SELFSIGNED_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SELFSIGNED_CERTIFICATE_PASSWORD }}
+          # Empty in a dry run: HAVE_SELFSIGNED is true on main or a tag only.
+          MACOS_SELFSIGNED_CERTIFICATE: ${{ env.HAVE_SELFSIGNED == 'true' && secrets.MACOS_SELFSIGNED_CERTIFICATE || '' }}
+          MACOS_SELFSIGNED_CERTIFICATE_PASSWORD: ${{ env.HAVE_SELFSIGNED == 'true' && secrets.MACOS_SELFSIGNED_CERTIFICATE_PASSWORD || '' }}
         run: |
+          if [ "$THROWAWAY_IDENTITY" = true ]; then
+            MACOS_SELFSIGNED_CERTIFICATE_PASSWORD="$(openssl rand -hex 16)"
+            LOCKDOWN_IDENTITY_PASSWORD="$MACOS_SELFSIGNED_CERTIFICATE_PASSWORD" \
+              sh packaging/macos/make-self-signed-identity.sh "$RUNNER_TEMP/throwaway-identity" > /dev/null
+            MACOS_SELFSIGNED_CERTIFICATE="$(cat "$RUNNER_TEMP/throwaway-identity/lockdown-self-signed.p12.b64")"
+            rm -rf "$RUNNER_TEMP/throwaway-identity"
+            echo "signing with a throwaway identity (not publishing)"
+          else
+            echo "signing with the stable self-signed identity"
+          fi
           keychain="$RUNNER_TEMP/lockdown-selfsigned.keychain-db"
           pass="$(openssl rand -hex 16)"
           echo "$MACOS_SELFSIGNED_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/selfsigned.p12"
@@ -365,7 +378,7 @@ jobs:
       # Tauri's ad-hoc identity "-" seals the whole bundle, the browser host
       # included, before the dmg is made.
       - name: Ad-hoc identity (without the secrets)
-        if: env.HAVE_SIGNING != 'true' && env.HAVE_SELFSIGNED != 'true'
+        if: env.HAVE_SIGNING != 'true' && env.HAVE_SELFSIGNED != 'true' && env.THROWAWAY_IDENTITY != 'true'
         run: |
           echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
           echo "SIGNING_STATE=adhoc" >> "$GITHUB_ENV"
