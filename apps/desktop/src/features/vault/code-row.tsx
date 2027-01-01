@@ -72,7 +72,17 @@ export function CodeRow({ view, now, expiresAt, label, itemTitle, size }: CodeRo
         size={size}
         label={label}
         badge={view.warnings.includes("issuer-equals-login") ? <Badge tone="warning">Same account you sign in with</Badge> : undefined}
-        meta={clipboard.state === "idle" ? undefined : <span role="status">{clipboard.state === "counting" ? `Clears in ${clipboard.secondsLeft} s` : "Cleared"}</span>}
+        meta={
+          clipboard.state === "idle" ? undefined : (
+            <>
+              {/* The seconds tick on screen only; a screen reader hears the copy and the clear once each. */}
+              <span aria-hidden="true">{clipboard.state === "counting" ? `Clears in ${clipboard.secondsLeft} s` : "Cleared"}</span>
+              <span role="status" className="sr-only">
+                {clipboard.state === "counting" ? "Copied" : "Cleared"}
+              </span>
+            </>
+          )
+        }
         action={
           <>
             {!timed && (

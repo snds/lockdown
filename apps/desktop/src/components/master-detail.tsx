@@ -5,7 +5,7 @@ import { AppFrameColumn, AppFrameDetail, AppFrameInset, AppFrameList, EmptyState
 
 import { useDetailTopBarHandUp } from "@/app/detail-bottom-row"
 import { NeedsYouSlot, UnderPageHead, useNeedsYouBlock } from "@/app/needs-you"
-import { ScreenHead } from "@/app/page-head"
+import { ScreenHead, useHasPageBar } from "@/app/page-head"
 import { useShellRefresh } from "@/app/status"
 
 interface MasterDetailProps {
@@ -166,6 +166,25 @@ export function PaneHeader({ title, children }: { title: string; children?: Reac
   return <ScreenHead title={title} actions={children} />
 }
 
+const PageBarContext = createContext<HTMLElement | null>(null)
+
+/**
+ * A page's own bar over its column (the approved Codes board, D1060): its
+ * name at the start, its controls at the end, over a hairline that runs edge
+ * to edge. It stays put while the page scrolls under it. `useHasPageBar`
+ * says whether this width draws one; elsewhere the page has a `ScreenHead`.
+ */
+export function PageBar({ title, children }: { title: string; children?: ReactNode }) {
+  const slot = useContext(PageBarContext)
+  const bar = (
+    <div data-page-bar="" className="flex h-12 items-center gap-3 ps-8 pe-4 rule-b">
+      <h1 className="min-w-0 flex-1 text-base leading-5 font-semibold text-text-primary">{title}</h1>
+      {children}
+    </div>
+  )
+  return slot ? createPortal(bar, slot) : null
+}
+
 /**
  * A screen that is one column (Settings, Sharing, Health, Status): the
  * frame's content column, so it scrolls under the phone's chrome and stands
@@ -174,14 +193,20 @@ export function PaneHeader({ title, children }: { title: string; children?: Reac
 export function PageColumn({ children }: { children: ReactNode }) {
   const refresh = useShellRefresh()
   const phone = useAppFrame().phone
+  const bar = useHasPageBar()
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   return (
     <AppFrameColumn onRefresh={refresh}>
+      {/* Pulled up over the column's own room at the top; a page without a bar leaves it empty, and it takes no space. */}
+      {bar && <div ref={setBarSlot} className="sticky -top-8 z-20 -mt-8 mb-6 bg-surface-ground empty:hidden" />}
       {/* The column holds the page's gutter beside the edge-to-edge sidebar, and the frame keeps the phone's 16: a screen adds none of its own. */}
       <AppFrameInset>
         <div className={phone ? undefined : "px-8"}>
           {/* A page's needs-you block goes under its head (brief X3): the head draws it. */}
           <UnderPageHead>
-            <div className="[--c-page-gutter-narrow:0px] [--c-page-gutter:0px]">{children}</div>
+            <PageBarContext.Provider value={barSlot}>
+              <div className="[--c-page-gutter-narrow:0px] [--c-page-gutter:0px]">{children}</div>
+            </PageBarContext.Provider>
           </UnderPageHead>
         </div>
       </AppFrameInset>
