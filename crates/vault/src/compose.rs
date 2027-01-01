@@ -84,6 +84,9 @@ pub enum Change {
     /// own published rules when it has some: a field the generator applies
     /// to only, as for [`Change::Generate`].
     GenerateWith(Recipe, Option<SiteRule>),
+    /// The value the app made for this form and keeps under this number.
+    /// The app puts it in before it composes; one that gets here is refused.
+    Made(u64),
     /// Take it off the item (an edit only).
     Remove,
 }
@@ -435,6 +438,13 @@ fn next_custom_index(fields: &[PlainField]) -> usize {
         .map_or(0, |n| n + 1)
 }
 
+/// A kept value named to this crate, which holds none.
+fn not_put_in(label: &str) -> Error {
+    invalid(format!(
+        "{label}: the password made for this form isn't here"
+    ))
+}
+
 /// A new custom field from a change, numbered `custom.<n>`.
 fn custom_field(change: FieldChange, n: usize) -> Result<Option<PlainField>> {
     let kind = custom_kind(change.kind)?;
@@ -450,6 +460,7 @@ fn custom_field(change: FieldChange, n: usize) -> Result<Option<PlainField>> {
             Some(_) => Some(generated_with(&recipe, site.as_ref())?),
             None => return Err(invalid(format!("{label} can't be generated"))),
         },
+        Change::Made(_) => return Err(not_put_in(&label)),
         Change::Keep | Change::Remove => {
             return Err(invalid(format!(
                 "{label} is new; there is nothing to keep or remove"
@@ -481,6 +492,7 @@ fn template_defined(
             Some(_) => Some(generated_with(&recipe, site.as_ref())?),
             None => return Err(invalid(format!("{label} can't be generated"))),
         },
+        Change::Made(_) => return Err(not_put_in(label)),
         Change::Keep | Change::Remove => {
             return Err(invalid(format!(
                 "{label} is new; there is nothing to keep or remove"
@@ -603,6 +615,7 @@ pub fn compose_new_from(
                 Some(_) => Some(generated_with(&recipe, site.as_ref())?),
                 None => return Err(invalid(format!("{} can't be generated", t.label))),
             },
+            Change::Made(_) => return Err(not_put_in(t.label)),
             Change::Keep | Change::Remove => {
                 return Err(invalid(format!(
                     "a new item has nothing to keep or remove ({})",
@@ -797,6 +810,7 @@ pub fn compose_edit(
                     None => {}
                 }
             }
+            Change::Made(_) => return Err(not_put_in(&f.label)),
             Change::Generate => {
                 let rule = generator_for(t, f.kind)
                     .ok_or_else(|| invalid(format!("{} can't be generated", f.label)))?;
@@ -843,6 +857,7 @@ pub fn compose_edit(
             .field_or_common(&field_id)
             .ok_or_else(|| invalid(format!("there is no field '{field_id}' on this item")))?;
         let value = match change.change {
+            Change::Made(_) => return Err(not_put_in(t.label)),
             Change::Set(input) => org_value(
                 &field_id,
                 value_of(t.control, Some(t), t.label, input, None)?,

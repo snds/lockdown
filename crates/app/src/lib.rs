@@ -38,6 +38,7 @@ pub mod kit_pdf;
 pub mod live;
 pub mod local_unlock;
 pub mod lock;
+mod made;
 pub mod onboarding;
 pub mod passkeys;
 pub mod paths;
@@ -238,6 +239,8 @@ struct Core {
     bridges: bridges::BridgesState,
     /// Fills started from quick access, waiting for the extension (`quick`).
     quick_fills: Vec<quick::PendingFill>,
+    /// Passwords made for a form that isn't saved yet (`made`); wiped on lock.
+    made: made::MadeValues,
     /// The scan flow's gate, last outcome and waiting activations (`scan`).
     scan: scan::ScanState,
     /// Set in a confined home (`confine`): the sentence exports and
@@ -279,6 +282,7 @@ impl Core {
             depth: devices::Depth::default(),
             bridges: bridges::BridgesState::default(),
             quick_fills: Vec::new(),
+            made: made::MadeValues::default(),
             scan: scan::ScanState::default(),
             confined: None,
         }
@@ -543,9 +547,11 @@ impl Core {
         {
             self.approve(ApprovalKind::Use, "change this protected item", gate)?;
         }
-        self.session()?
-            .edit_item(id, title, changes)
-            .map_err(AppError::refused)
+        self.save_with_made(changes, |core, changes| {
+            core.session()?
+                .edit_item(id, title, changes)
+                .map_err(AppError::refused)
+        })
     }
 
     /// Runs the timers; locks when one is due.
@@ -571,6 +577,7 @@ impl Core {
         self.security_forget();
         self.bridges.forget();
         self.quick_fills.clear();
+        self.made.forget();
         self.scan.forget();
         self.last_reason = Some(reason);
     }
@@ -1034,9 +1041,14 @@ impl App {
         changes: Vec<lockdown_vault::FieldChange>,
     ) -> AppResult<String> {
         let (kind, title) = (kind.to_string(), title.map(str::to_string));
-        self.with_session(move |s| {
-            s.add_item(&kind, title.as_deref(), crown_jewel, changes)
-                .map(|id| id.to_string())
+        self.call(move |core| {
+            core.clock.touch(Instant::now());
+            core.save_with_made(changes, |core, changes| {
+                core.session()?
+                    .add_item(&kind, title.as_deref(), crown_jewel, changes)
+                    .map(|id| id.to_string())
+                    .map_err(AppError::refused)
+            })
         })
     }
 
@@ -1617,11 +1629,17 @@ impl App {
             kind.to_string(),
             title.map(str::to_string),
         );
-        self.with_session(move |s| {
+        self.call(move |core| {
+            core.clock.touch(Instant::now());
+            core.session()?;
             let vault = lockdown_vault::Id::parse(&vault_id)
-                .map_err(|_| format!("'{vault_id}' isn't a vault id"))?;
-            s.add_item_in(vault, &kind, title.as_deref(), crown_jewel, changes)
-                .map(|id| id.to_string())
+                .map_err(|_| AppError::refused(format!("'{vault_id}' isn't a vault id")))?;
+            core.save_with_made(changes, |core, changes| {
+                core.session()?
+                    .add_item_in(vault, &kind, title.as_deref(), crown_jewel, changes)
+                    .map(|id| id.to_string())
+                    .map_err(AppError::refused)
+            })
         })
     }
 }

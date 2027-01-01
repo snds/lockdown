@@ -865,6 +865,16 @@ pub struct GeneratorPreview {
     pub site: Option<SiteRuleView>,
 }
 
+/// A password the core made for a form and keeps until it is saved
+/// (`made`): its number and what made it, never the value.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Made {
+    /// What a reveal, a copy and the save name it by.
+    pub made: u64,
+    #[serde(flatten)]
+    pub preview: GeneratorPreview,
+}
+
 /// The account's attachment room on the server (D234).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StorageView {

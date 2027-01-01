@@ -630,6 +630,33 @@ fn the_web_vault_reaches_vault_depth_through_the_same_commands() {
     let pw = bytes(&mut web, "reveal", json!({ "id": login, "fieldId": "pw" }));
     assert_eq!(String::from_utf8(pw).unwrap().split(' ').count(), 4);
 
+    // A password made for an open form (D1058): a number in JSON, the value
+    // in bytes on request, and the save names the number.
+    let recipe = json!({ "style": "words", "words": 5, "separator": "." });
+    let first = ok(&mut web, "make_secret", json!({ "recipe": recipe }));
+    let made = ok(
+        &mut web,
+        "make_secret",
+        json!({ "recipe": recipe, "url": "https://example.test", "replaces": first["made"] }),
+    );
+    let shown = bytes(&mut web, "made_secret", json!({ "made": made["made"] }));
+    assert!(
+        !made
+            .to_string()
+            .contains(std::str::from_utf8(&shown).unwrap())
+    );
+    let login = ok(
+        &mut web,
+        "add_item",
+        json!({ "kind": "login", "title": "Shown", "fields": [
+            { "field_id": "pw", "action": "made", "made": made["made"] }
+        ]}),
+    );
+    assert_eq!(
+        bytes(&mut web, "reveal", json!({ "id": login, "fieldId": "pw" })),
+        shown
+    );
+
     // The Wi-Fi card: a grid of bytes, never JSON.
     let net = ok(
         &mut web,

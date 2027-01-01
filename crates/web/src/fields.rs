@@ -26,6 +26,10 @@ pub struct FieldChangeInput {
     /// "words": 6}` or `{"style": "characters", "length": 24, …}`.
     #[serde(default)]
     recipe: Option<Recipe>,
+    /// With `made`: the number of the value the core made for this form and
+    /// keeps (D1058). The value itself never comes from the page.
+    #[serde(default)]
+    made: Option<u64>,
 }
 
 impl Drop for FieldChangeInput {
@@ -62,7 +66,7 @@ impl FieldChangeInput {
                     "{name}: a match rule goes with a web address's text"
                 )));
             }
-            "keep" | "generate" | "remove" if values > 0 => {
+            "keep" | "generate" | "made" | "remove" if values > 0 => {
                 return Err(refused(format!(
                     "{name}: '{}' carries no value",
                     self.action
@@ -71,7 +75,13 @@ impl FieldChangeInput {
             _ if self.recipe.is_some() && self.action != "generate" => {
                 return Err(refused(format!("{name}: options go with 'generate' only")));
             }
+            _ if self.made.is_some() != (self.action == "made") => {
+                return Err(refused(format!(
+                    "{name}: 'made' goes with the number of a made value"
+                )));
+            }
             "keep" => Change::Keep,
+            "made" => Change::Made(self.made.unwrap_or_default()),
             "generate" => match self.recipe.take() {
                 Some(recipe) => Change::GenerateWith(recipe, None),
                 None => Change::Generate,
@@ -131,6 +141,19 @@ mod tests {
     fn parse(json: &str) -> AppResult<Vec<FieldChange>> {
         let inputs: Vec<FieldChangeInput> = serde_json::from_str(json).unwrap();
         into_changes(inputs)
+    }
+
+    #[test]
+    fn a_made_value_is_named_by_its_number_only() {
+        let changes = parse(r#"[{"field_id": "pw", "action": "made", "made": 3}]"#).unwrap();
+        assert_eq!(changes[0].change, Change::Made(3));
+        for bad in [
+            r#"[{"field_id": "pw", "action": "made"}]"#,
+            r#"[{"field_id": "pw", "action": "generate", "made": 3}]"#,
+            r#"[{"field_id": "pw", "action": "made", "made": 3, "secret": [49]}]"#,
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
