@@ -574,9 +574,9 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
               {live && (
                 <FieldRow
                   size={size}
-                  label="Crown jewel"
+                  label="Protected"
                   action={item.crown_jewel_fixed ? undefined : <FieldRowAction onClick={() => menu.askJewel(!item.crown_jewel)}>Change</FieldRowAction>}
-                  description={item.crown_jewel_fixed ? "Its kind or a field keeps it a crown jewel." : undefined}
+                  description={item.crown_jewel_fixed ? "Its kind or a field keeps it protected." : undefined}
                 >
                   {item.crown_jewel_fixed ? "Always" : item.crown_jewel ? "Yes" : "No"}
                 </FieldRow>
@@ -907,7 +907,7 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
       .run((g) => client.setCrownJewel(item.id, on, g))
       .then((id) => {
         setAsk(null)
-        replaced(id, on ? `${title} is now a crown jewel` : `${title} is no longer a crown jewel`)
+        replaced(id, on ? `${title} is now protected` : `${title} is no longer protected`)
       })
       .catch((e) => {
         setAsk(null)
@@ -974,12 +974,12 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
         )}
         {!item.crown_jewel && (
           <AdaptiveMenuItem icon="locked" onSelect={() => setAsk("jewel-on")}>
-            Keep as a crown jewel
+            Protect
           </AdaptiveMenuItem>
         )}
         {item.crown_jewel && !item.crown_jewel_fixed && (
           <AdaptiveMenuItem icon="unlocked" onSelect={() => setAsk("jewel-off")}>
-            Stop keeping it as a crown jewel
+            Stop protecting
           </AdaptiveMenuItem>
         )}
         <AdaptiveMenuSeparator />
@@ -1016,13 +1016,13 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
         open={ask !== null}
         onOpenChange={(o) => !o && setAsk(null)}
         tone={ask === "jewel-off" ? "destructive" : "default"}
-        title={ask === "jewel-on" ? "Keep as a crown jewel?" : "Stop keeping it as a crown jewel?"}
+        title={ask === "jewel-on" ? "Protect this item?" : "Stop protecting this item?"}
         description={
           ask === "jewel-on"
-            ? "Showing or using it will ask it's you first, it is never filled into a page, and lists show only its name. It is sealed again under the crown-jewel key. You can stop later from this menu, with your master password."
+            ? "Showing or using it will ask it's you first, it is never filled into a page, and lists show only its name. It is sealed again under a key of its own. You can stop later from this menu, with your master password."
             : "It will be shown, copied and filled like any other item. Your master password is asked for first, and it is sealed again under the vault's key."
         }
-        confirmLabel={ask === "jewel-on" ? "Keep as a crown jewel" : "Stop keeping it"}
+        confirmLabel={ask === "jewel-on" ? "Protect" : "Stop protecting"}
         onConfirm={() => jewel(ask === "jewel-on")}
       />
       {canEdit && <ItemShare item={item} title={title} onNotice={onNotice} open={sharing} onOpenChange={setSharing} />}

@@ -1465,11 +1465,7 @@ impl App {
         self.call(move |core| {
             core.clock.touch(Instant::now());
             if !on {
-                core.approve(
-                    ApprovalKind::Reveal,
-                    "take this item out of the crown-jewel class",
-                    &gate,
-                )?;
+                core.approve(ApprovalKind::Reveal, "stop protecting this item", &gate)?;
             }
             core.session()?
                 .set_crown_jewel(&id, on)

@@ -782,7 +782,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Settings → Backups",
     state: "On",
     brief_row: "Settings → Backups",
-    notes: "D1062: one card of rows that save by themselves: Locked backups with when the last one was and when the next is due, Saved to, How often, Keep, Include crown jewels (on by default), Backup password; then Back up now, and the files in the folder with Restore….",
+    notes: "D1062: one card of rows that save by themselves: Locked backups with when the last one was and when the next is due, Saved to, How often, Keep, Include protected items (on by default), Backup password; then Back up now, and the files in the folder with Restore….",
     built: { area: "settings-backups", screen: "on", kind: "undrawn" },
     setup: onMac,
     steps: [...settingsAt("settings-backups"), { wait: "Back up now", role: "button" }, { pause: 300 }],
@@ -799,26 +799,26 @@ export const SCREENS_STATES: StateDef[] = [
   d({
     id: "desktop-settings-backups-crown-waiting",
     screen: "Settings → Backups",
-    state: "Crown jewels: next backup carries them",
+    state: "Protected items: next backup carries them",
     brief_row: "Settings → Backups",
-    notes: "After the update: the switch is on and the newest backup was made without crown jewels, so one line under it says the next one carries them (doc 48, D565).",
+    notes: "After the update: the switch is on and the newest backup was made without protected items, so one line under it says the next one carries them (doc 48, D565).",
     built: { area: "settings-backups", screen: "crown-waiting", kind: "undrawn" },
     setup: onMac,
     answers: () => ({ backup_status: () => backupStatus(true, true, 2) }),
-    steps: [...settingsAt("settings-backups"), { wait: /first to include your 2 crown jewels/ }, toBackups],
+    steps: [...settingsAt("settings-backups"), { wait: /first to include your 2 protected items/ }, toBackups],
   }),
   d({
     id: "desktop-settings-backups-crown-off",
     screen: "Settings → Backups",
-    state: "Crown jewels left out",
+    state: "Protected items left out",
     brief_row: "Settings → Backups",
-    notes: "\"Include crown jewels\" off: the per-item opt-in and the count come back (doc 48).",
+    notes: "\"Include protected items\" off: the per-item opt-in and the count come back (doc 48).",
     built: { area: "settings-backups", screen: "crown-off", kind: "undrawn" },
     setup: (w) => {
       onMac()
       w.settings = { ...w.settings, backup: { enabled: true, folder: "/Users/sam/Backups/Lockdown", interval_hours: 24, keep_last: 10, include_crown_jewels: false } }
     },
-    steps: [...settingsAt("settings-backups"), { wait: /crown jewels aren't in your backups/ }, toBackups],
+    steps: [...settingsAt("settings-backups"), { wait: /protected items aren't in your backups/ }, toBackups],
   }),
   d({
     id: "desktop-settings-backups-failed",

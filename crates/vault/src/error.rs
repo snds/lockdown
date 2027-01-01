@@ -115,7 +115,7 @@ pub enum Error {
     #[error("key transparency: {0}")]
     Transparency(String),
     /// A crown-jewel item was asked for but the vault holds no Crown-Jewel Key.
-    #[error("this vault has no crown-jewel key; unlock the persona first")]
+    #[error("this vault has no key for protected items; unlock the persona first")]
     NoCrownJewelKey,
     /// Anything else the caller did wrong.
     #[error("{0}")]

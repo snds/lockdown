@@ -58,7 +58,7 @@ const ACTIONS = {
   "Delete for good": fromMenu("Delete for good"),
   "Signing in on a TV?": fromMenu("Signing in on a TV?"),
   History: fromBar("History", "History"),
-  "Keep as a crown jewel": fromMenu("Keep as a crown jewel"),
+  "Protect": fromMenu("Protect"),
 } satisfies Record<string, Step>
 
 /** One of the open item's own actions, by its name. */

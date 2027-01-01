@@ -9,7 +9,7 @@ export const SETTINGS_INDEX: Record<SettingsSection, readonly string[]> = {
   general: ["Your name", "Open quick access from anywhere", "Shortcut", "Email aliases", "Alias services", "Add service", "Watch my aliases for data breaches", "Correct for a wrong clock", "One-time codes"],
   appearance: ["Theme", "Density"],
   lock: ["Auto-lock", "Lock when the window is out of view", "Touch ID", "Windows Hello", "Approvals", "Clipboard", "Reveal"],
-  backups: ["Backups", "Restore", "Crown jewels in backups"],
+  backups: ["Backups", "Restore", "Protected items in backups"],
   "security-checks": ["Check my passwords against known data breaches", "Breach list", "Find each site's change-password page before opening it"],
   browsers: ["Extension", "Browsers on this computer", "Connect", "Paired browsers", "Offer Lockdown's passkeys in browsers"],
   devices: ["Devices", "Add a device", "Revoke", "Other sessions", "Security keys"],

@@ -50,7 +50,7 @@ describe("an item's protection (brief I4)", () => {
     expect(screen.queryByRole("group", { name: "Who can get its values" })).not.toBeInTheDocument()
   })
 
-  it("lets a crown jewel into emergency access through the gate", async () => {
+  it("lets a protected item into emergency access through the gate", async () => {
     const setLegacyOptIn = vi.fn(() => Promise.resolve(3))
     mount(fakeDepth({ legacyOptIn: () => Promise.resolve(false), setLegacyOptIn }), <EmergencyAccess itemId="i1" />)
     const user = userEvent.setup()

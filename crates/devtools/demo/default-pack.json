@@ -490,7 +490,7 @@
               {
                 "content": {
                   "fieldType": "string",
-                  "value": "# Welcome to the demo\n\nEverything here is invented: every site is an `example.com`, `example.org` or `.test` address, the cards are the networks' test numbers, and the keys were made when the demo opened.\n\nPoke at anything. Edit, delete, move, tag. **Leave the demo** wipes it, and **Developer → Reset demo data** builds it again.\n\n- Every kind of item, and each kind's variants\n- Folders inside folders, tags, favourites and a crown jewel\n- Weak and reused passwords for Watchtower\n- An expired card, a passport about to expire, a code with a 60-second period\n- Long titles, other scripts, right-to-left text and emoji\n- Items in Deleted, an archived item, and items with history"
+                  "value": "# Welcome to the demo\n\nEverything here is invented: every site is an `example.com`, `example.org` or `.test` address, the cards are the networks' test numbers, and the keys were made when the demo opened.\n\nPoke at anything. Edit, delete, move, tag. **Leave the demo** wipes it, and **Developer → Reset demo data** builds it again.\n\n- Every kind of item, and each kind's variants\n- Folders inside folders, tags, favourites and a protected item\n- Weak and reused passwords for Watchtower\n- An expired card, a passport about to expire, a code with a 60-second period\n- Long titles, other scripts, right-to-left text and emoji\n- Items in Deleted, an archived item, and items with history"
                 },
                 "type": "note"
               }
@@ -583,7 +583,7 @@
                     "label": "Notes",
                     "section": "Notes",
                     "value": {
-                      "text": "The account every other one recovers through: a crown jewel, so using it asks for Touch ID or the password."
+                      "text": "The account every other one recovers through: a protected item, so using it asks for Touch ID or the password."
                     }
                   }
                 ],
@@ -2418,7 +2418,7 @@
             "id": "demo-047",
             "modifiedAt": 1790769600,
             "tags": [
-              "crown-jewel"
+              "protected"
             ],
             "title": "Test wallet (BIP-39 test phrase)"
           },

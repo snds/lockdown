@@ -41,7 +41,7 @@ export function factLines(p: ImportPreview): string[] {
   if (p.attachments) out.push(`${plural(p.attachments, "attached file")} come along.`)
   if (p.crown_jewels)
     out.push(
-      `${plural(p.crown_jewels, "item")} will be kept as ${p.crown_jewels === 1 ? "a crown jewel" : "crown jewels"}: extra protection, never filled into pages, left out of exports unless you include ${p.crown_jewels === 1 ? "it" : "them"}.`,
+      `${plural(p.crown_jewels, "item")} will be protected: always asks before use, never filled into pages, left out of exports unless you include ${p.crown_jewels === 1 ? "it" : "them"}.`,
     )
   return out
 }

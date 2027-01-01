@@ -133,7 +133,7 @@ describe("the drill's part of Recovery (brief T3)", () => {
     )
   const CHECKS = [
     { what: "kit", ok: true, words: "Your kit passed its last test 45 days ago." },
-    { what: "crown-jewels", ok: false, words: "2 crown jewels are left out of backups." },
+    { what: "crown-jewels", ok: false, words: "2 protected items are left out of backups." },
   ]
 
   it("lists what the drill checks, each with OK or CHECK in words, and counts them", async () => {

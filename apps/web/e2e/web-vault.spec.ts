@@ -286,7 +286,7 @@ test("vault depth in the browser: a variant, a template of your own, generator o
   await context.close()
 })
 
-test("a crown jewel's opt-in says plain exports leave it out and locked backups carry it (doc 48)", async ({ browser, baseURL }) => {
+test("a protected item's opt-in says plain exports leave it out and locked backups carry it (doc 48)", async ({ browser, baseURL }) => {
   const context = await browser.newContext()
   const page = await context.newPage()
   const { problems, origins } = watch(page)

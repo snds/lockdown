@@ -180,7 +180,8 @@ impl Vault {
         let item = self.item(item_id)?;
         if item.class != ItemClass::CrownJewel {
             return Err(Error::Invalid(
-                "only a crown jewel is kept out of exports, so there is nothing to opt in".into(),
+                "only a protected item is kept out of exports, so there is nothing to opt in"
+                    .into(),
             ));
         }
         if !matches!(item.state, ItemState::Live | ItemState::Archived) {

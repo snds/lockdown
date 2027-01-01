@@ -82,7 +82,7 @@ describe("Backups in Settings", () => {
     expect(input).toMatchObject({ folder: 9, intervalHours: 24, keepLast: 10 })
     expect(input.password!.every((b) => b === 0)).toBe(true)
     expect(screen.getByRole("button", { name: "Restore…" })).toBeInTheDocument()
-    expect(screen.getByRole("switch", { name: "Include crown jewels" })).toBeChecked()
+    expect(screen.getByRole("switch", { name: "Include protected items" })).toBeChecked()
     expect(onNotice).toHaveBeenLastCalledWith("Backups turned on")
   })
 
@@ -204,38 +204,38 @@ describe("Backups in Settings", () => {
       </ClientProvider>,
     )
     const user = userEvent.setup()
-    const toggle = await screen.findByRole("switch", { name: "Include crown jewels" })
+    const toggle = await screen.findByRole("switch", { name: "Include protected items" })
     expect(toggle).toBeChecked()
     expect(screen.getByText(/go into every locked backup, protected by its password/)).toBeInTheDocument()
     // Said once, until the next backup runs.
-    expect(screen.getByRole("status")).toHaveTextContent("Your next backup will be the first to include your 2 crown jewels.")
+    expect(screen.getByRole("status")).toHaveTextContent("Your next backup will be the first to include your 2 protected items.")
 
     await user.click(toggle)
     await user.click(within(await screen.findByRole("dialog", { name: "Go ahead?" })).getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Include crown jewels" })).not.toBeChecked())
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Include protected items" })).not.toBeChecked())
     expect(backupCrownJewels).toHaveBeenLastCalledWith(false, { confirmed: true })
-    expect(screen.getByText(/2 crown jewels aren't in your backups/)).toBeInTheDocument()
-    expect(screen.getByText("Crown jewels stay out of locked backups unless you include them one by one. Backups you already have keep what they hold.")).toBeInTheDocument()
+    expect(screen.getByText(/2 protected items aren't in your backups/)).toBeInTheDocument()
+    expect(screen.getByText("Protected items stay out of locked backups unless you include them one by one. Backups you already have keep what they hold.")).toBeInTheDocument()
     expect(screen.queryByText(/Your next backup will be the first/)).not.toBeInTheDocument()
     // A toast without a full stop (cross-app §12), naming what changed: new backups.
-    expect(onNotice).toHaveBeenLastCalledWith("Crown jewels stay out of new backups")
+    expect(onNotice).toHaveBeenLastCalledWith("Protected items stay out of new backups")
 
-    await user.click(screen.getByRole("switch", { name: "Include crown jewels" }))
+    await user.click(screen.getByRole("switch", { name: "Include protected items" }))
     await user.click(within(await screen.findByRole("dialog", { name: "Go ahead?" })).getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Include crown jewels" })).toBeChecked())
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Include protected items" })).toBeChecked())
     expect(backupCrownJewels).toHaveBeenLastCalledWith(true, { confirmed: true })
     expect(screen.queryByText(/aren't in your backups/)).not.toBeInTheDocument()
   })
 
   it("words", () => {
     expect(statusLine({ ...on, interval_hours: 24 })).toBe("On: every day to /home/ada/Backups, keeping the newest 10.")
-    expect(waitingLine({ ...on, crown_jewels_waiting: 1 })).toBe("Your next backup will be the first to include your 1 crown jewel.")
+    expect(waitingLine({ ...on, crown_jewels_waiting: 1 })).toBe("Your next backup will be the first to include your 1 protected item.")
     expect(waitingLine({ ...on, include_crown_jewels: false, crown_jewels_waiting: 1 })).toBeNull()
     // An older core says nothing of the switch: on, as the core defaults.
     const older = { ...on, include_crown_jewels: undefined, crown_jewels_waiting: undefined, crown_jewels_left_out: 1 }
     expect(crownLine(older)).toBeNull()
     expect(waitingLine(older)).toBeNull()
-    expect(crownLine({ ...on, include_crown_jewels: false, crown_jewels_left_out: 1 })).toMatch(/^1 crown jewel isn't in your backups/)
+    expect(crownLine({ ...on, include_crown_jewels: false, crown_jewels_left_out: 1 })).toMatch(/^1 protected item isn't in your backups/)
     expect(crownSwitchHelp(false)).toMatch(/one by one/)
     expect(lastBackupLine(off)).toBe("No backup yet")
     // Clock time, not an age (Lockdown 11): the age is the row's tip.

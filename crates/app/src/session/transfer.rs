@@ -1026,7 +1026,7 @@ impl Gathered {
                     id: l.id.clone(),
                     title: l.title.clone(),
                     kind: l.kind.clone(),
-                    reason: "It's a crown jewel and isn't set to be included in exports.".into(),
+                    reason: "It's protected and isn't set to be included in exports.".into(),
                 })
                 .collect(),
             dropped,

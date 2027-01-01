@@ -379,7 +379,7 @@ mod tests {
             assert!(!parsed.items.is_empty(), "{text}");
             assert!(
                 parsed.items.iter().all(|i| !i.crown_jewel),
-                "no identity secret, no crown jewel"
+                "no identity secret, no protected item"
             );
         }
         let no_secret = r#"{"identity_secret":"eA==","account_name":"b"}"#;

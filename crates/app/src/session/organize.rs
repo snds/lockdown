@@ -597,16 +597,16 @@ impl Session {
         };
         if item.class == want {
             return Err(if on {
-                "it is already a crown jewel".into()
+                "it is already protected".into()
             } else {
-                "it isn't a crown jewel".into()
+                "it isn't protected".into()
             });
         }
         if !on {
             let fields = vault.open_item(item_id).map_err(|e| e.to_string())?;
             if crown_jewel_fixed(item.kind, &fields) {
                 return Err(
-                    "this kind of item is always a crown jewel, so it can't leave the class".into(),
+                    "this kind of item is always protected, so that can't be turned off".into(),
                 );
             }
         }

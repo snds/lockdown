@@ -1114,7 +1114,7 @@ pub const TEMPLATES: &[Template] = &[
     template(
         ItemKind::Document,
         "Recovery codes",
-        "An account's backup codes, always kept as a crown jewel",
+        "An account's backup codes, always protected",
         RECOVERY_CODES,
         Some("recovery_codes"),
         Some("recovery.account"),
@@ -1143,7 +1143,7 @@ pub const TEMPLATES: &[Template] = &[
     template(
         ItemKind::CryptoWallet,
         "Crypto wallet",
-        "A recovery phrase, always kept as a crown jewel",
+        "A recovery phrase, always protected",
         CRYPTO_WALLET,
         None,
         Some("wallet.network"),

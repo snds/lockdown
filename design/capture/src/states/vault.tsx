@@ -130,7 +130,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Vault",
     state: "Swiped left",
     brief_row: "Vault",
-    notes: "A login with a code, slid left: MORE and CODE neutral, PASSWORD outermost in the primary fill (a full swipe copies it, through the gate for a crown jewel). Every tile is also in the row's ⋯ menu.",
+    notes: "A login with a code, slid left: MORE and CODE neutral, PASSWORD outermost in the primary fill (a full swipe copies it, through the gate for a protected item). Every tile is also in the row's ⋯ menu.",
     steps: [...open, ...scrollContent(220), swipeRow("Bluefin Bank", "trailing")],
   }),
   d({
@@ -208,11 +208,11 @@ export const VAULT_STATES: StateDef[] = [
   d({ id: "desktop-item-passport", built: { area: "item", screen: "passport", kind: "undrawn" }, screen: "Item detail", state: "Passport, expiring", brief_row: "Item detail", notes: "A passport expiring within 90 days, with its photo page attached.", steps: [...open, ...openItem("Passport")] }),
   d({ id: "desktop-item-contact", built: { area: "item", screen: "contact", kind: "undrawn" }, screen: "Item detail", state: "Contact", brief_row: null, notes: "A contact (never filled).", steps: [...open, ...go("contacts"), ...openItem("Alex Rivera")] }),
   d({ id: "desktop-item-insurance", built: { area: "item", screen: "files", kind: "undrawn" }, screen: "Item detail", state: "Document: insurance, two files", brief_row: "Item detail", notes: "Files (brief I5): FILES 02 with ATTACH, one FileChip per file (type, name, size; press to save, × to remove), and the room used on the server.", steps: [...open, ...openItem("Home insurance"), bringIntoView("Files")] }),
-  d({ id: "desktop-item-recovery-codes", built: { area: "item", screen: "recovery-codes", kind: "undrawn" }, screen: "Item detail", state: "Crown jewel: recovery codes", brief_row: "Item detail", notes: "Recovery codes, a crown jewel by default.", steps: [...open, ...openItem("Northwind Mail recovery codes")] }),
+  d({ id: "desktop-item-recovery-codes", built: { area: "item", screen: "recovery-codes", kind: "undrawn" }, screen: "Item detail", state: "Protected item: recovery codes", brief_row: "Item detail", notes: "Recovery codes, a protected item by default.", steps: [...open, ...openItem("Northwind Mail recovery codes")] }),
   d({ id: "desktop-item-ssh", built: { area: "item", screen: "ssh-key", kind: "undrawn" }, screen: "Item detail", state: "SSH key", brief_row: "Item detail", notes: "Public parts in plain text, private key masked, allowed hosts.", steps: [...open, ...openItem("Studio deploy key")] }),
   d({ id: "desktop-item-pgp", built: { area: "item", screen: "pgp-key", kind: "undrawn" }, screen: "Item detail", state: "PGP key", brief_row: "Item detail", notes: "The PGP variant of an SSH key item.", steps: [...open, ...openItem("Personal signing key")] }),
   d({ id: "desktop-item-api", built: { area: "item", screen: "api-key", kind: "undrawn" }, screen: "Item detail", state: "API credential, expiring", brief_row: "Item detail", notes: "A token expiring in nine days.", steps: [...open, ...openItem("Cobalt Cloud API token")] }),
-  d({ id: "desktop-item-wallet", built: { area: "item", screen: "crown-jewel", kind: "undrawn" }, screen: "Item detail", state: "Crown jewel: crypto wallet", brief_row: "Item detail", notes: "The whole detail under the crown-jewel treatment.", steps: [...open, ...openItem("Cold wallet")] }),
+  d({ id: "desktop-item-wallet", built: { area: "item", screen: "crown-jewel", kind: "undrawn" }, screen: "Item detail", state: "Protected item: crypto wallet", brief_row: "Item detail", notes: "The whole detail under the crown-jewel treatment.", steps: [...open, ...openItem("Cold wallet")] }),
   d({ id: "desktop-item-server", built: { area: "item", screen: "server", kind: "undrawn" }, screen: "Item detail", state: "Server", brief_row: "Item detail", notes: "A server's host, port and sign-in.", steps: [...open, ...openItem("Build server")] }),
   d({ id: "desktop-item-database", built: { area: "item", screen: "database", kind: "undrawn" }, screen: "Item detail", state: "Database", brief_row: "Item detail", notes: "A database's connection.", steps: [...open, ...openItem("Analytics database")] }),
   d({ id: "desktop-item-licence", built: { area: "item", screen: "software-license", kind: "undrawn" }, screen: "Item detail", state: "Software licence", brief_row: "Item detail", notes: "A licence key, masked.", steps: [...open, ...openItem("Lumen Photo Editor")] }),
@@ -236,7 +236,7 @@ export const VAULT_STATES: StateDef[] = [
   d({
     id: "desktop-item-wallet-revealed",
     screen: "Item detail",
-    state: "Crown jewel: revealed",
+    state: "Protected item: revealed",
     brief_row: "Item detail",
     notes: "The recovery phrase shown after the password, masking itself after 30 s.",
     setup: (w) => {
@@ -411,7 +411,7 @@ export const VAULT_STATES: StateDef[] = [
     answers: () => ({ show_version: (a) => ({ ...(as("show_version")(a) as Record<string, unknown>), version: Number(a.n) }) }),
     steps: [...open, ...openItem("Northwind Mail"), itemAction("History"), DIALOG, { click: "Show version 6" }, { see: 'section[aria-label="Version 6"]' }, restFocus()],
   }),
-  d({ id: "desktop-item-jewel-on", built: { area: "item", screen: "crown-jewel-ask", kind: "undrawn" }, screen: "Where it is, item menu", state: "Keep as a crown jewel?", brief_row: "Where it is, item menu", notes: "Moving an item into the crown-jewel class: the menu's question, which Details' CROWN JEWEL → CHANGE also asks.", steps: [...open, ...openItem("Bluefin Bank"), itemAction("Keep as a crown jewel"), DIALOG] }),
+  d({ id: "desktop-item-jewel-on", built: { area: "item", screen: "crown-jewel-ask", kind: "undrawn" }, screen: "Where it is, item menu", state: "Protect this item?", brief_row: "Where it is, item menu", notes: "Moving an item into the crown-jewel class: the menu's question, which Details' CROWN JEWEL → CHANGE also asks.", steps: [...open, ...openItem("Bluefin Bank"), itemAction("Protect"), DIALOG] }),
   d({ id: "desktop-item-lookalike", built: { area: "item", screen: "lookalike", kind: "undrawn" }, screen: "Lookalike warning", state: "Site imitates another", brief_row: "Lookalike warning", notes: "First in the detail: one critical Banner with the finding's title and detail and WHAT TO DO (D130); any other finding is one line, NN more in Health.", steps: [...open, ...openItem("Bluefin Bank alerts")] }),
   d({ id: "desktop-item-wifi-card", built: { area: "item", screen: "wifi-card", kind: "undrawn" }, screen: "Wi-Fi guest card", state: "Join the network", brief_row: "Wi-Fi guest card", notes: "A viewer: the network on a Tile with its QR code (dark on light in both themes), HIDES IN 01:00, PRINT CARD and DONE (brief I9).", steps: [...open, ...openItem("Guest Wi-Fi"), { click: /Guest card/ }, DIALOG, { pause: 300 }] }),
   d({ id: "desktop-item-large-type", built: { area: "item", screen: "large-type", kind: "undrawn" }, screen: "Large type", state: "Wi-Fi password", brief_row: "Large type", notes: "Read across a room; 120 s.", steps: [...open, ...openItem("Guest Wi-Fi"), ...largeType("Password"), DIALOG, { pause: 400 }] }),
@@ -438,7 +438,7 @@ export const VAULT_STATES: StateDef[] = [
   d({ id: "desktop-security-pq-unknown", screen: "Security", state: "Quantum-safe signatures: can't check", brief_row: "Security", notes: "The server didn't report the account's devices.", answers: () => ({ pq_status: () => ({ state: "unknown", reason: "silent", headline: "Quantum-safe signatures: can't check right now", explanation: "Your server didn't report your account's devices. It may be an older version.", without_level_1: [], without_level_2: [] }) }), steps: [...open, ...go("security"), restFocus()] }),
   d({ id: "desktop-security-error", built: { area: "health", screen: "error", kind: "undrawn" }, screen: "Health", state: "A check failed", brief_row: "Security", notes: "Brief H1, cross-app §9: the check failed over a report that loaded before: the report stays, under a critical Banner with the core's words and TRY AGAIN.", answers: () => ({ security_check: () => fail("refused", "The breach list at api.pwnedpasswords.example didn't answer. Lockdown checks again when you open Health tomorrow, or now with Try again.") }), steps: [...open, ...go("security"), { wait: "The check didn't finish." }, restFocus()] }),
   d({ id: "desktop-security-unread", screen: "Health", state: "The report could not be read", brief_row: "Security", notes: "Brief H1: nothing to show: a critical Empty State with the core's words and TRY AGAIN; never an all-clear.", answers: () => ({ security_report: () => fail("refused", "The security report needs the vault's index, which is still being rebuilt. Try again in a minute.") }), steps: [...open, ...go("security"), { wait: "Couldn't read your health report." }, restFocus()] }),
-  d({ id: "desktop-palette-crown-jewel", screen: "Quick-access palette", state: "Crown jewel by title", brief_row: "Quick-access palette", notes: "Crown jewels are listed by title only; copying asks first.", widths: NOT_PHONE, steps: [...open, { key: "Control+k" }, DIALOG, { fill: /^Search Lockdown$/, value: "cold" }, { pause: 400 }] }),
+  d({ id: "desktop-palette-crown-jewel", screen: "Quick-access palette", state: "Protected item by title", brief_row: "Quick-access palette", notes: "Protected items are listed by title only; copying asks first.", widths: NOT_PHONE, steps: [...open, { key: "Control+k" }, DIALOG, { fill: /^Search Lockdown$/, value: "cold" }, { pause: 400 }] }),
   d({
     id: "desktop-item-passkey-upgraded",
     built: { area: "item", screen: "passkey-upgraded", kind: "undrawn" },
@@ -455,7 +455,7 @@ export const VAULT_STATES: StateDef[] = [
   // --- the web vault -----------------------------------------------------------------
   w({ id: "web-vault", built: { area: "items", screen: "web-list", kind: "undrawn" }, screen: "Vault", state: "Filled", brief_row: "Vault", notes: "The desktop's vault view in the web build: Links, People, Devices and Settings in the sidebar.", steps: webOpen }),
   w({ id: "web-item-login", built: { area: "item", screen: "web-login", kind: "undrawn" }, screen: "Item detail", state: "Login", brief_row: "Item detail", notes: "A login in the web build: copies go through the page's clipboard.", steps: [...webOpen, ...openItem("Northwind Mail")] }),
-  w({ id: "web-item-wallet", built: { area: "item", screen: "web-crown-jewel", kind: "undrawn" }, screen: "Item detail", state: "Crown jewel", brief_row: "Item detail", notes: "A crown jewel in the web build.", steps: [...webOpen, ...openItem("Cold wallet")] }),
+  w({ id: "web-item-wallet", built: { area: "item", screen: "web-crown-jewel", kind: "undrawn" }, screen: "Item detail", state: "Protected", brief_row: "Item detail", notes: "A protected item in the web build.", steps: [...webOpen, ...openItem("Cold wallet")] }),
   w({ id: "web-security", screen: "Health", state: "The web vault's Health", brief_row: "Security", notes: "Brief H1, W1: no hero, no metrics, no Fix groups (an info Banner says the checks are the desktop's); Needs attention, Expiring, and Protections with Devices, the quantum-safe line and Duplicates.", steps: [...webOpen, ...go("security")] }),
   w({ id: "web-security-duplicates", screen: "Health", state: "Duplicates", brief_row: "Security", notes: "Brief V3 in the web vault: Duplicates from Health's Protections, a group that can merge opened with Keep which?.", steps: [...webOpen, ...go("security"), ...healthPlace("Find duplicates"), { click: starts("Home Wi-Fi and Home router"), within: "main" }, { wait: "Keep which?" }] }),
 ]

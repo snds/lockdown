@@ -172,7 +172,7 @@ fn main() {
         "Welcome to the Lockdown demo",
         &[(
             "body",
-            "# Welcome to the demo\n\nEverything here is invented: every site is an `example.com`, `example.org` or `.test` address, the cards are the networks' test numbers, and the keys were made when the demo opened.\n\nPoke at anything. Edit, delete, move, tag. **Leave the demo** wipes it, and **Developer → Reset demo data** builds it again.\n\n- Every kind of item, and each kind's variants\n- Folders inside folders, tags, favourites and a crown jewel\n- Weak and reused passwords for Watchtower\n- An expired card, a passport about to expire, a code with a 60-second period\n- Long titles, other scripts, right-to-left text and emoji\n- Items in Deleted, an archived item, and items with history",
+            "# Welcome to the demo\n\nEverything here is invented: every site is an `example.com`, `example.org` or `.test` address, the cards are the networks' test numbers, and the keys were made when the demo opened.\n\nPoke at anything. Edit, delete, move, tag. **Leave the demo** wipes it, and **Developer → Reset demo data** builds it again.\n\n- Every kind of item, and each kind's variants\n- Folders inside folders, tags, favourites and a protected item\n- Weak and reused passwords for Watchtower\n- An expired card, a passport about to expire, a code with a 60-second period\n- Long titles, other scripts, right-to-left text and emoji\n- Items in Deleted, an archived item, and items with history",
         )],
         Opts {
             favourite: true,
@@ -230,7 +230,7 @@ fn main() {
             ("user", "sam.recovery@example.org"),
             ("pw", "Tr0ub4dor&3-recovery-only"),
             ("url.0", "https://accounts.example.org"),
-            ("notes", "The account every other one recovers through: a crown jewel, so using it asks for Touch ID or the password."),
+            ("notes", "The account every other one recovers through: a protected item, so using it asks for Touch ID or the password."),
         ],
         Opts {
             folder: Some("Email"),
@@ -808,7 +808,7 @@ fn main() {
             ),
         ],
         Opts {
-            tags: &["crown-jewel"],
+            tags: &["protected"],
             extras: Extras {
                 crown_jewel: true,
                 ..Extras::default()

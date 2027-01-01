@@ -208,7 +208,7 @@ function SecretControl({ id, row, onChange, words, required, hint, strength, sit
   const jewelLine = crownJewel ? (
     <>
       <Icon name="locked" size="sm" data-icon="inline-start" />
-      Kept as a crown jewel: showing, copying or changing it always asks it's you first.
+      Protected: showing, copying or changing it always asks it's you first.
     </>
   ) : null
 

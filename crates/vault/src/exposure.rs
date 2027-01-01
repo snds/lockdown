@@ -304,8 +304,7 @@ pub fn check_choice(kind: ItemKind, class: ItemClass, choice: Exposure) -> Resul
     }
     if class == ItemClass::CrownJewel && choice == Exposure::Fill {
         return Err(Error::Invalid(
-            "a crown jewel always asks first; take it out of the crown-jewel class to let it fill freely"
-                .into(),
+            "a protected item always asks first; stop protecting it to let it fill freely".into(),
         ));
     }
     Ok(())

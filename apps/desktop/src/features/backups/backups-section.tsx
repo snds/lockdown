@@ -395,7 +395,7 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
           <div>
             <ToggleRow
               id="backup-crown-jewels"
-              label="Include crown jewels"
+              label="Include protected items"
               description={crownSwitchHelp(includeCrown)}
               checked={includeCrown}
               disabled={busy !== null}

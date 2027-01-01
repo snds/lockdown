@@ -284,7 +284,7 @@ fn a_tab_joins_from_the_desktop_with_its_qr_code_and_no_kit() {
         json!({ "id": id, "on": true, "gate": gate }),
     );
     assert!(
-        refused.message.contains("crown jewel"),
+        refused.message.contains("protected item"),
         "{}",
         refused.message
     );

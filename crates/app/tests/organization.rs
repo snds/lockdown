@@ -237,11 +237,7 @@ fn moves_classes_history_files_duplicates_and_reminders() {
     let err = app
         .set_crown_jewel(&wallet, false, confirmed())
         .unwrap_err();
-    assert!(
-        err.message.contains("always a crown jewel"),
-        "{}",
-        err.message
-    );
+    assert!(err.message.contains("always protected"), "{}", err.message);
 
     // History: an edit, then back to the first version.
     app.edit_item(

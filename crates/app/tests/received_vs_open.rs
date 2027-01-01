@@ -151,7 +151,7 @@ fn an_emergency_release_opens_a_vault_an_item_came_from() {
     let check = |bob: &App| {
         assert_eq!(rows_of(bob, &mail), (1, Some("view".into())));
         assert_eq!(rows_of(bob, &shop), (1, Some("view".into())));
-        assert_eq!(rows_of(bob, &seed).0, 1, "the opted-in crown jewel");
+        assert_eq!(rows_of(bob, &seed).0, 1, "the opted-in protected item");
         assert_eq!(vault_entries(bob, &personal), (1, Some("emergency".into())));
         assert_eq!(
             bob.reveal(&shop, "pw", GateInput::default())

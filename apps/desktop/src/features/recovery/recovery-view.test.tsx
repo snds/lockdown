@@ -24,7 +24,7 @@ const CHECKS = [
   { what: "kit", ok: true, words: "Your kit passed its last test 45 days ago." },
   { what: "secret-key", ok: true, words: "This device keeps your Secret Key." },
   { what: "contact", ok: true, words: "No emergency contact." },
-  { what: "crown-jewels", ok: false, words: "2 crown jewels are left out of backups." },
+  { what: "crown-jewels", ok: false, words: "2 protected items are left out of backups." },
 ]
 const PAGE = new TextEncoder().encode("Secret Key: A1-7GH2K-M9PQR\nRecovery code: QRST-2345-VWXY\n")
 

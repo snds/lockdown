@@ -46,7 +46,7 @@ impl Vault {
         let item = self.item(item_id)?;
         if item.class != ItemClass::CrownJewel {
             return Err(Error::Invalid(
-                "only a crown jewel is kept back from emergency access, so there is nothing to opt in".into(),
+                "only a protected item is kept back from emergency access, so there is nothing to opt in".into(),
             ));
         }
         if !matches!(item.state, ItemState::Live | ItemState::Archived) {
@@ -94,7 +94,8 @@ impl Vault {
         let item = self.item(item_id)?;
         if item.class != ItemClass::CrownJewel || !legacy_opted_in(&self.open_item(item_id)?) {
             return Err(Error::Invalid(
-                "only a crown jewel its owner opted in is released to an emergency contact".into(),
+                "only a protected item its owner opted in is released to an emergency contact"
+                    .into(),
             ));
         }
         let key = self.item_key(item)?;
@@ -116,7 +117,7 @@ impl Vault {
         let item = self.item(item_id)?;
         if item.class != ItemClass::CrownJewel {
             return Err(Error::Invalid(
-                "a released key is only ever for a crown jewel".into(),
+                "a released key is only ever for a protected item".into(),
             ));
         }
         self.released_items

@@ -187,7 +187,7 @@ describe("Search (brief X4)", () => {
     expect(itemRows()).toHaveLength(0)
   })
 
-  it("groups results by vault with counts, marks the words, a crown jewel's in its title only, and says how many", async () => {
+  it("groups results by vault with counts, marks the words, a protected item's in its title only, and says how many", async () => {
     mount()
     const user = userEvent.setup()
     await user.type(await screen.findByRole("searchbox", { name: "Search Personal and Family" }), "git")

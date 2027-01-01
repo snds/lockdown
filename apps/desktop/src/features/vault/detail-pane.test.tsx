@@ -102,7 +102,7 @@ describe("the detail frame (brief I1)", () => {
 })
 
 describe("the two folds: this item's settings and its details, only the rows that apply (D1056)", () => {
-  const ROWS = ["Signed in elsewhere", "Crown jewel", "Ask before the security code", "Folder", "Tags", "Version"] as const
+  const ROWS = ["Signed in elsewhere", "Protected", "Ask before the security code", "Folder", "Tags", "Version"] as const
   const shown = () => ROWS.filter((name) => screen.queryByRole("group", { name }))
   // Each fold remembers on this device that it was opened, so a second item opens with it open.
   const openDetails = async () => {
@@ -113,23 +113,23 @@ describe("the two folds: this item's settings and its details, only the rows tha
     }
   }
 
-  it("a login of one's own: where it is, signed in elsewhere, crown jewel and version; no card row", async () => {
+  it("a login of one's own: where it is, signed in elsewhere, protected item and version; no card row", async () => {
     mount(shows(item("login", [plain("user", "username", "sam")])))
     await openDetails()
-    expect(shown()).toEqual(["Signed in elsewhere", "Crown jewel", "Folder", "Tags", "Version"])
+    expect(shown()).toEqual(["Signed in elsewhere", "Protected", "Folder", "Tags", "Version"])
     expect(screen.getByRole("group", { name: "Signed in elsewhere" })).toHaveTextContent("Nowhere")
-    expect(screen.getByRole("group", { name: "Crown jewel" })).toHaveTextContent("No")
+    expect(screen.getByRole("group", { name: "Protected" })).toHaveTextContent("No")
     expect(screen.queryByRole("switch", { name: "Include in exports and backups" })).not.toBeInTheDocument()
   })
 
   it("a note has no sign-in rows; a card says whether it asks before its security code", async () => {
     const { unmount } = mount(shows(item("note", [plain("body", "Note", "Gate code 4411")])))
     await openDetails()
-    expect(shown()).toEqual(["Crown jewel", "Folder", "Tags", "Version"])
+    expect(shown()).toEqual(["Protected", "Folder", "Tags", "Version"])
     unmount()
     mount(shows(item("card", [plain("card.type", "Brand", "Visa")], { reprompt: true })))
     await openDetails()
-    expect(shown()).toEqual(["Crown jewel", "Ask before the security code", "Folder", "Tags", "Version"])
+    expect(shown()).toEqual(["Protected", "Ask before the security code", "Folder", "Tags", "Version"])
     expect(screen.getByRole("group", { name: "Ask before the security code" })).toHaveTextContent("Yes")
   })
 
@@ -140,21 +140,21 @@ describe("the two folds: this item's settings and its details, only the rows tha
     expect(within(screen.getByRole("group", { name: "Version" })).queryByRole("button")).not.toBeInTheDocument()
   })
 
-  it("a crown jewel: CHANGE asks today's question, and its two switches follow the version", async () => {
+  it("a protected item: CHANGE asks today's question, and its two switches follow the version", async () => {
     mount(shows(item("login", [plain("user", "username", "sam")], { crown_jewel: true, export_opt_in: false })))
     await openDetails()
     const user = userEvent.setup()
-    const row = screen.getByRole("group", { name: "Crown jewel" })
+    const row = screen.getByRole("group", { name: "Protected" })
     expect(row).toHaveTextContent("Yes")
     expect(screen.getByRole("switch", { name: "Include in exports and backups" })).not.toBeChecked()
     await user.click(within(row).getByRole("button", { name: "Change" }))
-    expect(await screen.findByRole("dialog", { name: "Stop keeping it as a crown jewel?" })).toBeInTheDocument()
+    expect(await screen.findByRole("dialog", { name: "Stop protecting this item?" })).toBeInTheDocument()
   })
 
-  it("a crown jewel by its kind says Always, with nothing to change", async () => {
+  it("a protected item by its kind says Always, with nothing to change", async () => {
     mount(shows(item("crypto-wallet", [], { crown_jewel: true, crown_jewel_fixed: true })))
     await openDetails()
-    const row = screen.getByRole("group", { name: "Crown jewel" })
+    const row = screen.getByRole("group", { name: "Protected" })
     expect(row).toHaveTextContent("Always")
     expect(within(row).queryByRole("button")).not.toBeInTheDocument()
   })
@@ -189,7 +189,7 @@ describe("the item's ⋯ menu (brief I1)", () => {
   it("the person's own item: what has no button beside it, Move to Recently deleted last", async () => {
     mount(shows(login()), { rows: [summary()] })
     const rows = await rowsOf()
-    expect(rows).toEqual(["Folder and tags…", "Archive", "Signing in on a TV?", "Keep as a crown jewel", "Move to Recently deleted"])
+    expect(rows).toEqual(["Folder and tags…", "Archive", "Signing in on a TV?", "Protect", "Move to Recently deleted"])
     for (const name of ["Add to favorites", "Share", "Edit", "History"]) expect(screen.getByRole("button", { name, hidden: true })).toBeInTheDocument()
   })
 

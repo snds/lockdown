@@ -85,7 +85,7 @@ describe("the generic item editor (D110)", () => {
     expect(screen.getByText("Empty fields are left off the item.")).toBeInTheDocument()
     await user.click(screen.getByRole("switch", { name: "Hidden network" }))
     // The crown-jewel switch says how to undo it (D148), never that it can't be.
-    expect(screen.getByText(/To undo it later, choose Stop keeping as a crown jewel in the item's menu/)).toBeInTheDocument()
+    expect(screen.getByText(/To undo it later, choose Stop protecting in the item's menu/)).toBeInTheDocument()
     expect(screen.queryByText(/can't be undone/)).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith("w1", true))
@@ -128,7 +128,7 @@ describe("the generic item editor (D110)", () => {
     ])
   })
 
-  it("adds a field of your own and says a wallet is always a crown jewel", async () => {
+  it("adds a field of your own and says a wallet is always protected", async () => {
     // The editor zeroes the byte arrays once the call returns, so the fake keeps a copy of what crossed.
     const seen: FieldChangeInput[][] = []
     const addItem = vi.fn<Client["addItem"]>((input) => {
@@ -138,8 +138,8 @@ describe("the generic item editor (D110)", () => {
     mount(fakeClient({ templates, addItem }), { kind: "crypto-wallet", item: null })
     const user = userEvent.setup()
     await moreOptions(user)
-    expect(await screen.findByText(/Always kept as a crown jewel/)).toBeInTheDocument()
-    expect(screen.queryByRole("switch", { name: "Keep as a crown jewel" })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Always protected/)).toBeInTheDocument()
+    expect(screen.queryByRole("switch", { name: "Protected" })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText("Title"), "Cold wallet")
     // unicron's SecretField over several lines: a masked textarea, natively required.
     const phrase = screen.getByLabelText("Recovery phrase")
