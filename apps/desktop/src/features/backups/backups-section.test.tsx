@@ -180,7 +180,7 @@ describe("Backups in Settings", () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "Restore…" }))
     await waitFor(() => expect(backupRestorePreview).toHaveBeenCalledWith("lockdown-backup-20251009-084000.lockdown", undefined))
-    expect(await screen.findByLabelText("The file's password")).toBeInTheDocument()
+    expect(await screen.findByRole("dialog", { name: "This backup has a password" })).toBeInTheDocument()
   })
 
   it("the crown-jewel switch goes through the gate both ways and brings the count back when off", async () => {

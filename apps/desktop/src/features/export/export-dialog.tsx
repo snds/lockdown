@@ -1,30 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 
-import {
-  AdaptiveDialog,
-  Banner,
-  Button,
-  Checkbox,
-  Field,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
-  RadioGroup,
-  RadioRow,
-  SectionHeader,
-  TextField,
-} from "@unicron/ui"
-import { SecretField } from "@unicron/ui/security/secret-field"
+import { AdaptiveDialog, Banner, Button, IconButton, NativeSelect, NativeSelectOption, RadioGroup, RadioRow, TextField, ToggleRow } from "@unicron/ui"
 
 import { useGate } from "@/app/gate"
+import { useSettings } from "@/app/settings"
+import { Card, CardRow } from "@/components/card-rows"
 import { describeError, useClient } from "@/core/client"
 import { encodeSecret } from "@/core/secret-bytes"
-import type { ExportDone, ExportPreview } from "@/core/types"
-import { AGE_CHOICE, choicesWithAge } from "@/features/bridges/age-export"
-import { useBridges } from "@/features/bridges/bridges-client"
+import type { ExportDone, ExportPreview, LeftOutView } from "@/core/types"
+import { protectFor, useHygieneClient } from "@/features/hygiene/hygiene-client"
 import { useVaults } from "@/features/organization/vaults-context"
+import { isMac } from "@/features/palette/palette-model"
+import { SettingsCard } from "@/features/settings/setting-rows"
 
-import { EXPORT_CHOICES, MIN_PASSWORD, carriesLine, folderOf, leftOutLine, passwordProblem } from "./export-model"
+import { EXPORT_KINDS, MIN_PASSWORD, PLAIN_FORMATS, carriesLine, folderOf, leftOutLine, type ExportKind } from "./export-model"
 
 interface ExportDialogProps {
   open: boolean
@@ -32,312 +21,330 @@ interface ExportDialogProps {
   onNotice: (text: string) => void
 }
 
+/** A password for the file, made by the core: five words, easy to write down. */
+const WORDS = { style: "words", words: 5, separator: "-" } as const
+
 /**
- * Export (brief T7, doc 83; 14-import-export.md, D103, D121, D142): one
- * Form, a 640 dialog on a desktop and full screen on a phone. What to
- * export; the kind of file as Radio Rows, each with its sentence, the
- * recommended one first; what the file will hold and what stays out (crown
- * jewels not chosen for export, by name, and what the kind itself can't
- * carry); then what that kind needs: a password twice, public keys, or the
- * person's yes to an unprotected file. CHOOSE WHERE TO SAVE… opens the
- * computer's own save dialog, and the core writes the file there after the
- * `Reveal` gate; the file's bytes never come to this window.
+ * Export (the approved board, D1070): three kinds of file, what goes in
+ * it, and for a locked one a password Lockdown made, shown so it can be
+ * written down, or the person's own. A file with no password says so in
+ * amber and on its button, and that press is the yes the core asks for.
+ * The computer's own save dialog opens next, and the core writes the file
+ * there after the `Reveal` gate; its bytes never come to this window.
  */
 export function ExportDialog({ open, onClose, onNotice }: ExportDialogProps) {
   const client = useClient()
   const gate = useGate()
-  const bridges = useBridges()
-  const choices = choicesWithAge(EXPORT_CHOICES, bridges !== null)
-  const [recipients, setRecipients] = useState("")
-  const [choiceId, setChoiceId] = useState(EXPORT_CHOICES[0].id)
+  const hygiene = useHygieneClient()
+  const { settings } = useSettings()
   const { vaults } = useVaults()
+  const [kind, setKind] = useState<ExportKind>("backup")
+  const [plain, setPlain] = useState<(typeof PLAIN_FORMATS)[number]["id"]>("csv")
   const [vault, setVault] = useState("")
-  const [counted, setCounted] = useState<ExportPreview | null>(null)
-  const [plainOk, setPlainOk] = useState(false)
+  const [counted, setCounted] = useState<{ key: string; preview: ExportPreview } | null>(null)
+  const [round, setRound] = useState(0)
+  const [choosing, setChoosing] = useState<LeftOutView[] | null>(null)
   const [busy, setBusy] = useState(false)
-  // The failed save (a compact critical Banner above the footer) and the field that needs fixing (under the field).
   const [error, setError] = useState<string | null>(null)
-  const [fieldError, setFieldError] = useState<{ field: "first" | "second" | "keys"; text: string } | null>(null)
   const [done, setDone] = useState<ExportDone | null>(null)
-  // Controlled fields (unicron gap: SecretField's edit mode has no uncontrolled form); cleared after each try and on close.
-  const [first, setFirst] = useState("")
-  const [second, setSecond] = useState("")
-  const choice = choices.find((c) => c.id === choiceId) ?? EXPORT_CHOICES[0]
-  const toKey = choice.id === AGE_CHOICE.id
-  const [countedFor, setCountedFor] = useState("")
-  // A locked Lockdown backup and a readable one differ in the crown jewels they carry (doc 48).
-  const countKey = `${vault}|${choice.sealed}`
-  const preview = counted?.format === choice.format && countedFor === countKey ? counted : null
+  // The password is on screen on purpose: a file whose password wasn't written down is lost. Cleared on close.
+  const [password, setPassword] = useState("")
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [made, setMade] = useState<number | null>(null)
+  const [another, setAnother] = useState(0)
+
+  const sealed = kind !== "other"
+  const format = kind === "backup" ? "lockdown" : kind === "keepass" ? "kdbx" : plain
+  // A locked Lockdown backup and a readable one differ in the protected items they carry (doc 48).
+  const key = `${format}|${sealed}|${vault}`
+  const preview = counted?.key === key ? counted.preview : null
 
   useEffect(() => {
     if (!open) return
     let live = true
     client
-      .exportPreview(choice.format, vault || null, choice.sealed)
-      .then((p) => {
-        if (!live) return
-        setCounted(p)
-        setCountedFor(`${vault}|${choice.sealed}`)
-      })
+      .exportPreview(format, vault || null, sealed)
+      .then((p) => live && setCounted({ key, preview: p }))
       .catch((e) => live && setError(describeError(e)))
     return () => {
       live = false
     }
-  }, [client, open, choice.format, choice.sealed, vault])
+  }, [client, open, format, sealed, vault, key, round])
 
-  const clearPasswords = () => {
-    setFirst("")
-    setSecond("")
-  }
+  // Lockdown makes the password; without one the field is empty and the person types theirs.
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    let mine: number | undefined
+    client
+      .makeSecret(WORDS)
+      .then(async (m) => {
+        mine = m.made
+        const bytes = await client.madeSecret(m.made)
+        const words = new TextDecoder().decode(bytes)
+        bytes.fill(0)
+        if (!live) return
+        // On screen, so kept out of screen captures as a revealed password is.
+        protectFor(hygiene)
+        setPassword(words)
+        setPasswordError(null)
+        setMade(m.made)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+      setMade(null)
+      if (mine !== undefined) client.dropMade(mine).catch(() => {})
+    }
+  }, [client, hygiene, open, another])
 
   const close = () => {
-    clearPasswords()
-    setPlainOk(false)
+    setPassword("")
+    setPasswordError(null)
+    setKind("backup")
+    setChoosing(null)
     setError(null)
-    setFieldError(null)
     setDone(null)
     setBusy(false)
     onClose()
   }
 
-  const saved = (result: ExportDone) => {
-    setDone(result)
-    onNotice(`Saved to ${folderOf(result.path)}`)
+  const copy = async () => {
+    if (made === null) return
+    try {
+      await client.copyMade(made, settings.clipboard_clear_secs)
+      onNotice("Copied")
+    } catch (e) {
+      setError(describeError(e))
+    }
   }
 
   const save = async () => {
     setError(null)
-    setFieldError(null)
-    if (toKey && bridges) {
-      const keys = recipients
-        .split(/[\s,]+/)
-        .map((r) => r.trim())
-        .filter(Boolean)
-      if (keys.length === 0) {
-        setFieldError({ field: "keys", text: "Paste the age public key (age1…) the file should open with." })
-        return
-      }
-      setBusy(true)
-      try {
-        const target = await client.exportChoose("age", true)
-        if (!target) return
-        saved(await gate.run((g) => bridges.exportSaveAge({ target: target.token, recipients: keys, vault: vault || null }, g)))
-      } catch (e) {
-        setError(describeError(e))
-      } finally {
-        setBusy(false)
-      }
+    setPasswordError(null)
+    if (sealed && password.length < MIN_PASSWORD) {
+      setPasswordError(`Use at least ${MIN_PASSWORD} characters.`)
       return
     }
-    let password: number[] | undefined
-    if (choice.sealed) {
-      const problem = passwordProblem(first, second)
-      if (problem) {
-        setFieldError({ field: first.length < MIN_PASSWORD ? "first" : "second", text: problem })
-        return
-      }
-      password = encodeSecret(first)
-    } else if (!plainOk) {
-      return
-    }
+    const typed = sealed ? encodeSecret(password) : undefined
     setBusy(true)
     try {
-      const target = await client.exportChoose(choice.format, choice.sealed)
+      const target = await client.exportChoose(format, sealed)
       if (!target) return
-      const result = await gate.run((g) =>
-        client.exportSave({ target: target.token, format: choice.format, password, plainConfirmed: !choice.sealed && plainOk, vault: vault || null }, g),
-      )
-      clearPasswords()
-      saved(result)
+      const result = await gate.run((g) => client.exportSave({ target: target.token, format, password: typed, plainConfirmed: !sealed, vault: vault || null }, g))
+      setPassword("")
+      setDone(result)
     } catch (e) {
       setError(describeError(e))
     } finally {
-      password?.fill(0)
+      typed?.fill(0)
       setBusy(false)
     }
   }
 
-  const leftOut = preview ? leftOutLine(preview) : null
-  const needsYes = !toKey && !choice.sealed && !plainOk
+  const refused = error && <Banner tone="critical" size="compact" title={error} />
 
   if (done) {
-    const doneLeftOut = leftOutLine(done.preview)
+    const name = done.path.slice(folderOf(done.path).length).replace(/^[\\/]/, "")
+    const locked = done.preview.encrypted
     return (
-      <AdaptiveDialog
-        open={open}
-        onOpenChange={(o) => !o && close()}
-        size="form"
-        height="full"
-        overline="Export"
-        title={<span role="status">Saved to {folderOf(done.path)}</span>}
-        description={done.path}
-        footer={<Button onClick={close}>Done</Button>}
-      >
-        <div className="flex flex-col gap-3">
-          <p className="type-body">{carriesLine(done.preview)}</p>
-          {doneLeftOut && <p className="type-body text-text-secondary">{doneLeftOut}</p>}
-          {!done.preview.encrypted && (
-            <Banner tone="warning" size="compact" title="This file isn't protected." body="Move it somewhere safe, or delete it when you're done with it." />
-          )}
+      <AdaptiveDialog open={open} onOpenChange={(o) => !o && close()} size="form" title={<span role="status">{locked ? "Backup saved" : "File saved"}</span>} footer={<Button onClick={close}>Done</Button>}>
+        <div className="flex flex-col gap-5">
+          <Card>
+            <CardRow
+              icon={locked ? "document" : "warning"}
+              needsYou={!locked}
+              title={name}
+              detail={locked ? `${folderOf(done.path)} · ${carriesLine(done.preview)}` : "Anyone who gets it can read your passwords. Delete it once the other app has it."}
+              end={
+                <Button variant="secondary" size="sm" onClick={() => void client.exportShow().catch((e) => setError(describeError(e)))}>
+                  {isMac() ? "Show in Finder" : "Show in folder"}
+                </Button>
+              }
+            />
+          </Card>
+          {refused}
         </div>
       </AdaptiveDialog>
     )
   }
 
-  let needs: ReactNode
-  if (toKey) {
-    needs = (
-      <TextField
-        multiline
-        id="export-recipients"
-        label="The public keys it opens with"
-        value={recipients}
-        onChange={(e) => setRecipients(e.target.value)}
-        placeholder="age1…"
-        autoComplete="off"
-        spellCheck={false}
-        error={fieldError?.field === "keys" ? fieldError.text : undefined}
-        helper="One or more age public keys, one per line. The file opens only with a matching private key (AGE-SECRET-KEY-1…), in Lockdown or any age tool. Lockdown doesn't keep the private key; make sure you have it."
-      />
-    )
-  } else if (choice.sealed) {
-    needs = (
-      <div className="flex flex-col gap-6">
-        <SecretField
-          mode="edit"
-          id="export-password"
-          label="A password for the file"
-          name="export-password"
-          value={first}
-          onChange={setFirst}
-          disabled={busy}
-          error={fieldError?.field === "first" ? fieldError.text : undefined}
-          description={`Use at least ${MIN_PASSWORD} characters. You'll need it to open the file, and it isn't kept anywhere, so keep it somewhere safe.`}
-        />
-        <SecretField
-          mode="edit"
-          id="export-password-again"
-          label="The same password again"
-          name="export-password-again"
-          value={second}
-          onChange={setSecond}
-          disabled={busy}
-          error={fieldError?.field === "second" ? fieldError.text : undefined}
-        />
-      </div>
-    )
-  } else {
-    needs = (
-      <div className="flex flex-col gap-4">
-        <Banner tone="warning" size="compact" title="This kind of file isn't protected." body="Keep it somewhere safe, and delete it when you're done with it." />
-        <Field orientation="horizontal">
-          <Checkbox id="export-plain-ok" checked={plainOk} onCheckedChange={(v) => setPlainOk(v === true)} />
-          <FieldLabel htmlFor="export-plain-ok">I understand this file won't be protected: anyone who gets it can read every password in it.</FieldLabel>
-        </Field>
-      </div>
+  if (choosing) {
+    return (
+      <AdaptiveDialog
+        open={open}
+        onOpenChange={(o) => !o && close()}
+        size="form"
+        closeOnOutsideClick={false}
+        title="Protected items to include"
+        footer={
+          <Button
+            onClick={() => {
+              setChoosing(null)
+              setRound((n) => n + 1)
+            }}
+          >
+            Done
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <p className="type-body text-text-secondary">These go in every export and backup from now on, as safe as the file they're in.</p>
+          <SettingsCard label="Protected items">
+            {choosing.map((l) => (
+              <IncludeRow key={l.id} item={l} onError={setError} />
+            ))}
+          </SettingsCard>
+          {refused}
+        </div>
+      </AdaptiveDialog>
     )
   }
 
+  const leftOut = preview && leftOutLine(preview)
   return (
     <AdaptiveDialog
       open={open}
       onOpenChange={(o) => !o && !busy && close()}
       size="form"
-      height="full"
       closeOnOutsideClick={false}
-      overline="Export"
-      title="Export your vault"
-      description="One file, saved where you choose. Lockdown asks it's you first. Export is always free."
+      title="Export"
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="ghost" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            onClick={() => void save()}
-            loading={busy}
-            disabled={!preview || needsYes}
-            disabledReason={needsYes ? "Tick the box to say you understand the file won't be protected." : undefined}
-          >
-            Choose where to save…
+          <Button onClick={() => void save()} loading={busy} disabled={!preview}>
+            {sealed ? "Save file" : "Save without a password"}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-8">
-        {vaults.length > 1 && (
-          <Field>
-            <FieldLabel htmlFor="export-vault">What to export</FieldLabel>
-            <NativeSelect id="export-vault" value={vault} onChange={(e) => setVault(e.target.value)} disabled={busy}>
-              <NativeSelectOption value="">Every vault</NativeSelectOption>
-              {vaults.map((v) => (
-                <NativeSelectOption key={v.id} value={v.id}>
-                  {v.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-        )}
-
-        <div className="flex flex-col">
-          <SectionHeader level={3} title="Kind of file" />
+      <div className="flex flex-col gap-5">
+        <Card>
           <RadioGroup
             aria-label="Kind of file"
-            value={choiceId}
+            value={kind}
             onValueChange={(v) => {
-              setChoiceId(String(v))
-              setPlainOk(false)
+              setKind(v as ExportKind)
               setError(null)
-              setFieldError(null)
             }}
           >
-            {/* The locked kinds first; the unprotected ones fold under More kinds, open when one of them is
-                picked (Lockdown 38): the safe export is the easy one. */}
-            {choices
-              .filter((c) => c.sealed)
-              .map((c) => (
-                <RadioRow key={c.id} value={c.id} label={c.label} description={c.detail} disabled={busy} />
-              ))}
-            <SectionHeader level={3} title="More kinds" summary="Not protected by a password" collapsible defaultOpen={!choice.sealed}>
-              {choices
-                .filter((c) => !c.sealed)
-                .map((c) => (
-                  <RadioRow key={c.id} value={c.id} label={c.label} description={c.detail} disabled={busy} />
-                ))}
-            </SectionHeader>
+            {EXPORT_KINDS.map((k, i) => (
+              <RadioRow key={k.id} value={k.id} label={k.label} description={k.detail} rule={i === 0 ? "none" : "top"} disabled={busy} />
+            ))}
           </RadioGroup>
-        </div>
-
-        <section aria-label="What the file will hold" className="flex flex-col gap-2">
-          <SectionHeader level={3} title="What the file will hold" />
-          {preview ? (
-            <>
-              <p className="type-body">{carriesLine(preview)}</p>
-              {leftOut && <p className="type-body text-text-secondary">{leftOut}</p>}
-              {preview.dropped.length > 0 && (
-                <div className="flex flex-col gap-1 pt-2">
-                  <p className="type-overline text-text-label">Not in this kind of file</p>
-                  <ul role="list" className="flex flex-col gap-1">
-                    {preview.dropped.map((d) => (
-                      <li key={d} className="type-body text-text-secondary">
-                        {d}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          ) : (
-            <p role="status" className="type-caption text-text-secondary">
-              Counting…
-            </p>
+        </Card>
+        <Card>
+          {!sealed && (
+            <CardRow
+              titleId="export-plain"
+              title="Kind of file"
+              detail={PLAIN_FORMATS.find((f) => f.id === plain)?.detail}
+              end={
+                <NativeSelect aria-labelledby="export-plain" value={plain} onChange={(e) => setPlain(e.target.value as typeof plain)} disabled={busy}>
+                  {PLAIN_FORMATS.map((f) => (
+                    <NativeSelectOption key={f.id} value={f.id}>
+                      {f.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              }
+            />
           )}
-        </section>
-
-        {needs}
-        {error && <Banner tone="critical" size="compact" title={error} />}
+          <CardRow
+            titleId="export-include"
+            title="Include"
+            detail={
+              preview ? (
+                <>
+                  <span className="block">{carriesLine(preview)}</span>
+                  {preview.dropped.map((d) => (
+                    <span key={d} className="block">
+                      Left out: {d}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                "Counting…"
+              )
+            }
+            end={
+              vaults.length > 1 ? (
+                <NativeSelect aria-labelledby="export-include" value={vault} onChange={(e) => setVault(e.target.value)} disabled={busy}>
+                  <NativeSelectOption value="">All vaults</NativeSelectOption>
+                  {vaults.map((v) => (
+                    <NativeSelectOption key={v.id} value={v.id}>
+                      {v.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : undefined
+            }
+          />
+          {leftOut && (
+            <CardRow
+              icon="locked"
+              title={leftOut}
+              end={
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setChoosing(preview.left_out)}>
+                  Choose
+                </Button>
+              }
+            />
+          )}
+        </Card>
+        {sealed ? (
+          <div className="[&_input]:font-mono">
+            <TextField
+              id="export-password"
+              label="Password for this file"
+              value={password}
+              onChange={(e) => {
+                // Typed over, it is the person's own, and the core's copy no longer matches it.
+                setPassword(e.target.value)
+                setMade(null)
+                setPasswordError(null)
+              }}
+              disabled={busy}
+              autoComplete="off"
+              spellCheck={false}
+              error={passwordError ?? undefined}
+              helper="Keep it somewhere other than Lockdown. The file won't open without it."
+              trailing={
+                <>
+                  {made !== null && <IconButton icon="copy" label="Copy" variant="ghost" size="icon-sm" onClick={() => void copy()} />}
+                  <IconButton icon="renew" label="Make another" variant="ghost" size="icon-sm" onClick={() => setAnother((n) => n + 1)} />
+                </>
+              }
+            />
+          </div>
+        ) : (
+          <Banner tone="warning" size="compact" title="Anyone who gets this file can read every password in it." body="Delete it once the other app has it." />
+        )}
+        {refused}
       </div>
     </AdaptiveDialog>
   )
+}
+
+/** One protected item's "Include in exports and backups" (D121), as a switch here; on asks first. */
+function IncludeRow({ item, onError }: { item: LeftOutView; onError: (words: string | null) => void }) {
+  const client = useClient()
+  const gate = useGate()
+  const [on, setOn] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const change = async (next: boolean) => {
+    setBusy(true)
+    onError(null)
+    try {
+      await gate.run((g) => client.setExportOptIn(item.id, next, g))
+      setOn(next)
+    } catch (e) {
+      onError(describeError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <ToggleRow label={item.title} checked={on} disabled={busy} onCheckedChange={(v) => void change(v)} />
 }

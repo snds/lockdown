@@ -1,132 +1,91 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 
-import {
-  AdaptiveDialog,
-  Banner,
-  Button,
-  Field,
-  FieldDescription,
-  FieldLabel,
-  FileChip,
-  ListRow,
-  NativeSelect,
-  NativeSelectOption,
-  SectionHeader,
-} from "@unicron/ui"
+import { AdaptiveDialog, Banner, Button, Field, FieldDescription, FieldLabel, NativeSelect, NativeSelectOption } from "@unicron/ui"
 import { SecretField } from "@unicron/ui/security/secret-field"
 
+import { Card, CardDisclosure, CardRow } from "@/components/card-rows"
 import { describeError, useClient } from "@/core/client"
 import { encodeSecret } from "@/core/secret-bytes"
-import type { ImportFormatView, ImportPreview, ImportReport } from "@/core/types"
-import { sizeWords } from "@/features/backups/backups-model"
+import type { Chosen, ImportFormatView, ImportPreview, ImportReport } from "@/core/types"
 import { useVaults } from "@/features/organization/vaults-context"
 import { count, countName } from "@/lib/format"
 
-import {
-  AUTO,
-  confirmWords,
-  doneLine,
-  factLines,
-  nothingReason,
-  passwordAsked,
-  restoreOverline,
-  stepOverline,
-  summaryLine,
-} from "./import-model"
+import { AUTO, appAsked, confirmWords, doneTitle, factRows, keeping, kindName, kindsInOrder, passwordAsked, previewTitle, restoreOverline } from "./import-model"
 
 interface ImportWizardProps {
   open: boolean
+  /** A file dropped on the window. Without one, opening asks for it in the computer's own dialog. */
+  dropped?: Chosen | null
   /** Restore one of the backup folder's files instead of picking one. */
   restore?: string | null
   /** When that backup was made (seconds), for the overline `Restore · Nov 13, 09:00`. */
   restoreMadeAt?: number | null
   onClose: () => void
   onImported: (report: ImportReport) => void
-  /** The format to start with (the first run's list picks one); "auto" otherwise. */
+  /** The format to read the file as (the first run's list picks one); the core tells otherwise. */
   initialFormat?: string
-  /**
-   * The last step's FIND DUPLICATES (brief T7, V3): where the host can open
-   * Health. Left out (the first run, which has no shell yet), the step has no
-   * such action.
-   */
+  /** Where the host can open Health's duplicates. Left out (the first run), the last step has no such row. */
   onFindDuplicates?: () => void
 }
 
-type Step = "choose" | "password" | "preview" | "done"
-
-/** How many notes show before "Show all". */
-const FIRST_NOTES = 8
+type Step = "reading" | "app" | "refused" | "password" | "preview" | "done"
 
 /**
- * The import wizard (brief T7, doc 83; 14-import-export.md): a Form in
- * steps, a 640 dialog on a desktop and full screen on a phone. Choose where
- * the file is from and the file; open it with its own password when it has
- * one; see what it holds and what can't come along; bring it in. The file is
- * read in the window (the File API, no file permission) and parsed by the
- * core, which treats it as hostile; the preview is counts and words, never a
- * value. The file's password goes to the core once, as bytes. A restore
- * starts from a backup in the backup folder, at the password or the preview,
- * and opens it with the key kept on this computer, or its password.
+ * Import (the approved board, D1070): choose the file, and the next thing
+ * you see is what is in it. Its password is asked only when it has one,
+ * and which app it came from only when the core can't tell. The shell
+ * reads the file; this window gets its name, and counts and words, never a
+ * value. The password goes to the core once, as bytes. The last step
+ * offers to delete a file that anyone could read. A restore starts from a
+ * backup in the backup folder and opens it with the key kept on this
+ * computer, or its password.
  */
-export function ImportWizard({ open, restore = null, restoreMadeAt = null, onClose, onImported, initialFormat, onFindDuplicates }: ImportWizardProps) {
+export function ImportWizard({ open, dropped = null, restore = null, restoreMadeAt = null, onClose, onImported, initialFormat, onFindDuplicates }: ImportWizardProps) {
   const client = useClient()
+  const { vaults } = useVaults()
   const [formats, setFormats] = useState<ImportFormatView[]>([])
   const [format, setFormat] = useState(initialFormat ?? AUTO)
-  const { vaults } = useVaults()
-  const [vault, setVault] = useState<string>("")
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
-  const [step, setStep] = useState<Step>("choose")
-  const [busy, setBusy] = useState<"checking" | "saving" | null>(null)
-  // A refusal of the whole file or the commit (a compact critical Banner), and a wrong password (under its field).
+  const [file, setFile] = useState<Chosen | null>(null)
+  const [vault, setVault] = useState("")
+  // Nothing shows until the file is chosen: the computer's own dialog is the first step.
+  const [step, setStep] = useState<Step | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   // The field is controlled (unicron gap: SecretField's edit mode has no uncontrolled form); it is cleared after every try and on close.
   const [password, setPassword] = useState("")
+  const [hadPassword, setHadPassword] = useState(false)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [report, setReport] = useState<ImportReport | null>(null)
-  const [allNotes, setAllNotes] = useState(false)
-  const bytes = useRef<Uint8Array | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    client.importFormats().then(setFormats).catch(() => setFormats([]))
-  }, [client, open])
-
-  const wipe = () => {
-    bytes.current?.fill(0)
-    bytes.current = null
-    if (fileRef.current) fileRef.current.value = ""
-    setPassword("")
-  }
-
-  const reset = () => {
-    wipe()
-    setStep("choose")
-    setBusy(null)
-    setError(null)
-    setPasswordError(null)
-    setPreview(null)
-    setReport(null)
-    setAllNotes(false)
-    setFile(null)
-  }
+  const [deleted, setDeleted] = useState(false)
+  const [duplicates, setDuplicates] = useState(0)
 
   const close = () => {
     if (preview && step !== "done") void client.importCancel().catch(() => {})
-    reset()
+    setStep(null)
+    setFormat(initialFormat ?? AUTO)
+    setFile(null)
+    setVault("")
+    setBusy(false)
+    setError(null)
+    setPasswordError(null)
+    setPassword("")
+    setHadPassword(false)
+    setPreview(null)
+    setReport(null)
+    setDeleted(false)
+    setDuplicates(0)
     onClose()
   }
 
-  /** Asks the core what the file holds, with the file's own password when one was typed. */
-  const check = async (typed?: number[], name = file?.name ?? "") => {
-    setBusy("checking")
+  /** Asks the core what the file holds, with its own password when one was typed. */
+  const check = async (from: Chosen | null, as: string, typed?: number[]) => {
+    setBusy(true)
     setError(null)
     setPasswordError(null)
     try {
-      const p = restore
-        ? await client.backupRestorePreview(restore, typed)
-        : await client.importPreview({ bytes: Array.from(bytes.current ?? []), format, fileName: name, password: typed, vault: vault || null })
+      const p = restore ? await client.backupRestorePreview(restore, typed) : await client.importPreview({ file: from!.token, format: as, password: typed, vault: vault || null })
+      setHadPassword(typed !== undefined)
       setPreview(p)
       setStep("preview")
     } catch (e) {
@@ -134,273 +93,315 @@ export function ImportWizard({ open, restore = null, restoreMadeAt = null, onClo
       if (asked) {
         setStep("password")
         setPasswordError(asked === "wrong" ? "That password didn't open the file. Try again." : null)
+      } else if (appAsked(e)) {
+        client.importFormats().then(setFormats).catch(() => setFormats([]))
+        setFormat("")
+        setStep("app")
       } else {
-        setStep(restore ? "password" : "choose")
+        setStep("refused")
         setError(describeError(e))
       }
     } finally {
       typed?.fill(0)
       setPassword("")
-      setBusy(null)
+      setBusy(false)
     }
   }
 
-  // A restore starts on its own once, when the dialog opens on a backup.
-  const started = useRef<string | null>(null)
+  const choose = async () => {
+    try {
+      const chosen = await client.importChoose()
+      if (!chosen) {
+        // Closing the computer's dialog closes Import, or stays on what was there.
+        if (step === null) close()
+        return
+      }
+      setFile(chosen)
+      setStep("reading")
+      await check(chosen, initialFormat ?? AUTO)
+    } catch (e) {
+      setStep("refused")
+      setError(describeError(e))
+    }
+  }
+
+  // Opening starts it once: on the backup, on the dropped file, or by asking for one.
+  const started = useRef(false)
   useEffect(() => {
     if (!open) {
-      started.current = null
+      started.current = false
       return
     }
-    if (restore && started.current !== restore) {
-      started.current = restore
-      void check()
-    }
+    if (started.current) return
+    started.current = true
+    if (restore || dropped) {
+      setFile(dropped)
+      setStep("reading")
+      void check(dropped, initialFormat ?? AUTO)
+    } else void choose()
   })
 
-  const picked = () => {
-    const chosen = fileRef.current?.files?.[0]
+  const unlock = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (password) void check(file, format || AUTO, encodeSecret(password))
+  }
+
+  const move = async (to: string) => {
+    if (!preview) return
+    setBusy(true)
     setError(null)
-    setFile(chosen ? { name: chosen.name, size: chosen.size } : null)
-  }
-
-  const choose = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const chosen = fileRef.current?.files?.[0]
-    if (!chosen) return
-    bytes.current = new Uint8Array(await chosen.arrayBuffer())
-    await check(undefined, chosen.name)
-  }
-
-  const unlock = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (!password) return
-    await check(encodeSecret(password))
+    try {
+      setPreview(await client.importInto(preview.token, to || null))
+      setVault(to)
+    } catch (e) {
+      setError(describeError(e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const commit = async () => {
     if (!preview) return
-    setBusy("saving")
+    setBusy(true)
     setError(null)
     try {
       const r = await client.importCommit(preview.token)
-      wipe()
       setReport(r)
       setStep("done")
       onImported(r)
+      if (onFindDuplicates && !restore) {
+        client
+          .duplicates()
+          .then((groups) => setDuplicates(groups.length))
+          .catch(() => {})
+      }
     } catch (e) {
       setError(describeError(e))
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
-  const chosen = formats.find((f) => f.id === format)
-  const notes = preview ? [...preview.problems, ...preview.item_notes] : []
-  const shownNotes = allNotes ? notes : notes.slice(0, FIRST_NOTES)
-  const checking = busy === "checking"
-  const live = busy === "checking" ? "Checking the file…" : busy === "saving" ? "Bringing it in…" : null
-  // While the core works, one live line says what it does; the primary keeps its label with its spinner.
-  const liveLine = live && (
-    <p role="status" className="type-caption text-text-secondary">
-      {live}
-    </p>
-  )
-  const refused = error && <Banner tone="critical" size="compact" title={error} />
+  const deleteFile = async () => {
+    if (!file) return
+    setBusy(true)
+    setError(null)
+    try {
+      await client.importDeleteFile(file.token)
+      setDeleted(true)
+    } catch (e) {
+      setError(describeError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-  const overline = restore ? restoreOverline(restoreMadeAt) : stepOverline(step === "preview" ? 2 : step === "done" ? 3 : 1)
+  const refused = error && <Banner tone="critical" size="compact" title={error} />
   const cancel = (
-    <Button type="button" variant="secondary" onClick={close} disabled={busy === "saving"}>
+    <Button type="button" variant="ghost" onClick={close}>
       Cancel
     </Button>
   )
 
-  let title: ReactNode
-  let description: ReactNode
-  let footer: ReactNode
-  let body: ReactNode
+  let title: ReactNode = restore ? "Opening the backup" : "Reading the file"
+  let footer: ReactNode = cancel
+  let body: ReactNode = (
+    <p role="status" className="type-body text-text-secondary">
+      {file?.name ?? "One moment…"}
+    </p>
+  )
 
-  if (step === "choose" && !restore) {
-    title = "Import from another app"
-    description = "Lockdown checks the file and shows what's in it before anything is kept."
-    footer = (
+  if (step === "refused") {
+    title = restore ? "This backup didn't open" : "This file didn't open"
+    body = refused
+    footer = restore ? (
+      <Button onClick={close}>Close</Button>
+    ) : (
       <>
         {cancel}
-        <Button type="submit" form="import-choose" loading={checking} disabled={!file} disabledReason={file ? undefined : "Choose the file first."}>
-          Check file
+        <Button onClick={() => void choose()} loading={busy}>
+          Choose another file
         </Button>
       </>
     )
+  } else if (step === "app") {
+    const how = formats.find((f) => f.id === format)?.how
+    title = "Which app is this from?"
     body = (
-      <form id="import-choose" onSubmit={(e) => void choose(e)} className="flex flex-col gap-6" aria-label="Choose the file">
-        <Field>
-          <FieldLabel htmlFor="import-from">Where is it from?</FieldLabel>
-          <NativeSelect id="import-from" value={format} onChange={(e) => setFormat(e.target.value)} disabled={checking}>
-            <NativeSelectOption value={AUTO}>Let Lockdown tell from the file</NativeSelectOption>
-            {formats.map((f) => (
-              <NativeSelectOption key={f.id} value={f.id}>
-                {f.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <FieldDescription>
-            {chosen ? chosen.how : "1Password, Bitwarden, Proton Pass, KeePass, Dashlane, Keeper, LastPass, Enpass, a CXF or CSV file, or a Lockdown backup."}
-          </FieldDescription>
-        </Field>
-        {vaults.length > 1 && (
-          <Field>
-            <FieldLabel htmlFor="import-into">Into which vault</FieldLabel>
-            <NativeSelect id="import-into" value={vault} onChange={(e) => setVault(e.target.value)} disabled={checking}>
-              {vaults.map((v) => (
-                <NativeSelectOption key={v.id} value={v.primary ? "" : v.id}>
-                  {v.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <FieldDescription>Folders in the file become folders in this vault.</FieldDescription>
-          </Field>
-        )}
-        <div className="flex flex-col gap-3">
-          {/* The window's own file input, opened by CHOOSE FILE: it stays out of the tab order, the button is the way in. */}
-          <input id="import-file" ref={fileRef} type="file" aria-label="The file" tabIndex={-1} className="sr-only" onChange={picked} />
-          {file && <FileChip name={file.name} size={sizeWords(file.size)} />}
-          <div>
-            <Button type="button" variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={checking}>
-              {file ? "Choose another file…" : "Choose file…"}
-            </Button>
-          </div>
-          <p className="type-caption text-text-secondary">Once it's in, delete the exported file. It holds your passwords in plain text.</p>
-        </div>
-        {liveLine}
-        {refused}
-      </form>
+      <Field>
+        <FieldLabel htmlFor="import-app">App</FieldLabel>
+        <NativeSelect id="import-app" value={format} onChange={(e) => setFormat(e.target.value)} disabled={busy}>
+          <NativeSelectOption value="" disabled>
+            Choose one
+          </NativeSelectOption>
+          {formats.map((f) => (
+            <NativeSelectOption key={f.id} value={f.id}>
+              {f.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {how && <FieldDescription>{how}</FieldDescription>}
+      </Field>
+    )
+    footer = (
+      <>
+        {cancel}
+        <Button onClick={() => void check(file, format)} loading={busy} disabled={!format}>
+          Open
+        </Button>
+      </>
     )
   } else if (step === "password") {
-    title = restore ? "Restore from a backup" : "This file has its own password"
-    description = restore ? "Lockdown shows what's in it before anything changes." : file?.name
-    footer = (
-      <>
-        {cancel}
-        <Button type="submit" form="import-password" loading={checking} disabled={!password} disabledReason={password || checking ? undefined : "Type the file's password first."}>
-          Open file
-        </Button>
-      </>
-    )
+    title = restore ? "This backup has a password" : "This file has a password"
     body = (
-      <form id="import-password" onSubmit={(e) => void unlock(e)} className="flex flex-col gap-6" aria-label="Unlock the file">
+      <form id="import-password" onSubmit={unlock} aria-label="Unlock the file">
         <SecretField
           mode="edit"
           id="import-password-field"
-          label="The file's password"
+          label={restore ? "Backup password" : `Password for ${file?.name ?? "the file"}`}
           name="password"
           value={password}
           onChange={setPassword}
-          disabled={checking}
+          disabled={busy}
           autoComplete="off"
           error={passwordError ?? undefined}
-          description={
-            restore
-              ? "The backup password you chose when you turned backups on, or the export's password."
-              : "The password you gave the file when you exported it (for KeePass, the database's own password)."
-          }
+          description={restore ? "The one you chose when you turned backups on." : "The one you set when you exported it."}
         />
-        {liveLine}
-        {refused}
       </form>
     )
-  } else if (step === "preview" && preview) {
-    const reason = nothingReason(preview)
-    title = summaryLine(preview)
-    description = `Read as: ${preview.format_name}`
     footer = (
       <>
         {cancel}
-        <Button type="button" onClick={() => void commit()} loading={busy === "saving"} disabled={reason !== null} disabledReason={reason ?? undefined}>
-          {confirmWords(preview)}
+        <Button type="submit" form="import-password" loading={busy} disabled={!password}>
+          Open
         </Button>
       </>
     )
+  } else if (step === "preview" && preview) {
+    const notes = [...preview.problems, ...preview.item_notes]
+    const facts = factRows(preview)
+    title = previewTitle(preview, restore !== null)
     body = (
-      <div className="flex flex-col gap-8">
-        <section aria-label="What the file holds" className="flex flex-col">
-          <SectionHeader level={3} title="What the file holds" />
-          <div role="list" aria-label="Kinds">
-            {[...preview.by_kind]
-              .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-              .map((k) => (
-                <ListRow key={k.kind} role="listitem" size="compact" title={k.name} status={<span aria-label={countName(k.count, "item")}>{count(k.count)}</span>} />
-              ))}
-          </div>
-          {factLines(preview).map((l) => (
-            <p key={l} className="type-body text-text-secondary pt-3">
-              {l}
-            </p>
-          ))}
-        </section>
-        {notes.length > 0 && (
-          <section aria-label="What can't come along" className="flex flex-col">
-            <SectionHeader level={3} title="What can't come along" count={count(notes.length)} />
-            <ul role="list" className="flex flex-col gap-2 pt-3">
-              {shownNotes.map((n, i) => (
-                <li key={`${i}-${n}`} className="type-body">
-                  {n}
-                </li>
-              ))}
-            </ul>
-            {notes.length > FIRST_NOTES && !allNotes && (
-              <div className="pt-2">
-                <Button type="button" size="sm" variant="ghost" onClick={() => setAllNotes(true)}>
-                  Show all {count(notes.length)}
-                </Button>
-              </div>
-            )}
-          </section>
+      <div className="flex flex-col gap-5">
+        {preview.total > 0 && (
+          <Card label="What's in it">
+            {kindsInOrder(preview).map((k) => (
+              <CardRow key={k.kind} title={kindName(k)} end={<span aria-label={countName(k.count, "item")}>{count(k.count)}</span>} />
+            ))}
+            {preview.attachments > 0 && <CardRow title="Attachments" end={count(preview.attachments)} />}
+          </Card>
         )}
-        {liveLine}
+        {!restore && keeping(preview) > 0 && vaults.length > 1 && (
+          <Card>
+            <CardRow
+              titleId="import-into"
+              title="Import into"
+              detail="Folders come along too"
+              end={
+                <NativeSelect aria-labelledby="import-into" value={vault} onChange={(e) => void move(e.target.value)} disabled={busy}>
+                  {vaults.map((v) => (
+                    <NativeSelectOption key={v.id} value={v.primary ? "" : v.id}>
+                      {v.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              }
+            />
+          </Card>
+        )}
+        {(facts.length > 0 || notes.length > 0) && (
+          <Card label="Good to know">
+            {facts.map((f) => (
+              <CardRow key={f.id} title={f.title} detail={f.detail} />
+            ))}
+            {notes.length === 1 && <CardRow title="What can't come along" detail={notes[0]} />}
+            {notes.length > 1 && (
+              <CardDisclosure title="What can't come along" detail={`${count(notes.length)} things`}>
+                <ul role="list" className="flex flex-col gap-2 type-caption text-text-secondary">
+                  {notes.map((n, i) => (
+                    <li key={`${i}-${n}`}>{n}</li>
+                  ))}
+                </ul>
+              </CardDisclosure>
+            )}
+          </Card>
+        )}
         {refused}
       </div>
     )
-  } else if (step === "done" && report) {
-    // The report is said once, when the step arrives.
-    title = <span role="status">{doneLine(report)}</span>
-    description = restore ? undefined : "You can delete the file you imported now."
-    footer = <Button onClick={close}>Done</Button>
-    body = onFindDuplicates ? (
-      <div className="flex flex-col gap-2">
-        <p className="type-body text-text-secondary">Items from another app can say the same thing twice. Health finds them.</p>
-        <div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              close()
-              onFindDuplicates()
-            }}
-          >
-            Find duplicates
+    footer =
+      keeping(preview) === 0 ? (
+        <Button onClick={close}>Close</Button>
+      ) : (
+        <>
+          {cancel}
+          <Button onClick={() => void commit()} loading={busy}>
+            {confirmWords(preview, restore !== null)}
           </Button>
+        </>
+      )
+  } else if (step === "done" && report) {
+    // Only a file anyone could read: one that opened with a password is no danger on disk.
+    const risky = file !== null && !hadPassword
+    title = <span role="status">{doneTitle(report)}</span>
+    body =
+      risky || duplicates > 0 || error ? (
+        <div className="flex flex-col gap-5">
+          <Card>
+            {risky &&
+              (deleted ? (
+                <CardRow icon="checkmark" title={<span role="status">{file.name} is deleted</span>} />
+              ) : (
+                <CardRow
+                  icon="warning"
+                  needsYou
+                  title={`Delete ${file.name}`}
+                  detail="Anyone who finds it can read your passwords"
+                  end={
+                    <Button size="sm" onClick={() => void deleteFile()} loading={busy}>
+                      Delete file
+                    </Button>
+                  }
+                />
+              ))}
+            {duplicates > 0 && (
+              <CardRow
+                icon="copy"
+                title={`${count(duplicates)} ${duplicates === 1 ? "login looks" : "logins look"} saved twice`}
+                detail="Same site and username"
+                end={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      close()
+                      onFindDuplicates?.()
+                    }}
+                  >
+                    Review
+                  </Button>
+                }
+              />
+            )}
+          </Card>
+          {refused}
         </div>
-      </div>
-    ) : null
-  } else {
-    // A restore before its first answer: the live line alone.
-    title = "Restore from a backup"
-    description = "Lockdown shows what's in it before anything changes."
-    footer = cancel
-    body = liveLine ?? refused
+      ) : null
+    footer = (
+      <Button variant={risky && !deleted ? "ghost" : "default"} onClick={close}>
+        Done
+      </Button>
+    )
   }
 
   return (
     <AdaptiveDialog
-      open={open}
-      onOpenChange={(o) => !o && close()}
+      open={open && step !== null}
+      onOpenChange={(o) => !o && !busy && close()}
       size="form"
-      height="full"
       closeOnOutsideClick={false}
-      overline={overline}
+      overline={restore ? restoreOverline(restoreMadeAt) : undefined}
       title={title}
-      description={description}
       footer={footer}
     >
       {body}

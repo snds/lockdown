@@ -531,7 +531,7 @@ function ImportScreen({ step, onDone }: { step: [number, number]; onDone: () => 
       />
       {brought !== null && (
         <p role="status" className="type-body text-text-body">
-          {countName(brought, "item")} brought in. Delete the exported file now: it isn't protected.
+          {countName(brought, "item")} {brought === 1 ? "is" : "are"} in.
         </p>
       )}
       <NavSection title="Bring them in from">

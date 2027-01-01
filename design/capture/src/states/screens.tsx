@@ -18,7 +18,7 @@ import { fakeLink, waitingCredentials } from "../host/web-link"
 import type { World } from "../fixture/world"
 import type { StateDef } from "../harness/types"
 import { d, linkPage, w } from "./defs"
-import { create, inPage, kitSaved, settingsDrawn, open, pickImportFile, settings, settingsAt, toBackups, webOpen } from "./steps/screens"
+import { create, inPage, kitSaved, settingsDrawn, open, settings, settingsAt, toBackups, webOpen } from "./steps/screens"
 import { DIALOG, go } from "./steps/shell"
 
 const PERSON_LOGIN = PERSON.login
@@ -693,76 +693,76 @@ export const SCREENS_STATES: StateDef[] = [
     steps: [...open, ...go("status"), { wait: /kept on this computer only/ }, { pause: 300 }],
   }),
   d({ id: "desktop-settings-compact", screen: "Settings", state: "Compact density chosen", brief_row: "Settings", notes: "Appearance set to compact: the whole app tightens.", steps: [...settings, { click: "Compact" }, { pause: 300 }] }),
-  // Brief T7 and T8 (screens-8, doc 83): the import Form in its steps, the export Form, Backups off, on, waiting, failed.
+  // Import and export (the approved board, D1070), and brief T8: Backups off, on, waiting, failed.
   d({
     id: "desktop-settings-import",
     screen: "Import / export",
     state: "Import: choose",
     brief_row: "Import / export",
-    notes: "Brief T7 step 1: IMPORT · STEP 01 · 03, \"Where is it from?\" (Let Lockdown tell from the file), the chosen file as a FileChip, CHOOSE ANOTHER FILE…, the plain-text caption, CANCEL and CHECK FILE. A 640 dialog; full screen on a phone.",
+    notes: "D1070: drop the old app's file or choose it, how to get that file from each app, and Export.",
     built: { area: "settings-import", screen: "choose", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-import-export"), { click: /^Import…/ }, DIALOG, ...pickImportFile, { pause: 300 }],
+    steps: [...settingsAt("settings-import-export"), { wait: "How to get the file" }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-import-password",
     screen: "Import / export",
     state: "Import: the file's own password",
     brief_row: "Import / export",
-    notes: "Brief T7 step 1b: a file with a password of its own asks for it in a SecretField with the hint for that kind of file; OPEN FILE.",
+    notes: "D1070: asked only when the file has a password.",
     built: { area: "settings-import", screen: "password", kind: "undrawn" },
     setup: onMac,
     answers: () => ({ import_preview: (a) => (a.password ? as("import_preview")(a) : fail("refused", "this file is protected with a password; type it to open the file")) }),
-    steps: [...settingsAt("settings-import-export"), { click: /^Import…/ }, DIALOG, ...pickImportFile, { click: "Check file", role: "button" }, { wait: "The file's password" }, { pause: 300 }],
+    steps: [...settingsAt("settings-import-export"), { click: "Choose a file", role: "button" }, DIALOG, { wait: /^Password for/ }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-import-preview",
     screen: "Import / export",
     state: "Import: what the file holds",
     brief_row: "Import / export",
-    notes: "Brief T7 step 2: the core's summary as the title, WHAT THE FILE HOLDS (a row per kind with its count), WHAT CAN'T COME ALONG 02 with the core's notes, BRING IN 24 ITEMS.",
+    notes: "D1070: what's in the file, the vault it goes to, what is already here and what can't come along, folded.",
     built: { area: "settings-import", screen: "preview", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-import-export"), { click: /^Import…/ }, DIALOG, ...pickImportFile, { click: "Check file", role: "button" }, { wait: "What can't come along" }, { pause: 300 }],
+    steps: [...settingsAt("settings-import-export"), { click: "Choose a file", role: "button" }, DIALOG, { wait: "What can't come along" }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-import-done",
     screen: "Import / export",
     state: "Import: done",
     brief_row: "Import / export",
-    notes: "Brief T7 step 3: the report in one sentence as the title, \"You can delete the file you imported now.\", FIND DUPLICATES (to Health) and DONE.",
+    notes: "D1070: delete the old app's file, and logins saved twice.",
     built: { area: "settings-import", screen: "done", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-import-export"), { click: /^Import…/ }, DIALOG, ...pickImportFile, { click: "Check file", role: "button" }, { click: /^Bring in 24 items/, role: "button" }, { wait: "Find duplicates", role: "button" }, { pause: 300 }],
+    steps: [...settingsAt("settings-import-export"), { click: "Choose a file", role: "button" }, DIALOG, { click: /^Import 24 items/, role: "button" }, { wait: "Delete file", role: "button" }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-export",
     screen: "Import / export",
     state: "Export",
     brief_row: "Import / export",
-    notes: "Brief T7's export Form: KIND OF FILE as Radio Rows with their sentences (the recommended one first, age second where the build has it), WHAT THE FILE WILL HOLD, the password twice, CANCEL and CHOOSE WHERE TO SAVE… (gate).",
+    notes: "D1070: three kinds of file, what goes in, and a password Lockdown made.",
     built: { area: "settings-export", screen: "form", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-import-export"), { click: /^Export…/ }, DIALOG, { wait: /This file will hold/ }, { pause: 400 }],
+    steps: [...settingsAt("settings-import-export"), { click: "Export", role: "button" }, DIALOG, { wait: /42 items/ }, { pause: 400 }],
   }),
   d({
     id: "desktop-settings-export-plain",
     screen: "Import / export",
     state: "Export: a file that isn't protected",
     brief_row: "Import / export",
-    notes: "A CSV chosen: NOT IN THIS KIND OF FILE, the warning Banner and the Checkbox; CHOOSE WHERE TO SAVE… waits with its reason.",
+    notes: "D1070: a CSV: what it leaves out, and the amber line. The button is the yes.",
     setup: onMac,
-    steps: [...settingsAt("settings-import-export"), { click: /^Export…/ }, DIALOG, { click: /^More kinds/ }, { click: /A spreadsheet of your logins/, role: "radio" }, { wait: /no column in a CSV/ }, { run: () => document.querySelector(`label[for="export-plain-ok"]`)?.scrollIntoView({ block: "center" }) }, { pause: 300 }],
+    steps: [...settingsAt("settings-import-export"), { click: "Export", role: "button" }, DIALOG, { click: "File for another app", role: "radio" }, { wait: /CSV holds logins/ }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-backup-restore",
     screen: "Settings → Backups",
     state: "Restore from a backup",
     brief_row: "Settings → Backups",
-    notes: "Brief T7: RESTORE… on a file in the folder opens the import Form at its preview, with the overline RESTORE · the backup's time.",
+    notes: "D1070: Restore on a backup opens the same dialog at its preview, with the backup's time over the title.",
     built: { area: "settings-import", screen: "restore", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-backups"), { click: /^Restore…/ }, DIALOG, { wait: /Restore ·/ }, { wait: "What the file holds" }, { pause: 300 }],
+    steps: [...settingsAt("settings-backups"), { click: /^Restore…/ }, DIALOG, { wait: /Restore ·/ }, { wait: /^Restore \d+ items?\?/ }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-backups-off",

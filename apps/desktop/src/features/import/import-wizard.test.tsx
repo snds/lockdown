@@ -2,11 +2,11 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { ClientProvider, type Client } from "@/core/client"
-import type { ImportPreview } from "@/core/types"
+import type { Chosen, ImportPreview } from "@/core/types"
 import { fakeClient } from "@/test/fake-client"
 
 import { ImportWizard } from "./import-wizard"
-import { confirmWords, doneLine, nothingReason, passwordAsked, restoreOverline, stepOverline, summaryLine } from "./import-model"
+import { appOf, confirmWords, doneTitle, kindName, passwordAsked, previewTitle, restoreOverline } from "./import-model"
 
 const preview: ImportPreview = {
   token: 7,
@@ -27,137 +27,165 @@ const preview: ImportPreview = {
   item_notes: ["Example Forum: 'Linked username' is a linked field in Bitwarden"],
 }
 
-const formats: Client["importFormats"] = () =>
-  Promise.resolve([
-    { id: "bitwarden", name: "Bitwarden (.json)", how: "In Bitwarden: Tools, Export vault.", may_need_password: true },
-    { id: "lastpass", name: "LastPass (.csv)", how: "In LastPass: Advanced options, Export.", may_need_password: false },
-  ])
+const chosen: Chosen = { token: 3, path: "/Users/ada/export.json", name: "export.json" }
+const report = { imported: 5, updated: 0, unchanged: 0, notes: [] }
+const refuse = (message: string) => Promise.reject({ code: "refused", message })
 
-function mount(client: Client, restore: string | null = null, onImported = vi.fn(), onFindDuplicates?: () => void) {
+interface Mounted {
+  restore?: string
+  dropped?: Chosen
+  onFindDuplicates?: () => void
+}
+
+function mount(over: Partial<Client>, { restore, dropped, onFindDuplicates }: Mounted = {}) {
+  const onImported = vi.fn()
+  const onClose = vi.fn()
+  const client = fakeClient({
+    importChoose: () => Promise.resolve(chosen),
+    importPreview: () => Promise.resolve(preview),
+    importCommit: () => Promise.resolve(report),
+    importCancel: () => Promise.resolve(),
+    ...over,
+  })
   render(
     <ClientProvider value={client}>
-      <ImportWizard open restore={restore} restoreMadeAt={restore ? new Date(2026, 10, 13, 9, 0).getTime() / 1000 : null} onClose={() => {}} onImported={onImported} onFindDuplicates={onFindDuplicates} />
+      <ImportWizard
+        open
+        dropped={dropped}
+        restore={restore}
+        restoreMadeAt={restore ? new Date(2026, 10, 13, 9, 0).getTime() / 1000 : null}
+        onClose={onClose}
+        onImported={onImported}
+        onFindDuplicates={onFindDuplicates}
+      />
     </ClientProvider>,
   )
-  return onImported
+  return { onImported, onClose }
 }
 
-async function pickFile(user: ReturnType<typeof userEvent.setup>, name = "bitwarden_export.json") {
-  const file = new File(['{"encrypted":false,"items":[]}'], name, { type: "application/json" })
-  await user.upload(screen.getByLabelText("The file"), file)
-  // The chosen file shows as a chip before it is checked.
-  expect(screen.getByText(name)).toBeInTheDocument()
-  await user.click(screen.getByRole("button", { name: "Check file" }))
-}
-
-describe("the import wizard", () => {
-  it("previews counts and what can't come, then brings the items in", async () => {
+describe("import (the approved board, D1070)", () => {
+  it("chooses a file, shows what's in it, imports it, then deletes the file", async () => {
     const importPreview = vi.fn<Client["importPreview"]>(() => Promise.resolve(preview))
-    const importCommit = vi.fn<Client["importCommit"]>(() => Promise.resolve({ imported: 5, updated: 0, unchanged: 0, notes: [] }))
+    const importCommit = vi.fn<Client["importCommit"]>(() => Promise.resolve(report))
+    const importDeleteFile = vi.fn<Client["importDeleteFile"]>(() => Promise.resolve())
     const onFindDuplicates = vi.fn()
-    const onImported = mount(fakeClient({ importFormats: formats, importPreview, importCommit, importCancel: () => Promise.resolve() }), null, vi.fn(), onFindDuplicates)
+    const { onImported, onClose } = mount({ importPreview, importCommit, importDeleteFile, duplicates: () => Promise.resolve([{}, {}] as never) }, { onFindDuplicates })
     const user = userEvent.setup()
-    // Step 1 of 3, and CHECK FILE waits for a file with its reason (#37).
-    expect(await screen.findByText("Import · Step 01 · 03")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Check file" })).toHaveAccessibleDescription("Choose the file first.")
-    // The format's own how-to shows once it is picked.
-    await user.selectOptions(await screen.findByLabelText("Where is it from?"), "lastpass")
-    expect(screen.getByText("In LastPass: Advanced options, Export.")).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText("Where is it from?"), "auto")
-    await pickFile(user)
+    expect(await screen.findByRole("dialog", { name: "Import 5 items from Bitwarden?" })).toBeInTheDocument()
+    expect(importPreview).toHaveBeenCalledWith({ file: 3, format: "auto", password: undefined, vault: null })
+    const kinds = screen.getByRole("group", { name: "What's in it" })
+    expect(kinds.textContent).toMatch(/^Logins3Note1Payment card1$/)
+    expect(screen.getByText("1 will be protected")).toBeInTheDocument()
+    // What can't come along waits until asked for.
+    expect(screen.getByText(/linked field/)).not.toBeVisible()
+    await user.click(screen.getByRole("button", { name: /^What can't come along/ }))
+    expect(screen.getByText(/linked field/)).toBeVisible()
 
-    const region = await screen.findByRole("region", { name: "What the file holds" })
-    // The core's summary is the step's title; one row per kind, the largest first.
-    expect(screen.getByRole("dialog", { name: "5 items ready to bring in." })).toBeInTheDocument()
-    expect(screen.getByText("Import · Step 02 · 03")).toBeInTheDocument()
-    const kinds = within(region).getAllByRole("listitem")
-    expect(kinds[0]).toHaveTextContent("Login")
-    expect(within(kinds[0]!).getByLabelText("3 items")).toHaveTextContent("3")
-    expect(region).toHaveTextContent("1 item will be protected")
-    expect(screen.getByRole("region", { name: "What can't come along" })).toHaveTextContent("linked field")
-    const sent = importPreview.mock.calls[0]![0]
-    expect(sent.format).toBe("auto")
-    expect(sent.fileName).toBe("bitwarden_export.json")
-    expect(sent.bytes.length).toBeGreaterThan(0)
-    expect(sent.password).toBeUndefined()
-
-    await user.click(screen.getByRole("button", { name: "Bring in 5 items" }))
-    await waitFor(() => expect(importCommit).toHaveBeenCalledWith(7))
-    expect(await screen.findByRole("status")).toHaveTextContent("5 items brought in.")
-    expect(screen.getByText("Import · Step 03 · 03")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Import 5 items" }))
+    expect(await screen.findByRole("status")).toHaveTextContent("5 items are in")
+    expect(importCommit).toHaveBeenCalledWith(7)
     expect(onImported).toHaveBeenCalled()
-    // The last step offers the duplicates review in Health.
-    await user.click(screen.getByRole("button", { name: "Find duplicates" }))
+    await user.click(screen.getByRole("button", { name: "Delete file" }))
+    expect(await screen.findByText("export.json is deleted")).toBeInTheDocument()
+    expect(importDeleteFile).toHaveBeenCalledWith(3)
+
+    expect(screen.getByText("2 logins look saved twice")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Review" }))
     expect(onFindDuplicates).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
   })
 
-  it("asks for the file's own password, and again when it was wrong", async () => {
+  it("a file the core can't delete says why, and stays", async () => {
+    mount({ importDeleteFile: () => refuse("Lockdown isn't allowed to delete that file; delete it yourself") })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "Import 5 items" }))
+    await user.click(await screen.findByRole("button", { name: "Delete file" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("delete it yourself")
+    expect(screen.queryByText("export.json is deleted")).toBeNull()
+  })
+
+  it("asks for the file's own password, and again when it was wrong; such a file is no danger on disk", async () => {
     let tries = 0
     const importPreview = vi.fn<Client["importPreview"]>((input) => {
       tries += 1
-      if (!input.password) return Promise.reject({ code: "refused", message: "this file is protected with a password; type it to open the file" })
-      if (tries === 2) return Promise.reject({ code: "refused", message: "that password didn't open the file, or the file was changed after it was made" })
+      if (!input.password) return refuse("this file is protected with a password; type it to open the file")
+      if (tries === 2) return refuse("that password didn't open the file, or the file was changed after it was made")
       return Promise.resolve(preview)
     })
-    mount(fakeClient({ importFormats: formats, importPreview }))
+    mount({ importPreview })
     const user = userEvent.setup()
-    await pickFile(user)
-    await user.type(await screen.findByLabelText("The file's password"), "nope")
-    await user.click(screen.getByRole("button", { name: "Open file" }))
-    // A wrong password shows under the field, which is emptied for the next try.
+    await user.type(await screen.findByLabelText("Password for export.json"), "nope")
+    await user.click(screen.getByRole("button", { name: "Open" }))
     expect(await screen.findByText("That password didn't open the file. Try again.")).toBeInTheDocument()
-    expect(screen.getByLabelText("The file's password")).toHaveValue("")
-    await user.type(screen.getByLabelText("The file's password"), "fixture-password")
-    await user.click(screen.getByRole("button", { name: "Open file" }))
-    expect(await screen.findByRole("region", { name: "What the file holds" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Password for export.json")).toHaveValue("")
+    await user.type(screen.getByLabelText("Password for export.json"), "fixture-password")
+    await user.click(screen.getByRole("button", { name: "Open" }))
+    await user.click(await screen.findByRole("button", { name: "Import 5 items" }))
     const last = importPreview.mock.calls.at(-1)![0]
     // The password went as bytes, and the window wiped its copy after the call.
     expect(last.password).toHaveLength("fixture-password".length)
     expect(last.password!.every((b) => b === 0)).toBe(true)
-    expect(importPreview).toHaveBeenCalledTimes(3)
+    expect(await screen.findByText("5 items are in")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Delete file" })).toBeNull()
+  })
+
+  it("asks which app only when the core can't tell", async () => {
+    const importPreview = vi.fn<Client["importPreview"]>((input) =>
+      input.format === "auto" ? refuse("Lockdown couldn't tell which app made this file; pick the app from the list") : Promise.resolve(preview),
+    )
+    mount({ importPreview, importFormats: () => Promise.resolve([{ id: "lastpass", name: "LastPass (.csv)", how: "In LastPass: Advanced options, Export.", may_need_password: false }]) })
+    const user = userEvent.setup()
+    expect(await screen.findByRole("dialog", { name: "Which app is this from?" })).toBeInTheDocument()
+    await screen.findByRole("option", { name: "LastPass (.csv)" })
+    await user.selectOptions(screen.getByLabelText("App"), "lastpass")
+    await user.click(screen.getByRole("button", { name: "Open" }))
+    expect(await screen.findByRole("button", { name: "Import 5 items" })).toBeInTheDocument()
+    expect(importPreview).toHaveBeenLastCalledWith(expect.objectContaining({ format: "lastpass" }))
+  })
+
+  it("a file dropped on the window skips the computer's dialog", async () => {
+    const importChoose = vi.fn<Client["importChoose"]>()
+    const importPreview = vi.fn<Client["importPreview"]>(() => Promise.resolve(preview))
+    mount({ importChoose, importPreview }, { dropped: { ...chosen, token: 9 } })
+    await screen.findByRole("button", { name: "Import 5 items" })
+    expect(importChoose).not.toHaveBeenCalled()
+    expect(importPreview).toHaveBeenCalledWith(expect.objectContaining({ file: 9 }))
+  })
+
+  it("closing the computer's dialog closes Import", async () => {
+    const { onClose } = mount({ importChoose: () => Promise.resolve(null) })
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("restores a backup from the folder without picking a file", async () => {
     const backupRestorePreview = vi.fn<Client["backupRestorePreview"]>(() =>
       Promise.resolve({ ...preview, format: "lockdown", format_name: "A Lockdown backup", new: 1, updated: 1, unchanged: 3 }),
     )
-    mount(fakeClient({ importFormats: formats, backupRestorePreview }), "lockdown-backup-20261018-000000.lockdown")
-    expect(await screen.findByText("5 items in this file: 1 new, 1 changed since the backup was made, 3 already here as they are.")).toBeInTheDocument()
+    mount({ backupRestorePreview }, { restore: "lockdown-backup-20261018-000000.lockdown" })
+    const dialog = await screen.findByRole("dialog", { name: "Restore 2 items?" })
     expect(backupRestorePreview).toHaveBeenCalledWith("lockdown-backup-20261018-000000.lockdown", undefined)
-    expect(screen.getByRole("button", { name: "Bring in 2 items" })).toBeEnabled()
+    expect(within(dialog).getByText("1 changed since the backup")).toBeInTheDocument()
+    expect(within(dialog).getByText("3 are already here")).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Restore 2 items" })).toBeEnabled()
     expect(screen.getByText(/^Restore · Nov 13(, 2026)?, 09:00$/)).toBeInTheDocument()
   })
 
-  it("nothing new: BRING IN stays off with its reason under it (#37)", async () => {
-    const importPreview = vi.fn<Client["importPreview"]>(() => Promise.resolve({ ...preview, new: 0, unchanged: 5 }))
-    const importCommit = vi.fn<Client["importCommit"]>()
-    mount(fakeClient({ importFormats: formats, importPreview, importCommit }))
-    const user = userEvent.setup()
-    await pickFile(user)
-    const yes = await screen.findByRole("button", { name: "Bring in" })
-    expect(yes).toHaveAccessibleDescription("Nothing to bring in")
-    await user.click(yes)
-    expect(importCommit).not.toHaveBeenCalled()
+  it("nothing new leaves nothing to press but Close", async () => {
+    mount({ importPreview: () => Promise.resolve({ ...preview, new: 0, unchanged: 5 }) })
+    const dialog = await screen.findByRole("dialog", { name: "Nothing new in this file" })
+    expect(within(dialog).queryByRole("button", { name: /^Import/ })).toBeNull()
+    // The dialog's own close button, and the footer's.
+    expect(within(dialog).getAllByRole("button", { name: "Close" }).length).toBeGreaterThan(0)
   })
 
-  it("a file the core refuses says why in a compact critical Banner, and stays on step 1", async () => {
-    const importPreview = vi.fn<Client["importPreview"]>(() => Promise.reject({ code: "refused", message: "This isn't a file Lockdown can read." }))
-    mount(fakeClient({ importFormats: formats, importPreview }))
+  it("a file the core refuses says why and offers another", async () => {
+    const importChoose = vi.fn<Client["importChoose"]>(() => Promise.resolve(chosen))
+    mount({ importChoose, importPreview: () => refuse("This isn't a file Lockdown can read.") })
     const user = userEvent.setup()
-    await pickFile(user)
     expect(await screen.findByRole("alert")).toHaveTextContent("This isn't a file Lockdown can read.")
-    expect(screen.getByText("Import · Step 01 · 03")).toBeInTheDocument()
-  })
-
-  it("the first run gives no FIND DUPLICATES: there is nowhere to go yet", async () => {
-    const importPreview = vi.fn<Client["importPreview"]>(() => Promise.resolve(preview))
-    const importCommit = vi.fn<Client["importCommit"]>(() => Promise.resolve({ imported: 5, updated: 0, unchanged: 0, notes: [] }))
-    mount(fakeClient({ importFormats: formats, importPreview, importCommit }))
-    const user = userEvent.setup()
-    await pickFile(user)
-    await user.click(await screen.findByRole("button", { name: "Bring in 5 items" }))
-    expect(await screen.findByRole("status")).toHaveTextContent("5 items brought in.")
-    expect(screen.queryByRole("button", { name: "Find duplicates" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Choose another file" }))
+    await waitFor(() => expect(importChoose).toHaveBeenCalledTimes(2))
   })
 })
 
@@ -165,12 +193,15 @@ describe("the import wording", () => {
   it("says what happened in plain words", () => {
     expect(passwordAsked({ code: "refused", message: "this file is protected with a password; type it" })).toBe("needed")
     expect(passwordAsked({ code: "refused", message: "something else" })).toBeNull()
-    expect(summaryLine({ ...preview, total: 1 })).toBe("1 item ready to bring in.")
-    expect(confirmWords({ ...preview, new: 0, updated: 0 })).toBe("Bring in")
-    expect(nothingReason({ ...preview, new: 0, updated: 0 })).toBe("Nothing to bring in")
-    expect(nothingReason(preview)).toBeNull()
-    expect(stepOverline(2)).toBe("Import · Step 02 · 03")
+    expect(appOf({ ...preview, format_name: "1Password (.1pux)" })).toBe("1Password")
+    expect(appOf({ ...preview, format_name: "Another app's CSV" })).toBeNull()
+    expect(previewTitle({ ...preview, new: 1, format_name: "A Lockdown backup" }, false)).toBe("Import 1 item?")
+    expect(previewTitle({ ...preview, total: 0 }, false)).toBe("Nothing in this file to import")
+    expect(confirmWords({ ...preview, new: 1 }, true)).toBe("Restore 1 item")
+    expect(kindName({ kind: "identity", name: "Identity", count: 2 })).toBe("Identities")
+    expect(kindName({ kind: "passkey", name: "Passkey", count: 2 })).toBe("Passkeys")
     expect(restoreOverline(null)).toBe("Restore")
-    expect(doneLine({ imported: 0, updated: 2, unchanged: 1, notes: [] })).toBe("2 items updated from the backup, 1 item already here.")
+    expect(doneTitle({ imported: 0, updated: 2, unchanged: 1, notes: [] })).toBe("2 items are in")
+    expect(doneTitle({ imported: 0, updated: 0, unchanged: 1, notes: [] })).toBe("Nothing changed")
   })
 })

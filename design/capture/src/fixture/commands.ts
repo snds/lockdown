@@ -71,6 +71,26 @@ function oncePage(lines: string[], page: string): Uint8Array {
 /** The system-wide shortcut as the core labels it on this computer (src-tauri/src/quick.rs `hotkey_label`). */
 const hotkeyLabel = () => (isMac() ? "⌘⇧Space" : "Ctrl+Shift+Space")
 
+/** What the sample file holds. */
+const IMPORT_PREVIEW: ImportPreview = {
+  token: 7,
+  format: "1pux",
+  format_name: "1Password (.1pux)",
+  total: 26,
+  by_kind: [
+    { kind: "login", name: "Logins", count: 22 },
+    { kind: "note", name: "Notes", count: 3 },
+    { kind: "card", name: "Cards", count: 1 },
+  ],
+  attachments: 0,
+  crown_jewels: 0,
+  new: 24,
+  updated: 0,
+  unchanged: 2,
+  problems: ["Row 14 has no website or title, so it was left out."],
+  item_notes: [],
+}
+
 export const KIT = `Lockdown recovery kit
 Made for: ${PERSON.login}
 Server: ${PERSON.server}
@@ -204,6 +224,7 @@ function generatorPreview(r: Recipe): GeneratorPreview {
 export function commands(world: World): Record<string, Handler> {
   const dismissed = new Set<string>()
   let made = 0
+  let words = false
   const byId = (id: unknown): WItem => {
     const item = world.items.find((i) => i.id === id)
     if (!item) fail("refused", "There is no such item in this vault.")
@@ -459,30 +480,18 @@ export function commands(world: World): Record<string, Handler> {
 
     // --- import, export, backups ---------------------------------------------------------
     import_formats: (): ImportFormatView[] => [
-      { id: "lockdown", name: "Lockdown export or backup", how: "A .ldx or .ldbak file from Lockdown.", may_need_password: true },
-      { id: "cxf", name: "Credential Exchange (CXF)", how: "The open format many password managers export.", may_need_password: false },
-      { id: "csv", name: "A CSV of logins", how: "Columns for title, website, username and password.", may_need_password: false },
-      { id: "kdbx", name: "KeePass database", how: "A .kdbx file and its master password.", may_need_password: true },
+      { id: "lockdown", name: "A Lockdown backup", how: "A file Lockdown saved: an export or one of your backups.", may_need_password: true },
+      { id: "1pux", name: "1Password (.1pux)", how: "In 1Password: File, Export, choose your account, and pick the 1PUX format.", may_need_password: false },
+      { id: "bitwarden", name: "Bitwarden (.json)", how: "In Bitwarden: Tools, Export vault, format .json. A password-protected file works too; you'll type its password here.", may_need_password: true },
+      { id: "lastpass", name: "LastPass (.csv)", how: "In LastPass: Advanced options, Export, and save the CSV.", may_need_password: false },
+      { id: "kdbx", name: "KeePass or KeePassXC (.kdbx)", how: "Your KeePass database file itself; you'll type its password here.", may_need_password: true },
+      { id: "csv", name: "Another app's CSV", how: "A CSV with columns like name, url, username, password, notes and totp.", may_need_password: false },
     ],
-    import_detect: () => "csv",
-    import_preview: (): ImportPreview => ({
-      token: 7,
-      format: "csv",
-      format_name: "A CSV of logins",
-      total: 26,
-      by_kind: [
-        { kind: "login", name: "Logins", count: 22 },
-        { kind: "note", name: "Notes", count: 3 },
-        { kind: "card", name: "Cards", count: 1 },
-      ],
-      attachments: 0,
-      crown_jewels: 0,
-      new: 24,
-      updated: 0,
-      unchanged: 2,
-      problems: ["Row 14 has no website or title, so it was left out."],
-      item_notes: ["2 rows match logins you already have and stay as they are."],
-    }),
+    import_choose: () => ({ token: 5, path: "/Users/sam/Downloads/1Password export.1pux", name: "1Password export.1pux" }),
+    import_into: () => IMPORT_PREVIEW,
+    import_delete_file: () => undefined,
+    export_show: () => undefined,
+    import_preview: () => IMPORT_PREVIEW,
     import_commit: () => ({ imported: 24, updated: 0, unchanged: 2, notes: ["Row 14 was left out: no website or title."] }),
     import_cancel: () => undefined,
     import_items: () => ({ imported: 24, updated: 0, unchanged: 2, notes: [] }),
@@ -500,7 +509,7 @@ export function commands(world: World): Record<string, Handler> {
         { id: world.items.find((i) => i.title === "Cold wallet")!.id, title: "Cold wallet", kind: "crypto-wallet", reason: "A protected item stays out unless you opt it in." },
         { id: world.items.find((i) => i.title === "Northwind Mail recovery codes")!.id, title: "Northwind Mail recovery codes", kind: "document", reason: "A protected item stays out unless you opt it in." },
       ],
-      dropped: a.format === "csv" ? ["Passkeys, codes and attachments have no column in a CSV."] : [],
+      dropped: a.format === "csv" ? ["4 items that aren't logins: a CSV holds logins only"] : [],
       encrypted: a.format !== "csv",
       }
     },
@@ -665,9 +674,10 @@ export function commands(world: World): Record<string, Handler> {
         .map((i) => ({ item_id: i.id, title: i.title, kind: i.kind, crown_jewel: i.crown ?? false, fields: Object.keys(i.fields).map((f) => ({ field_id: f, label: f, secret: f === "pw", code: f.startsWith("code.") })) })),
     make_secret: (a) => {
       made += 1
+      words = (a.recipe as Recipe).style === "words"
       return { made, ...generatorPreview(a.recipe as Recipe) }
     },
-    made_secret: () => bytes("vX7q&Lm2rTp9k!Wz4eHs"),
+    made_secret: () => bytes(words ? "plum-orbit-lantern-crate-sway" : "vX7q&Lm2rTp9k!Wz4eHs"),
     copy_made: () => copied(),
     drop_made: () => undefined,
     generator_preview: (a) => generatorPreview(a.recipe as Recipe),
