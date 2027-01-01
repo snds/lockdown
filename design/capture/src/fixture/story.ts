@@ -400,11 +400,11 @@ export function emergencyList(): EmergencyView[] {
       other: "alex@rivera.example",
       state: "accepted",
       wait_days: 7,
-      vaults: [vaultId("personal"), vaultId("family")],
+      vaults: ["Personal", "Family"],
       release_at: null,
       history: [
-        { at: ago(90), words: "You named Alex Rivera as your emergency contact, with a 7-day wait." },
-        { at: ago(89), words: "Alex Rivera accepted." },
+        { at: ago(90), words: "You added alex@rivera.example" },
+        { at: ago(89), words: "alex@rivera.example accepted" },
       ],
     },
     {
@@ -415,7 +415,7 @@ export function emergencyList(): EmergencyView[] {
       wait_days: 14,
       vaults: [],
       release_at: null,
-      history: [{ at: ago(1), words: "Jordan Rivera named you as their emergency contact." }],
+      history: [{ at: ago(1), words: "jordan@rivera.example added you" }],
     },
   ]
 }

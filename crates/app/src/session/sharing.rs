@@ -2410,20 +2410,18 @@ impl Session {
                 at: e.at,
                 words: match e.kind.as_str() {
                     "created" => format!(
-                        "{} named {} an emergency contact",
+                        "{} added {}",
                         you(e.by_account),
                         if mine { other.clone() } else { "you".into() }
                     ),
-                    "accept" => format!("{} agreed to be the emergency contact", you(e.by_account)),
+                    "accept" => format!("{} accepted", you(e.by_account)),
                     "decline" => format!("{} stepped down", you(e.by_account)),
-                    "request" => format!(
-                        "{} asked for emergency access; the wait started",
-                        you(e.by_account)
-                    ),
-                    "stop" => format!("{} stopped the request", you(e.by_account)),
+                    "request" => format!("{} asked for access", you(e.by_account)),
+                    "withdraw" => format!("{} took it back", you(e.by_account)),
+                    "stop" => format!("{} stopped it", you(e.by_account)),
                     "revoke" => format!("{} ended emergency access", you(e.by_account)),
-                    "released" => "The wait ran out and the keys were released".into(),
-                    "envelopes" => "The keys were renewed after a vault moved to a new key".into(),
+                    "released" => "The time ran out and the vaults opened".into(),
+                    "envelopes" => "The vault keys were renewed".into(),
                     other => other.to_string(),
                 },
             })
@@ -2533,8 +2531,8 @@ impl Session {
         Ok(out)
     }
 
-    /// One step: `accept`, `decline` or `request` by the contact; `stop` or
-    /// `revoke` by the owner. Each is signed by this device and recorded.
+    /// One step: `accept`, `decline`, `request` or `withdraw` by the contact;
+    /// `stop` or `revoke` by the owner. Each is signed by this device and recorded.
     pub fn emergency_step(
         &mut self,
         grant: &str,
@@ -2542,7 +2540,7 @@ impl Session {
     ) -> Result<Vec<EmergencyView>, String> {
         let grant = parse_id(grant)?;
         let action = EmergencyAction::parse(action)
-            .ok_or("that isn't a step: accept, decline, request, stop or revoke")?;
+            .ok_or("that isn't a step: accept, decline, request, withdraw, stop or revoke")?;
         let (transport, token, server) = self.online()?;
         let sth = self.verified_sth(&transport, &token, &server)?;
         let me = self.learn_account(&transport, &token, &sth)?;

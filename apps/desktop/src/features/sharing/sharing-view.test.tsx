@@ -14,10 +14,10 @@ import { VaultsProvider } from "@/features/organization/vaults-context"
 import { fakeClient } from "@/test/fake-client"
 import { fakeSharing } from "@/test/fake-sharing"
 
-import { grantActions } from "./emergency-model"
+import { asksForYours, requestWords, shownGrants, stayOutLine, vaultNames } from "./emergency-model"
 import { RESET_HINT, RESET_TITLE, letBackInNotice } from "./key-resets-words"
 import { OFFLINE_REASON } from "./people-section"
-import { SharingClientProvider, emergencyActions, type ContactView, type EmergencyView, type SharingClient, type SharingOverview, type VaultSharingView } from "./sharing-client"
+import { SharingClientProvider, type ContactView, type EmergencyView, type SharingClient, type SharingOverview, type VaultSharingView } from "./sharing-client"
 import { PAUSED_TITLE } from "./sharing-paused"
 import { SharingView } from "./sharing-view"
 
@@ -627,131 +627,157 @@ describe("the Sharing screen", () => {
     expect(sentSecret.every((b) => b === 0)).toBe(true)
   })
 
-  it("someone asked for your vaults: needs-you row 4 on Sharing; REVIEW opens the grant, where STOP IT acts at once with no gate", async () => {
-    const asked = grant({ state: "requested", release_at: 1_900_000_000 })
+  it("someone asked for your vaults: needs-you row 4 stops it at once with no gate, from the list or their page", async () => {
+    const asked = grant({ state: "requested", vaults: ["Personal", "Family"], release_at: 1_900_000_000 })
     const emergencyStep = vi.fn(() => Promise.resolve([grant({ state: "accepted" })]))
     const gate = vi.fn()
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ emergency: [asked], waiting_on_you: 1 })), emergencyStep, letBackIn: gate }))
     const user = userEvent.setup()
-    // On People: the block, REVIEW, no text action.
-    const block = await screen.findByRole("region", { name: /^Emergency access · opens/i })
+    await screen.findByRole("region", { name: /^Opens / })
+    expect(screen.getByText("bob@example.com asked to open your vaults")).toBeInTheDocument()
     expect(blocks()).toHaveLength(1)
-    expect(within(block).getByText("bob@example.com asked for your vaults.")).toBeInTheDocument()
-    expect(within(block).getAllByRole("button")).toHaveLength(1)
-    await user.click(within(block).getByRole("button", { name: "Review" }))
-    // The Emergency tab, the grant open.
-    const detail = await screen.findByRole("region", { name: "Emergency: open" })
-    expect(within(detail).getByText(/They open your vaults .* unless you stop it\./)).toBeInTheDocument()
-    expect(emergencyStep).not.toHaveBeenCalled()
-    // On its own screen the block's solid is STOP IT: one press, no Question, no gate.
-    const here = await screen.findByRole("region", { name: /^Emergency access · opens/i })
-    await user.click(await within(here).findByRole("button", { name: "Stop it" }))
+    expect(screen.getByText(/^Personal and Family open to them on .* at \d\d:\d\d, unless you stop it\.$/)).toBeInTheDocument()
+    // Their own page keeps the block.
+    await openTab(user, "Emergency")
+    await user.click(screen.getByRole("button", { name: /^bob@example.com/ }))
+    await screen.findByRole("region", { name: "Emergency: open" })
+    const here = screen.getByRole("region", { name: /^Opens / })
+    await user.click(within(here).getByRole("button", { name: "Stop it" }))
     expect(emergencyStep).toHaveBeenCalledWith("g1", "stop")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(gate).not.toHaveBeenCalled()
-    // Stopped: the block leaves.
     await waitFor(() => expect(blocks()).toHaveLength(0))
   })
 
-  it("a grant you named: END IT asks first, and the released case says what to change", async () => {
-    const released = grant({ state: "released", history: [{ at: 1_790_000_000, words: "bob@example.com opened your vaults." }] })
+  it("someone you added: Remove asks first, and says what to change once they opened your vaults", async () => {
+    const released = grant({
+      state: "released",
+      vaults: ["Personal"],
+      history: [
+        { at: 1_780_000_000, words: "You added bob@example.com" },
+        { at: 1_790_000_000, words: "The time ran out and the vaults opened" },
+      ],
+    })
     const emergencyStep = vi.fn(() => Promise.resolve([grant({ state: "revoked" })]))
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ emergency: [released] })), emergencyStep }))
     const user = userEvent.setup()
     await openTab(user, "Emergency")
-    const list = await screen.findByRole("list", { name: "Your emergency contacts" })
-    expect(within(list).getByText(/wait 7 days · 1 vault/)).toBeInTheDocument()
-    await user.click(within(list).getByRole("button", { name: /bob@example.com/ }))
+    await user.click(await screen.findByRole("button", { name: /^bob@example.com.*Opened your vaults/ }))
     const detail = await screen.findByRole("region", { name: "Emergency: open" })
-    expect(within(within(detail).getByRole("list", { name: "What happened" })).getByText("bob@example.com opened your vaults.")).toBeInTheDocument()
-    await user.click(within(detail).getByRole("button", { name: "End it" }))
-    const question = await screen.findByRole("dialog", { name: "End emergency access for bob@example.com?" })
-    expect(within(question).getByText(/They already opened your vaults\. Ending it stops new access/)).toBeInTheDocument()
+    // The newest first.
+    const happened = within(detail).getByRole("region", { name: "What happened" })
+    expect(happened.textContent).toMatch(/opened.*You added/)
+    await user.click(within(detail).getByRole("button", { name: "Remove" }))
+    const question = await screen.findByRole("dialog", { name: "Remove bob@example.com?" })
+    expect(within(question).getByText(/They already opened your vaults\./)).toBeInTheDocument()
     expect(emergencyStep).not.toHaveBeenCalled()
-    await user.click(within(question).getByRole("button", { name: "End it" }))
+    await user.click(within(question).getByRole("button", { name: "Remove" }))
     await waitFor(() => expect(emergencyStep).toHaveBeenCalledWith("g1", "revoke"))
+    // Over, so they leave the list.
+    await screen.findByRole("button", { name: "Add someone" })
+    expect(screen.queryByRole("button", { name: /^bob@example.com/ })).not.toBeInTheDocument()
   })
 
-  it("someone who trusts you: ACCEPT is the detail's primary, and OPEN THEIR VAULTS once the wait ran out", async () => {
-    const invited = grant({ grant_id: "g2", mine: false, other: "alice@example.com", state: "invited" })
-    const emergencyStep = vi.fn(() => Promise.resolve([{ ...invited, state: "ready" as const }]))
-    const emergencyOpen = vi.fn(() => Promise.resolve([{ ...invited, state: "released" as const }]))
-    const notices: string[] = []
-    render(<Screen sharing={fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ emergency: [invited] })), emergencyStep, emergencyOpen })} onNotice={(t) => notices.push(t)} />)
+  it("someone else's vaults: accept in the row, ask, take it back, and open them once the time ran out", async () => {
+    const theirs = (state: EmergencyView["state"]) => grant({ grant_id: "g2", mine: false, other: "alice@example.com", state, wait_days: 14, vaults: [], release_at: state === "requested" ? 1_900_000_000 : null })
+    const next = { accept: "accepted", request: "requested", withdraw: "accepted" } as const
+    const emergencyStep = vi.fn((_: string, action: string) => Promise.resolve([theirs(next[action as keyof typeof next])]))
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ emergency: [theirs("invited")] })), emergencyStep }))
     const user = userEvent.setup()
     await openTab(user, "Emergency")
-    await user.click(within(await screen.findByRole("list", { name: "People who trust you" })).getByRole("button", { name: /alice@example.com/ }))
-    const detail = await screen.findByRole("region", { name: "Emergency: open" })
-    await user.click(within(detail).getByRole("button", { name: "Accept" }))
-    expect(emergencyStep).toHaveBeenCalledWith("g2", "accept")
-    await user.click(await within(detail).findByRole("button", { name: "Open their vaults" }))
-    await waitFor(() => expect(emergencyOpen).toHaveBeenCalledWith("g2"))
-    expect(notices).toContain("alice@example.com's vaults are open to read, in the sidebar")
+    await user.click(await screen.findByRole("button", { name: "Accept alice@example.com" }))
+    expect(emergencyStep).toHaveBeenLastCalledWith("g2", "accept")
+    await user.click(await screen.findByRole("button", { name: /^alice@example.com.*They get 14 days to stop it/ }))
+    const dialog = await screen.findByRole("dialog", { name: "alice@example.com's vaults" })
+    await user.click(within(dialog).getByRole("button", { name: "Ask for access" }))
+    expect(emergencyStep).toHaveBeenLastCalledWith("g2", "request")
+    expect(await within(dialog).findByText(/^Opens .* at \d\d:\d\d$/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Take it back" }))
+    expect(emergencyStep).toHaveBeenLastCalledWith("g2", "withdraw")
+    expect(await within(dialog).findByRole("button", { name: "Ask for access" })).toBeInTheDocument()
   })
 
-  it("an emergency contact must have compared fingerprints first, with OPEN PEOPLE", async () => {
-    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
+  it("says when someone's vaults can be opened, and lists them with their items once they are", async () => {
+    const ready = grant({ grant_id: "g2", mine: false, other: "alice@example.com", state: "ready", vaults: [] })
+    let now: EmergencyView[] = [ready]
+    const emergencyOpen = vi.fn(() => Promise.resolve((now = [{ ...ready, state: "released" as const }])))
+    const hers: VaultView = { ...personal, id: "v9", name: "Alice's", primary: false, items: 9, sharing: { kind: "emergency", right: "view", owned: false, owner: "alice@example.com", people: 2 } }
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ emergency: now })), emergencyOpen }), [personal, hers])
+    const user = userEvent.setup()
+    const block = await screen.findByRole("region", { name: "Emergency access" })
+    expect(within(block).getByText("You can open alice@example.com's vaults")).toBeInTheDocument()
+    await user.click(within(block).getByRole("button", { name: "Review" }))
+    await user.click(await screen.findByRole("button", { name: "Open their vaults" }))
+    expect(emergencyOpen).toHaveBeenCalledWith("g2")
+    const dialog = await screen.findByRole("dialog", { name: "alice@example.com's vaults are open" })
+    expect(within(dialog).getByText("9 items")).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Open Alice's" })).toBeInTheDocument()
+    expect(within(dialog).queryByText("Personal")).not.toBeInTheDocument()
+  })
+
+  it("with nobody on Sharing yet, adding a contact starts with an invite", async () => {
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ contacts: [] })) }))
     const user = userEvent.setup()
     await openTab(user, "Emergency")
-    await user.click(await screen.findByRole("button", { name: "Add emergency contact" }))
-    const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByText("Only someone whose code you compared can be an emergency contact.")).toBeInTheDocument()
-    expect(within(dialog).queryByRole("button", { name: "Ask them" })).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole("button", { name: "Open people" }))
-    expect(await screen.findByRole("tab", { name: /^People/, selected: true })).toBeInTheDocument()
+    await user.click(await screen.findByRole("button", { name: "Add someone" }))
+    await user.click(within(await screen.findByRole("dialog", { name: "Add an emergency contact" })).getByRole("button", { name: "Invite someone" }))
+    expect(await screen.findByRole("dialog", { name: "Invite someone" })).toBeInTheDocument()
   })
 
-  it("adds a verified emergency contact through the gate with the wait and vaults picked", async () => {
+  it("compares codes before asking someone who was never compared, and that isn't optional", async () => {
+    const order: string[] = []
+    const verify = vi.fn(() => (order.push("verify"), Promise.resolve({ ...bob, verified: true })))
+    const addEmergency = vi.fn(() => (order.push("add"), Promise.resolve([grant({})])))
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()), verify, addEmergency }))
+    const user = userEvent.setup()
+    await openTab(user, "Emergency")
+    await user.click(await screen.findByRole("button", { name: "Add someone" }))
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ask them" }))
+    const compare = await screen.findByRole("dialog", { name: "Compare codes with bob@example.com" })
+    expect(addEmergency).not.toHaveBeenCalled()
+    await user.click(within(compare).getByRole("button", { name: "They match" }))
+    await waitFor(() => expect(addEmergency).toHaveBeenCalledWith("bob@example.com", 7, ["v1"], {}))
+    expect(verify).toHaveBeenCalledWith("acc-bob", CODE)
+    expect(order).toEqual(["verify", "add"])
+  })
+
+  it("asks a compared person through the gate with the time and vaults picked, and says so when none is", async () => {
     const addEmergency = vi.fn(() => Promise.resolve([grant({})]))
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ contacts: [{ ...bob, verified: true }] })), addEmergency }))
     const user = userEvent.setup()
     await openTab(user, "Emergency")
-    await user.click(await screen.findByRole("button", { name: "Add emergency contact" }))
-    const dialog = await screen.findByRole("dialog", { name: "Add emergency contact" })
-    await user.selectOptions(within(dialog).getByLabelText("Waiting period"), "14")
+    await user.click(await screen.findByRole("button", { name: "Add someone" }))
+    const dialog = await screen.findByRole("dialog", { name: "Add an emergency contact" })
+    await user.selectOptions(within(dialog).getByLabelText("Time to stop it"), "14")
+    await user.click(within(dialog).getByRole("checkbox", { name: "Personal" }))
+    await user.click(within(dialog).getByRole("button", { name: "Ask them" }))
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Pick at least one vault.")
+    expect(addEmergency).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole("checkbox", { name: "Personal" }))
     await user.click(within(dialog).getByRole("button", { name: "Ask them" }))
     await waitFor(() => expect(addEmergency).toHaveBeenCalledWith("bob@example.com", 14, ["v1"], {}))
   })
 })
 
-describe("emergency steps by state, as the screen offers them (brief S5)", () => {
-  const offered = (g: EmergencyView) => grantActions(g).map((a) => `${a.action}:${a.emphasis}`)
-  it("your contact: END IT always; STOP IT is the needs-you's while asked, and secondary once ready", () => {
-    expect(offered(grant({ state: "invited" }))).toEqual(["revoke:critical"])
-    expect(offered(grant({ state: "requested" }))).toEqual(["revoke:critical"])
-    expect(offered(grant({ state: "ready" }))).toEqual(["stop:secondary", "revoke:critical"])
-    expect(offered(grant({ state: "released" }))).toEqual(["revoke:critical"])
-    expect(offered(grant({ state: "revoked" }))).toEqual([])
+describe("emergency access, in words (D1072)", () => {
+  it("lists what stands, and someone who said no until they are asked again", () => {
+    const ids = (gs: EmergencyView[]) => shownGrants(gs, true).map((g) => g.grant_id)
+    const no = grant({ grant_id: "a", state: "declined" })
+    expect(ids([no, grant({ grant_id: "b", state: "revoked" })])).toEqual(["a"])
+    expect(ids([no, grant({ grant_id: "b", state: "invited" })])).toEqual(["b"])
+    expect(ids([no, grant({ grant_id: "b", state: "declined" })])).toEqual(["b"])
+    expect(shownGrants([grant({ mine: false, state: "declined" })], false)).toEqual([])
   })
-  it("someone who trusts you: ACCEPT, ASK FOR ACCESS, then OPEN THEIR VAULTS; stepping down stays", () => {
-    const c = (state: EmergencyView["state"]) => grant({ mine: false, state })
-    expect(offered(c("invited"))).toEqual(["accept:primary", "decline:text"])
-    expect(offered(c("accepted"))).toEqual(["request:secondary", "decline:text"])
-    expect(offered(c("requested"))).toEqual(["decline:text"])
-    expect(offered(c("ready"))).toEqual(["open:primary"])
-    expect(offered(c("declined"))).toEqual([])
+  it("can still stop it after the time ran out, until they open", () => {
+    expect(asksForYours(grant({ state: "ready" }))).toBe(true)
+    expect(requestWords(grant({ state: "ready" })).hint).toBe("The 7 days ran out. You can still stop it.")
+    expect(asksForYours(grant({ state: "released" }))).toBe(false)
   })
-  it("only ending, asking and stepping down ask first; nothing is gated", () => {
-    expect(grantActions(grant({ state: "ready" })).filter((a) => a.asks).map((a) => a.action)).toEqual(["revoke"])
-    expect(grantActions(grant({ mine: false, state: "accepted" })).filter((a) => a.asks).map((a) => a.action)).toEqual(["request", "decline"])
-  })
-})
-
-describe("emergency steps by state", () => {
-  const names = (g: EmergencyView) => emergencyActions(g).map((a) => a.action)
-  it("the owner can stop a request until it is released, and end it any time", () => {
-    expect(names(grant({ state: "invited" }))).toEqual(["revoke"])
-    expect(names(grant({ state: "requested" }))).toEqual(["stop", "revoke"])
-    expect(names(grant({ state: "ready" }))).toEqual(["stop", "revoke"])
-    expect(names(grant({ state: "released" }))).toEqual(["revoke"])
-    expect(names(grant({ state: "revoked" }))).toEqual([])
-  })
-  it("the contact agrees, asks, and opens only once the wait ran out", () => {
-    const c = (state: EmergencyView["state"]) => grant({ mine: false, state })
-    expect(names(c("invited"))).toEqual(["accept", "decline"])
-    expect(names(c("accepted"))).toEqual(["request", "decline"])
-    expect(names(c("requested"))).toEqual(["decline"])
-    expect(names(c("ready"))).toEqual(["open"])
-    expect(names(c("declined"))).toEqual([])
+  it("names vaults and counts the protected items that stay out", () => {
+    expect(vaultNames(["Personal", "Family", "Work"])).toBe("Personal, Family and Work")
+    expect(stayOutLine(0, 0)).toBeNull()
+    expect(stayOutLine(2, 0)).toBe("2 protected items stay out")
+    expect(stayOutLine(2, 1)).toBe("1 protected item stays out")
+    expect(stayOutLine(2, 2)).toBe("2 protected items are included")
   })
 })

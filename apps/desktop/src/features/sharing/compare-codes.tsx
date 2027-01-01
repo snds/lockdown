@@ -10,6 +10,8 @@ interface CompareCodesProps {
   /** Whose code, with the twelve groups both screens show; `null` while closed. */
   who: { login: string; code?: string } | null
   description: string
+  /** They can't go on without it: an emergency contact. Everywhere else comparing is optional, and the title says so. */
+  required?: boolean
   onClose: () => void
   /** They match: the code shown, typed or scanned. A refusal it throws is said here. */
   onMatch: (code: string) => Promise<void>
@@ -19,11 +21,11 @@ interface CompareCodesProps {
 
 /**
  * Compare codes (the approved Sharing review board, D1068): twelve groups of
- * five digits that read the same on both people's screens. Always optional,
- * and titled so. Scanning theirs, or typing the code they read out or send,
+ * five digits that read the same on both people's screens. Optional, and
+ * titled so, except for an emergency contact. Scanning theirs, or typing the code they read out or send,
  * checks it here instead, for someone who hasn't looked you up yet.
  */
-export function CompareCodes({ who, description, onClose, onMatch, onDiffer }: CompareCodesProps) {
+export function CompareCodes({ who, description, required, onClose, onMatch, onDiffer }: CompareCodesProps) {
   const scanner = useScanClient()
   const [error, setError] = useState<string | null>(null)
   const [other, setOther] = useState<"scan" | "type" | null>(null)
@@ -69,7 +71,13 @@ export function CompareCodes({ who, description, onClose, onMatch, onDiffer }: C
       size="form"
       title={
         <>
-          Compare codes with {who?.login} <span className="font-normal text-text-secondary">Optional</span>
+          Compare codes with {who?.login}
+          {!required && (
+            <>
+              {" "}
+              <span className="font-normal text-text-secondary">Optional</span>
+            </>
+          )}
         </>
       }
       description={description}

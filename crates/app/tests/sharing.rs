@@ -498,6 +498,11 @@ fn a_household_and_emergency_access_with_its_wait_stop_and_release() {
     );
     let theirs = alice.sharing_overview().unwrap();
     assert_eq!(theirs.waiting_on_you, 1);
+    // Bob takes it back and stays the contact; Alice stops the next one.
+    let back = bob.emergency_step(&grant, "withdraw").unwrap();
+    assert_eq!(back[0].state, "accepted");
+    assert_eq!(alice.sharing_overview().unwrap().waiting_on_you, 0);
+    bob.emergency_step(&grant, "request").unwrap();
     alice.emergency_step(&grant, "stop").unwrap();
     bob.emergency_step(&grant, "request").unwrap();
     srv.clock.fetch_add(3 * 86_400, Ordering::SeqCst);
@@ -513,8 +518,15 @@ fn a_household_and_emergency_access_with_its_wait_stop_and_release() {
     assert!(bob.trash(&wifi).is_err());
     let history = &alice.emergency().unwrap()[0].history;
     let words: Vec<&str> = history.iter().map(|h| h.words.as_str()).collect();
-    assert!(words.iter().any(|w| w.contains("stopped")), "{words:?}");
-    assert!(words.iter().any(|w| w.contains("released")), "{words:?}");
+    assert!(
+        words.iter().any(|w| w.contains("took it back")),
+        "{words:?}"
+    );
+    assert!(words.iter().any(|w| w.contains("stopped it")), "{words:?}");
+    assert!(
+        words.iter().any(|w| w.contains("the vaults opened")),
+        "{words:?}"
+    );
 
     // Revoked: the vault closes for Bob at his next sync.
     alice.emergency_step(&grant, "revoke").unwrap();
