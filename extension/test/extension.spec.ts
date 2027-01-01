@@ -260,7 +260,7 @@ test("red team: a lookalike page gets a hard stop, in the menu and the popup", a
   const p = await popup(`?tab=${tab}`);
   await expect(p.getByRole("alert")).toContainText("www.paypal.com");
   await p.getByRole("searchbox").fill("paypal");
-  const copy = p.getByRole("button", { name: "Copy password" });
+  const copy = p.getByRole("button", { name: /^Copy password for / });
   await expect(copy).toHaveCount(1);
   await copy.click();
   await expect(p.getByRole("button", { name: "Copy anyway" })).toBeVisible();
@@ -360,7 +360,7 @@ test("the popup searches summaries and copies through the app", async () => {
   await expect(results).toContainText("Local site");
   await expect(results).not.toContainText("correct-horse-1");
   const copied = desktop.next("copied");
-  await results.getByRole("button", { name: "Copy password" }).click();
+  await results.getByRole("button", { name: /^Copy password for / }).click();
   expect((await copied).len).toBe("correct-horse-1".length);
   await expect(p.getByRole("status")).toContainText("clears it in");
   await p.close();
@@ -375,7 +375,7 @@ test("the popup fills the page in front", async () => {
   const p = await popup(`?tab=${tab}`);
   // The host is in the top line; the section is the page's (brief B1).
   await expect(p.locator("header")).toContainText("localhost");
-  await expect(p.getByRole("heading", { name: /For this page/ })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "For this site" })).toBeVisible();
   await p.getByRole("button", { name: "Fill" }).click();
   await expect(page.locator("#pass")).toHaveValue("correct-horse-1");
   await p.close();
@@ -394,22 +394,23 @@ test("the popup's quick access forgives a typo and shows a code, never its set-u
   await expect(results.getByRole("listitem")).toHaveCount(1);
   await expect(results).toContainText("Close match");
   await results.getByRole("button", { name: "Show code for Shop code" }).click();
-  // The code in place is unicron's CodeDisplay (compact), read one character at a time.
-  await expect(p.getByRole("group", { name: /^Code for this account: \d \d \d, \d \d \d\./ })).toBeVisible();
+  // The code in place, in two groups, read one character at a time, with the time it has left.
+  await expect(results.getByLabel(/^Code \d \d \d \d \d \d$/)).toHaveText(/^\d{3} \d{3}$/);
+  await expect(results.getByRole("timer")).toBeVisible();
   await expect(p.locator("body")).not.toContainText("JBSWY3DP");
-  // Display only (Lockdown 27): the code itself is no copy button; COPY CODE is the row's one copy.
+  // Display only (Lockdown 27): the code itself is no copy button; Copy is the row's one copy.
   await expect(results.getByRole("button", { name: /copy/i })).toHaveCount(1);
   // One action per row (review R16): while the code shows, that same place
   // copies it, through the app.
   await expect(results.getByRole("button", { name: "Show code for Shop code" })).toHaveCount(0);
   const copied = desktop.next("copied");
-  await results.locator('[data-slot="list-row-action"]').getByRole("button", { name: "Copy code" }).click();
+  await results.locator("[data-row-action]").getByRole("button", { name: "Copy code for Shop code" }).click();
   expect((await copied).len).toBe(6);
   await p.close();
 });
 
-// Review R16 and brief B1: every result is one compact row, the title, one
-// mono line under it and one action at the trailing edge, which never wraps
+// Review R16 and the approved Extension board (D1064): every result is one row,
+// its tile, the title, one quiet line under it and one action at the trailing edge, which never wraps
 // under the words however long they run; reading text is 13 px or more, and
 // nothing is under 12.
 test("every popup result has one row anatomy with its action trailing, at 13 px or more", async () => {
@@ -425,9 +426,9 @@ test("every popup result has one row anatomy with its action trailing, at 13 px 
   await expect(row.getByRole("button")).toHaveCount(1);
   const geometry = await row.evaluate((el) => {
     const box = (sel: string) => el.querySelector(sel)!.getBoundingClientRect();
-    const title = box('[data-slot="list-row-title"]');
-    const sub = box('[data-slot="list-row-meta"]');
-    const action = box('[data-slot="list-row-action"]');
+    const title = box('[data-row-title]');
+    const sub = box('[data-row-line]');
+    const action = box('[data-row-action]');
     const row = el.getBoundingClientRect();
     return { title, sub, action, row };
   });
@@ -440,7 +441,7 @@ test("every popup result has one row anatomy with its action trailing, at 13 px 
   // The subtitle is one line, cut short rather than wrapped.
   expect(geometry.sub.height).toBeLessThan(28);
   // It shows the username as it is stored, letter for letter, in the case it was saved in.
-  const shown = await row.locator('[data-slot="list-row-meta"]').evaluate((el) => (el as HTMLElement).innerText);
+  const shown = await row.locator('[data-row-line]').evaluate((el) => (el as HTMLElement).innerText);
   expect(shown.startsWith("someone.with.a.long.address@example.com")).toBe(true);
   // Reading text is 13 px or more. Unicron 2 sets its two quiet roles, meta
   // and caption, at 12, so nothing is under that.
@@ -459,22 +460,21 @@ test("every popup result has one row anatomy with its action trailing, at 13 px 
   expect(words.length).toBeGreaterThanOrEqual(3);
   expect(words.filter((w) => w.px < 12)).toEqual([]);
   // A result's title is reading text, never a label; the line under it is
-  // mono, at 13 px, and drawn as written: a username is the person's own
-  // words, never put in capitals (brief B1, `kestrel04 · github.com`).
+  // the same face (mono is for codes alone) and drawn as written: a username
+  // is the person's own words, never put in capitals.
   const reading = await results.evaluate((list) =>
-    Array.from(list.querySelectorAll('[data-slot="list-row-title"]')).map((el) => parseFloat(getComputedStyle(el).fontSize)),
+    Array.from(list.querySelectorAll('[data-row-title]')).map((el) => parseFloat(getComputedStyle(el).fontSize)),
   );
   expect(reading.length).toBeGreaterThanOrEqual(1);
   expect(reading.filter((px) => px < 13)).toEqual([]);
   const lines = await results.evaluate((list) =>
-    Array.from(list.querySelectorAll('[data-slot="list-row-meta"]')).map((el) => {
-      // The words sit in unicron 1.1's mono row role (Lockdown 4), inside the row's meta line.
+    Array.from(list.querySelectorAll('[data-row-line]')).map((el) => {
       const css = getComputedStyle(el.firstElementChild ?? el);
       return { mono: /Geist Mono/.test(css.fontFamily), upper: css.textTransform === "uppercase", px: parseFloat(css.fontSize) };
     }),
   );
   expect(lines.length).toBeGreaterThanOrEqual(1);
-  expect(lines.filter((line) => !line.mono || line.upper || line.px < 13)).toEqual([]);
+  expect(lines.filter((line) => line.mono || line.upper || line.px < 12)).toEqual([]);
   await p.close();
 });
 

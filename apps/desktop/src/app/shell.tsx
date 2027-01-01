@@ -95,6 +95,8 @@ interface AppShellProps {
   /** An item was made or changed in the shell's editor: its id, and whether the core generated a value to copy. */
   onSaved: (id: string, generated: boolean) => void
   onNotice?: (text: string) => void
+  /** Counts the asks for an empty login from outside the window; a new count opens one. */
+  newLogin?: number
   /** A second tap on the active tab, after the shell went to its root and scrolled to the top: fetch again. */
   onRefresh?: () => void
   /** A sync the person asked for: a pull on Items, Codes and Sharing, and their "Check again" (brief 3.3). */
@@ -165,7 +167,7 @@ function useDeviceFlag(key: string, initial: boolean): [boolean, (next: boolean)
  * head is the switcher and the chip row picks the view. Every place is in
  * `places.ts`; everything here reads that table.
  */
-export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, account = "Lockdown", locks, kept = null, health = null, sharingMark = 0, settingsMark, onSaved, onNotice, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
+export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, account = "Lockdown", locks, kept = null, health = null, sharingMark = 0, settingsMark, onSaved, onNotice, newLogin = 0, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
   const [editor, setEditor] = useState<EditorTarget | null>(null)
   const [creating, setCreating] = useState(false)
   // The sidebar as its rail by choice (⌘\), kept on this device.
@@ -223,6 +225,18 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
       folder: nav.scope?.folder,
       tags: nav.scope?.tag ? [nav.scope.tag] : undefined,
     })
+
+  // Asked for from outside the window (the browser extension): each ask opens one empty login.
+  const asked = useRef(newLogin)
+  const createRef = useRef(create)
+  useLayoutEffect(() => {
+    createRef.current = create
+  })
+  useEffect(() => {
+    if (newLogin === asked.current) return
+    asked.current = newLogin
+    createRef.current("login")
+  }, [newLogin])
 
   // What a pull runs on the place showing, and its plain path, "Check again" (brief 3.3): a sync on
   // Items, Codes and Sharing; CHECK NOW on Health (its own button is the plain path there).

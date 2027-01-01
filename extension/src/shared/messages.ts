@@ -27,6 +27,7 @@ export type ToBackground =
   | { t: "menu_pick"; nonce: string; item_id: string; what: PickWhat; field?: string | null; confirmed: boolean; frame_visible: boolean | null }
   | { t: "menu_passkey_other"; nonce: string }
   | { t: "menu_close"; nonce: string }
+  | { t: "menu_fix"; nonce: string }
   | { t: "menu_suggest"; nonce: string; frame_visible: boolean | null }
   | { t: "prompt_data"; nonce: string }
   | { t: "prompt_answer"; nonce: string; save: boolean }
@@ -37,8 +38,8 @@ export type ToBackground =
   | { t: "status" }
   | { t: "pair" }
   | { t: "search"; query: string }
-  | { t: "copy"; item_id: string; tab_id?: number }
-  | { t: "code_show"; item_id: string }
+  | { t: "copy"; item_id: string; field_id?: string; tab_id?: number }
+  | { t: "code_show"; item_id: string; field_id?: string }
   | { t: "site"; tab_id?: number }
   | { t: "fill_tab"; tab_id: number; item_id: string }
   | { t: "change_link"; item_id: string }
@@ -60,6 +61,9 @@ export type ToBackground =
   | { t: "pk_sheet_retry"; nonce: string }
   // from the popup: Open Lockdown (docs/plan/37-cli-popup.md §2)
   | { t: "open_app" }
+  // from the popup: Lock Lockdown, and New login in the app
+  | { t: "lock" }
+  | { t: "new_login" }
 
 export type ToContent =
   | { t: "measure"; nonce: string }

@@ -595,6 +595,35 @@ describe("the phone's rows (brief 3.3)", () => {
   })
 })
 
+describe("a new login asked for from the browser (D1064)", () => {
+  it("opens one empty login for each ask, and none on its own", async () => {
+    setWindow(1440, 900)
+    function Asked({ count }: { count: number }) {
+      return (
+        <ClientProvider value={fakeClient({ templates: () => Promise.resolve(TEMPLATES), userTemplates: () => Promise.resolve([]) })}>
+          <TooltipProvider>
+            <SettingsProvider>
+              <TemplatesProvider>
+                <GateProvider>
+                  <VaultsProvider value={{ vaults: VAULTS, reload: () => {} }}>
+                    <AppShell nav={{ area: "vault", view: "all" }} onNavigate={() => {}} rows={ROWS} onLock={() => {}} onSaved={() => {}} newLogin={count}>
+                      <p>Here</p>
+                    </AppShell>
+                  </VaultsProvider>
+                </GateProvider>
+              </TemplatesProvider>
+            </SettingsProvider>
+          </TooltipProvider>
+        </ClientProvider>
+      )
+    }
+    const { rerender } = render(<Asked count={0} />)
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull()
+    rerender(<Asked count={1} />)
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+  })
+})
+
 describe("what can wait, on the way into Settings (the cross-app rule)", () => {
   it("a reminder is a needs-you count on Settings, on every screen", () => {
     setWindow(1440, 900)

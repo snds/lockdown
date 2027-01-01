@@ -6,6 +6,7 @@
 // measurement of the frame's host stands in (docs/plan/16-browser-extension.md §6).
 
 import type { PickWhat } from "../shared/messages"
+import { letterOf, tintOf } from "../shared/tile"
 import type { LinkState, LoginCandidate, MenuData, PasskeyOption, PickAnswer, SaveOffer, SheetData, WalletEntry } from "../shared/protocol"
 
 const [mode, nonce] = location.hash.slice(1).split(":")
@@ -105,7 +106,8 @@ function closeGlyph(): SVGSVGElement {
 
 function header(host: string): HTMLElement {
   const h = el("div", "head")
-  const mark = el("span", "mark", "L")
+  const mark = el("span", "mark")
+  mark.append(glyph("lock"))
   mark.setAttribute("aria-hidden", "true")
   // The frame's one page heading (design review R18), drawn as the brand it was.
   h.append(mark, el("h1", "brand", "Lockdown"), hostLine(host))
@@ -243,14 +245,68 @@ async function suggestPick(data: MenuData) {
   refusedOr(data.host, answer?.refuse, answer?.error ?? "Lockdown didn't fill.")
 }
 
-function row(title: string, sub: string, onPick: (e: MouseEvent) => void, badge?: string): HTMLElement {
+/** Unicron's glyphs (Material Symbols Rounded), as paths: a frame loads no font and no sheet of icons. */
+const GLYPHS = {
+  lock: "M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z",
+  passkey: "M481-779q108 0 203.5 46T843-601q3 5 2.5 8t-3.5 6q-3 3-7.5 3t-8.5-5q-59-82-150.5-126T481-759q-103 0-193 44.5T138-589q-4 5-7.5 6t-7.5-1q-4-2-4-6.5t2-8.5q62-86 157-133t203-47Zm0 96q136 0 233.5 90T812-371q0 46-34 78t-82 32q-49 0-84-32t-35-78q0-39-28.5-65T481-462q-39 0-68 26t-29 65q0 104 63 173.5T604-100q6 2 7.5 5t.5 7q-1 5-4 7t-8 0q-103-26-169.5-103T364-371q0-47 34.5-79t82.5-32q48 0 82.5 32t34.5 79q0 38 29.5 64t68.5 26q38 0 66.5-26t28.5-64q0-123-91.5-206T481-660q-127 0-218.5 83T171-371q0 24 5.5 62.5T200-221q2 5 0 7.5t-5 4.5q-4 2-8.5 1t-6.5-6q-13-38-20.5-77.5T152-371q0-129 98-220.5T481-683Zm0-197q65 0 127.5 16T728-819q5 2 5.5 6t-1.5 7q-2 3-5.5 5t-8.5 0q-55-27-115-42.5T481-859q-62 0-121 14.5T247-801q-5 2-7.5.5T235-805q-2-2-2-6t3-6q57-31 119.5-47T481-880Zm0 298q92 0 158.5 61T706-371q0 5-2.5 7.5T696-361q-5 0-8-2.5t-3-7.5q0-81-60.5-136T481-562q-83 0-142.5 55T279-371q0 85 29.5 145T396-106q4 4 3.5 7.5T396-92q-2 2-6.5 3.5T381-92q-58-60-90.5-126T258-371q0-89 65.5-150T481-582Zm-1 200q5 0 7.5 3t2.5 8q0 81 59.5 133.5T687-185q8 0 19-1t24-3q5-1 8 1.5t4 5.5q1 4-.5 7t-6.5 4q-18 5-31.5 5.5t-16.5.5q-88 0-152.5-58.5T470-371q0-5 2.5-8t7.5-3Z",
+  password: "M111-261h739q13 0 21.5 8.5T880-231q0 13-9 22t-22 9H110q-13 0-21.5-9T80-231q0-13 9-21.5t22-8.5Zm45-260-27 48q-5 8-13.5 10.5T99-465q-8-5-11-14t2-17l28-48H62q-9 0-15.5-7T40-567q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17T98-668q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T213-668q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T272-567q0 9-6.5 16t-15.5 7h-56l28 48q5 8 2.5 17T214-465q-8 5-17 2t-14-11l-27-47Zm324 0-26 47q-5 8-14.5 10.5T422-466q-8-5-10.5-14.5T414-498l28-48h-56q-9 0-15.5-7t-6.5-16q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17t10.5-14q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T537-670q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T596-569q0 9-6.5 16t-15.5 7h-56l29 48q5 8 2 17.5T538-466q-8 5-17.5 2T506-475l-26-46Zm324 0-26 47q-5 8-14.5 10.5T746-466q-8-5-10.5-14.5T738-498l28-48h-56q-9 0-15.5-7t-6.5-16q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17t10.5-14q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T861-670q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T920-569q0 9-6.5 16t-15.5 7h-56l29 48q5 8 2 17.5T862-466q-8 5-17.5 2T830-475l-26-46Z",
+  enter: "m236-449 145 145q9 9 8.5 21t-9.5 21q-9 9-21.5 9t-21.5-9L141-458q-5-5-7-10t-2-11q0-6 2-11t7-10l197-197q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L235-508h545v-142q0-13 8.5-21.5T810-680q13 0 21.5 8.5T840-650v141q0 25-17.5 42.5T780-449H236Z",
+}
+
+function glyph(name: keyof typeof GLYPHS): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
+  svg.setAttribute("viewBox", "0 -960 960 960")
+  svg.setAttribute("aria-hidden", "true")
+  const path = document.createElementNS(ns, "path")
+  path.setAttribute("d", GLYPHS[name])
+  path.setAttribute("fill", "currentColor")
+  svg.append(path)
+  return svg
+}
+
+/** What leads a row: an item's letter on its tint, as in the app, or a glyph. Decoration. */
+function tile(lead: string | { icon: keyof typeof GLYPHS }): HTMLElement {
+  const t = el("span", "tile")
+  t.setAttribute("aria-hidden", "true")
+  const letter = typeof lead === "string" ? letterOf(lead) : ""
+  if (typeof lead !== "string") t.append(glyph(lead.icon))
+  else if (letter) {
+    t.dataset.tint = String(tintOf(lead))
+    // Generated content (ui.css), so the letter isn't read before the title.
+    t.dataset.letter = letter
+  }
+  return t
+}
+
+/** One choice: its tile, its title over one quiet line, and the Enter mark while it has the focus. */
+function row(title: string, sub: string, onPick: (e: MouseEvent) => void, badge?: string, lead: string | { icon: keyof typeof GLYPHS } = title): HTMLElement {
   const b = el("button", "item")
+  const words = el("span", "words")
   const t = el("span", "title")
   t.append(el("span", "title-text", title || "Untitled"))
   if (badge) t.append(el("span", "badge", badge))
-  b.append(t, el("span", "sub", sub))
+  words.append(t)
+  if (sub) words.append(document.createTextNode(" "), el("span", "sub", sub))
+  const enter = el("span", "enter")
+  enter.append(glyph("enter"))
+  b.append(tile(lead), words, enter)
   b.addEventListener("click", onPick)
   return b
+}
+
+/** The foot of a list of choices: whose menu this is, and the way to fix what it takes the fields for. */
+function foot(data: MenuData): HTMLElement {
+  const f = el("div", "foot")
+  f.append(el("h1", "brand", "Lockdown"))
+  const fix = el("button", "link", "Fix this page")
+  fix.addEventListener("click", async (e) => {
+    if (!deliberate(e)) return
+    const r = await send<{ ok?: boolean; error?: string }>({ t: "menu_fix" })
+    if (r?.error) message(data.host, r.error)
+  })
+  f.append(fix)
+  return f
 }
 
 /**
@@ -294,15 +350,7 @@ function renderMenu(data: MenuData) {
     list.push(
       row("Use a strong password", s.site ? `Follows ${s.site.host}'s rules` : `Made by Lockdown · ${Math.round(s.bits)} bits, ${s.strength}`, (e) => {
         if (deliberate(e)) void suggestPick(data)
-      }),
-    )
-  }
-  // A page asking for a passkey (conditional mediation): its passkeys first.
-  for (const p of (data.passkeys ?? []) as PasskeyOption[]) {
-    list.push(
-      row(p.title, p.user_name || p.user_display_name, (e) => {
-        if (deliberate(e)) void pick(data, p.item_id, "passkey", p.credential_id, false)
-      }, "Passkey"),
+      }, undefined, { icon: "password" }),
     )
   }
   if (what === "login" || what === "code") {
@@ -323,10 +371,17 @@ function renderMenu(data: MenuData) {
       )
     }
   }
+  // A page asking for a passkey (conditional mediation): its passkeys, under the logins, each by its account.
+  for (const p of (data.passkeys ?? []) as PasskeyOption[]) {
+    list.push(
+      row("Use a passkey", p.user_name || p.user_display_name || p.title, (e) => {
+        if (deliberate(e)) void pick(data, p.item_id, "passkey", p.credential_id, false)
+      }, undefined, { icon: "passkey" }),
+    )
+  }
   // Nothing to offer on a field that merely looks like a sign-in field (a
   // sign-up form, a new site): the menu gets out of the way.
   if (list.length === 0) return close()
-  root.replaceChildren(header(data.host))
   const after: HTMLElement[] = []
   if ((data.passkeys ?? []).length > 0) {
     const other = el("button", "link", "Other device or key")
@@ -335,7 +390,7 @@ function renderMenu(data: MenuData) {
     })
     after.push(other)
   }
-  root.append(choices(`Lockdown's choices for ${data.host}`, list, after))
+  root.replaceChildren(choices(`Lockdown's choices for ${data.host}`, list, after), foot(data))
   size(true)
   arm()
 }
@@ -537,7 +592,7 @@ function renderSheet(d: SheetData) {
   const rows = d.options.map((o) =>
     row(o.title, o.user_name || o.user_display_name, (e) => {
       if (deliberate(e)) void sheetPick(d, o, false)
-    }, "Passkey"),
+    }, undefined, { icon: "passkey" }),
   )
   root.append(lead, choices(`Passkeys for ${d.rp_id}`, rows, [anotherDevice()]))
   size(true)

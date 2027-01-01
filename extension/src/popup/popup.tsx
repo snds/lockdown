@@ -1,35 +1,34 @@
-// The toolbar popup on unicron 1.0 (brief B1, docs/plan/87-redesign-popup.md):
-// pairing with the app, the logins for the page in front, quick access over
-// the core's one search index (ranked, a typo forgiven, never a secret), copy
-// through the desktop's clipboard path, a one-time code shown in place, per-
-// site fill fixes and "Hide my email". It shows summaries only: title,
-// username, site, kind (D113 for crown jewels). The in-page menu and prompts
-// stay plain HTML (frame.ts): they load nothing a page could influence.
+// The toolbar popup (the approved Extension board, D1064; brief B1,
+// docs/plan/87-redesign-popup.md): pairing with the app, the logins for the
+// page in front, its one-time code, what was used lately, and search over the
+// core's one index (ranked, a typo forgiven, never a secret). Copies go
+// through the desktop's clipboard path. It shows summaries only: title,
+// username, site, kind (D113 for protected items). The in-page menu and
+// prompts stay plain HTML (frame.ts): they load nothing a page could influence.
 //
-// The frame: 360 wide, as tall as its content up to 600, the ground surface,
-// 12 px in. A top line holds the mark and the page's host, cut in the middle.
-// Where the popup can't act (connecting, no app, not paired, pairing, locked)
-// it says so in one centred column and offers the way out. Where it can, top
-// to bottom: the look-alike stop, the page's logins, Hide my email, Search,
-// and one status line. Every row is a compact ListRow with one action at its
-// trailing edge (review R16). Reading text is 13 px or more; overlines are
-// the only smaller text. Every look comes from unicron's props: no className
-// on a unicron part (the popup's ratchet is 0); layout wrappers are plain
-// elements.
+// The frame: 360 wide, as tall as its content up to 600. A top line holds the
+// mark, the page's host and the ⋯ (Fix this page, Lock Lockdown). Where the
+// popup can't act (connecting, no app, not paired, pairing, locked) it says so
+// in one centred column and offers the way out. Where it can: Search, For this
+// site, Recently used, one status line, and Open Lockdown and New login at the
+// foot. Every row is one anatomy: its tile, its title over one quiet line, and
+// one action at its end (review R16). Mono is for codes alone. Every look
+// comes from unicron's props: no className on a unicron part (the popup's
+// ratchet is 0); layout wrappers are plain elements.
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react"
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
 import {
-  AppLockup,
   Badge,
   Banner,
   Button,
-  CodeDisplay,
   DigitGroups,
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuItem,
-  formatNavCount,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Icon,
-  ListRow,
   NativeSelect,
   NativeSelectOption,
   SearchField,
@@ -40,6 +39,7 @@ import {
 } from "@unicron/ui"
 
 import { OPEN_HOW, type AliasOption, type ChangeLink, type FieldMatch, type FieldRole, type FillFix, type LinkState, type OpenedApp, type PageField, type PageMatches, type PickAnswer, type SearchItem, type ShownCode, type SiteFixView } from "../shared/protocol"
+import { FadeText, LockMark, Tile, TimePill } from "./marks"
 
 const params = new URLSearchParams(location.search)
 const tabParam = params.has("tab") ? Number(params.get("tab")) : undefined
@@ -50,13 +50,10 @@ function send<T>(msg: Record<string, unknown>): Promise<T> {
 
 type Say = (text: string) => void
 
-/** A count as the cross-app settlement writes it (Unicron 13): three digits (`012`), a comma from 1,000; unicron's own formatter. */
-const count = (n: number) => formatNavCount(n)
-
 /** How long a code shown here stays on screen. */
 const SHOWN_CODE_MS = 30_000
 
-type Site = { url?: string; tab_id?: number; matches: PageMatches | null }
+type Site = { url?: string; tab_id?: number; matches: PageMatches | null; /** The menu's "Fix this page" opened this popup. */ fix?: boolean }
 
 /** The host the top line names: the matcher's, or the address's for a web page it had nothing for. */
 function hostOf(site: Site | null): string {
@@ -70,16 +67,6 @@ function hostOf(site: Site | null): string {
   }
 }
 
-
-/**
- * A row's mono line: the person's own words (a username, a site) as written,
- * never in the overline's capitals, at 13 px, in Unicron 1.1's mono row role
- * (Lockdown 4; it replaces popup.css's stand-in).
- */
-function monoRow(text: ReactNode): ReactNode {
-  if (text === null || text === undefined || text === "") return undefined
-  return <span className="type-mono-row">{text}</span>
-}
 
 export function Popup() {
   const [state, setState] = useState<LinkState | null>(null)
@@ -107,17 +94,55 @@ export function Popup() {
     void send<Site>({ t: "site", tab_id: tabParam }).then((s) => setSite(s ?? { matches: null }))
   }, [canAct])
   const host = canAct ? hostOf(site) : ""
+  const [view, setView] = useState<"main" | "fix">("main")
+  const more = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (site?.fix) setView("fix")
+  }, [site])
+  const back = () => {
+    setView("main")
+    // Closing the second view returns focus to what opened it.
+    requestAnimationFrame(() => more.current?.focus())
+  }
+  const lock = async () => {
+    const next = await send<LinkState & { error?: string }>({ t: "lock" })
+    if (!next || next.error) setStatus(next?.error ?? "Lockdown didn't lock.")
+    else setState(next)
+  }
 
   return (
-    <main className="flex max-h-[600px] w-[360px] flex-col gap-3 overflow-y-auto bg-surface-ground p-3 text-foreground">
-      <header className="flex min-h-8 items-center justify-between gap-3 pb-3 rule-b">
-        <AppLockup name="Lockdown" showName={false} />
-        {host && (
-          <span className="min-w-0 type-overline text-muted-foreground" data-popup-host="">
+    <main className="flex max-h-[600px] w-[360px] flex-col bg-surface-ground text-text-body">
+      <header className="flex min-h-12 shrink-0 items-center gap-2 ps-4 pe-2">
+        <LockMark />
+        {host ? (
+          <span className="min-w-0 flex-1 type-ui text-text-secondary" data-popup-host="">
             <TruncatedText cut="middle">{host}</TruncatedText>
           </span>
+        ) : (
+          <span className="flex-1 type-ui text-text-secondary">Lockdown</span>
+        )}
+        {canAct && view === "main" && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button ref={more} variant="ghost" size="icon" aria-label="More">
+                  <Icon name="overflow-menu--horizontal" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end">
+              {(site?.matches?.logins.length ?? 0) > 0 && (
+                <>
+                  <DropdownMenuItem onClick={() => setView("fix")}>Fix this page</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem onClick={() => void lock()}>Lock Lockdown</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
       {!state ? (
         <Column>
           <h1 className="sr-only">Lockdown</h1>
@@ -125,6 +150,8 @@ export function Popup() {
             <Spinner /> Connecting to Lockdown…
           </p>
         </Column>
+      ) : canAct && view === "fix" ? (
+        <FixView tabId={site?.tab_id} onBack={back} say={setStatus} />
       ) : canAct ? (
         <Main site={site} say={setStatus} />
       ) : (
@@ -133,7 +160,25 @@ export function Popup() {
       <p role="status" aria-live="polite" className={canAct ? "type-caption text-muted-foreground" : "type-caption text-center text-muted-foreground"}>
         {status}
       </p>
+      </div>
+      {canAct && view === "main" && <Foot state={state} onChange={setState} say={setStatus} />}
     </main>
+  )
+}
+
+/** The way into the app: its window, or its window on an empty login. */
+function Foot({ state, onChange, say }: { state: LinkState; onChange: (s: LinkState) => void; say: Say }) {
+  const create = async () => {
+    const r = await send<{ shown?: boolean; error?: string }>({ t: "new_login" })
+    say(r?.shown ? "A new login is open in Lockdown." : (r?.error ?? OPEN_HOW))
+  }
+  return (
+    <footer className="flex shrink-0 items-center justify-between px-1 py-1.5 rule-t">
+      <OpenLockdown state={state} onChange={onChange} say={say} />
+      <Button variant="ghost" onClick={() => void create()}>
+        New login
+      </Button>
+    </footer>
   )
 }
 
@@ -269,7 +314,7 @@ function OpenLockdown({ state, onChange, say, primary = false }: { state: LinkSt
 function moveAmongActions(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
   const list = e.currentTarget
-  const actions = Array.from(list.querySelectorAll<HTMLElement>('[data-slot="list-row-action"] button'))
+  const actions = Array.from(list.querySelectorAll<HTMLElement>('[data-row-action] button'))
   const at = actions.indexOf(document.activeElement as HTMLElement)
   if (at < 0) return
   const next = actions[at + (e.key === "ArrowDown" ? 1 : -1)]
@@ -278,43 +323,131 @@ function moveAmongActions(e: KeyboardEvent<HTMLElement>) {
   next.focus()
 }
 
-/** A list of compact rows: a plain list, so the rows are its items (review R7). */
+/** A list of rows: a plain list, so the rows are its items (review R7). */
 function Rows({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul role="list" aria-label={label} className="flex flex-col" onKeyDown={moveAmongActions}>
+    <ul role="list" aria-label={label} className="flex flex-col gap-0.5" onKeyDown={moveAmongActions}>
       {children}
     </ul>
   )
 }
 
-function Main({ site, say }: { site: Site | null; say: Say }) {
-  const [view, setView] = useState<"main" | "fix">("main")
-  const fixButton = useRef<HTMLButtonElement>(null)
-  const back = () => {
-    setView("main")
-    // Closing the second view returns focus to what opened it.
-    requestAnimationFrame(() => fixButton.current?.focus())
+interface RowProps {
+  tile: ReactNode
+  title: ReactNode
+  /** One quiet line under the title: the person's own words, as written. */
+  line?: ReactNode
+  badge?: ReactNode
+  action?: ReactNode
+  menu?: ReactNode
+  /** The row the page is most likely for. */
+  first?: boolean
+}
+
+/** One row: the tile, the title over its line, and one action at the end. */
+function Row({ tile, title, line, badge, action, menu, first }: RowProps) {
+  return (
+    <li className={first ? "flex min-h-13 items-center gap-3 rounded-lg bg-surface-hover px-2 py-2" : "flex min-h-13 items-center gap-3 rounded-lg px-2 py-2"}>
+      {tile}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span data-row-title="" className="min-w-0 type-ui-emphasis text-text-body">
+            {typeof title === "string" ? <FadeText>{title}</FadeText> : title}
+          </span>
+          {badge && <span className="shrink-0">{badge}</span>}
+        </span>
+        {line && (
+          <span data-row-line="" className="type-caption text-text-secondary">
+            <FadeText>{line}</FadeText>
+          </span>
+        )}
+      </span>
+      {(action || menu) && (
+        <span data-row-action="" className="flex shrink-0 items-center gap-0.5">
+          {action}
+          {menu}
+        </span>
+      )}
+    </li>
+  )
+}
+
+/** A protected item's line: a small lock and the word. */
+function Guarded({ kind }: { kind?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon name="locked" size={12} />
+      {kind ? `Protected ${kind}` : "Protected"}
+    </span>
+  )
+}
+
+/** A code as it is read: in two groups. */
+const grouped = (code: string) => (code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code)
+
+/** A code shown in the popup, until it turns over. */
+type Shown = ShownCode & { key: string; until: number }
+
+/** Shows one code at a time, through the app's own gate, and forgets it when it turns over. */
+function useShownCode(say: Say) {
+  const [shown, setShown] = useState<Shown | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!shown) return
+    const t = setInterval(() => {
+      setNow(Date.now())
+      if (Date.now() >= shown.until) setShown(null)
+    }, 250)
+    return () => clearInterval(t)
+  }, [shown])
+  const show = async (key: string, item_id: string, field_id?: string) => {
+    const r = await send<ShownCode & { error?: string }>({ t: "code_show", item_id, field_id })
+    if (!r || r.error) return say(r?.error ?? "Lockdown didn't show the code.")
+    setNow(Date.now())
+    setShown({ ...r, key, until: Date.now() + Math.min(SHOWN_CODE_MS, (r.seconds_left ?? 30) * 1000) })
   }
+  return { shown, left: shown ? Math.max(0, (shown.until - now) / 1000) : 0, show }
+}
+
+/** The code itself, in mono, with the time it has left. A counter's code has no clock. */
+function CodeWords({ shown, left }: { shown: Shown; left: number }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className="font-mono type-body tabular-nums" aria-label={`Code ${shown.code.split("").join(" ")}`}>
+        {grouped(shown.code)}
+      </span>
+      {shown.seconds_left !== null && <TimePill left={left} period={30} />}
+    </span>
+  )
+}
+
+function Main({ site, say }: { site: Site | null; say: Say }) {
+  const [query, setQuery] = useState("")
   const lookalike = site?.matches?.lookalike_of ?? []
-  if (view === "fix") return <FixView tabId={site?.tab_id} onBack={back} say={say} />
   return (
     <>
       <h1 className="sr-only">Lockdown</h1>
-      {site && <SiteSection site={site} say={say} onFix={() => setView("fix")} fixButton={fixButton} />}
-      {site && <Aliases site={site} say={say} />}
-      <Search lookalike={lookalike} say={say} />
+      <Search query={query} onQuery={setQuery} lookalike={lookalike} listed={site?.matches?.logins.map((l) => l.item_id) ?? []} say={say}>
+        {site && <SiteSection site={site} say={say} />}
+        {site && <Aliases site={site} say={say} />}
+      </Search>
     </>
   )
 }
 
-function SiteSection({ site, say, onFix, fixButton }: { site: Site; say: Say; onFix: () => void; fixButton: RefObject<HTMLButtonElement | null> }) {
+function SiteSection({ site, say }: { site: Site; say: Say }) {
   const m = site.matches
+  const { shown, left, show } = useShownCode(say)
   if (!m) return null
   const stop = m.lookalike_of.length > 0
   const fill = async (itemId: string, title: string) => {
     if (site.tab_id === undefined) return
     const r = await send<PickAnswer & { error?: string }>({ t: "fill_tab", tab_id: site.tab_id, item_id: itemId })
     say(r?.done ? `Filled ${title}.` : (r?.confirm ?? r?.refuse ?? r?.error ?? "Lockdown didn't fill."))
+  }
+  const copyCode = async (itemId: string, field: string, title: string) => {
+    const r = await send<{ clears_in_secs?: number; error?: string }>({ t: "copy", item_id: itemId, field_id: field })
+    say(r?.error ?? `Copied the code for ${title}. Lockdown clears it in ${r?.clears_in_secs} seconds.`)
   }
   return (
     <>
@@ -323,42 +456,51 @@ function SiteSection({ site, say, onFix, fixButton }: { site: Site; say: Say; on
         <Banner size="compact" title="Stop:" body={`${m.host} isn't ${m.lookalike_of.join(", ")}. It only looks like a site you have a login for. Lockdown won't fill here.`} />
       )}
       {m.logins.length > 0 && (
-        <section className="flex flex-col">
-          {/* The host is in the top line already; a long one would push the
-              section's action out of the 336 px column (doc 87 §2). */}
-          <SectionHeader
-            inset
-            // The count rides in the overline: SectionHeader's own count is
-            // the 12 px meta role, under the popup's 13 px floor (R16).
-            title={`For this page ${count(m.logins.length)}`}
-            action={
-              <Button ref={fixButton} variant="ghost" size="sm" onClick={onFix}>
-                Fix this page
-              </Button>
-            }
-          />
+        <section className="flex flex-col gap-1">
+          <SectionHeader inset title="For this site" />
           <Rows label={`Logins for ${m.host}`}>
-            {m.logins.map((c, i) => {
+            {m.logins.flatMap((c, i) => {
               const title = c.title || m.host
-              return (
-                <ListRow
+              const field = c.code_field
+              const showing = shown?.key === c.item_id
+              const rows = [
+                <Row
                   key={c.item_id}
-                  render={<li />}
-                  size="compact"
-                  metaStyle="plain"
+                  first={i === 0 && !stop}
+                  tile={<Tile title={title} />}
                   title={title}
-                  meta={monoRow(c.crown_jewel ? "Protected" : c.username)}
-                  marks={c.asked ? <Badge>From quick access</Badge> : undefined}
+                  line={c.crown_jewel ? <Guarded /> : [c.username, c.asked && "From quick access"].filter(Boolean).join(" · ")}
                   action={
                     stop ? undefined : (
-                      <Button variant={i === 0 ? "default" : "secondary"} size="sm" aria-label={`Fill ${title}`} onClick={() => void fill(c.item_id, title)}>
+                      <Button variant={i === 0 ? "default" : "ghost"} size="sm" aria-label={`Fill ${title}`} onClick={() => void fill(c.item_id, title)}>
                         Fill
                       </Button>
                     )
                   }
                   menu={<ChangePassword itemId={c.item_id} title={title} say={say} />}
-                />
-              )
+                />,
+              ]
+              if (field && !stop)
+                rows.push(
+                  <Row
+                    key={`${c.item_id}:code`}
+                    tile={<Tile title="" kind="timer" />}
+                    title={showing ? <CodeWords shown={shown} left={left} /> : "One-time code"}
+                    line={showing ? "One-time code" : title}
+                    action={
+                      showing ? (
+                        <Button variant="ghost" size="sm" aria-label={`Copy code for ${title}`} onClick={() => void copyCode(c.item_id, field, title)}>
+                          Copy
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="sm" aria-label={`Show code for ${title}`} onClick={() => void show(c.item_id, c.item_id, field)}>
+                          Show
+                        </Button>
+                      )
+                    }
+                  />,
+                )
+              return rows
             })}
           </Rows>
         </section>
@@ -381,7 +523,20 @@ function ChangePassword({ itemId, title, say }: { itemId: string; title: string;
     else if (r.kind === "recipe") say(`Opened the page where ${r.host} changes passwords.${r.note ? ` ${r.note}` : ""}`)
     else say(r.checked ? `${r.host} has no change-password page Lockdown could find, so its front page is open.` : `Opened ${r.host}; look for its password settings.`)
   }
-  return <DropdownMenuItem onClick={() => void open()}>Change password</DropdownMenuItem>
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" size="icon-sm" aria-label={`More for ${title}`}>
+            <Icon name="overflow-menu--horizontal" />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => void open()}>Change password</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 // --- "Fix this page": per-site fill fixes (docs/plan/23-bridges.md §5) -----------
@@ -465,26 +620,20 @@ function FixView({ tabId, onBack, say }: { tabId?: number; onBack: () => void; s
           {data.fields.length ? (
             <Rows label="Fields on this page">
               {data.fields.map((f, i) => (
-                <ListRow
-                  key={i}
-                  render={<li />}
-                  size="compact"
-                  metaStyle="plain"
-                  title={<label htmlFor={`fix-role-${i}`}>{fieldName(f)}</label>}
-                  meta={monoRow(`${f.type} · now ${ROLES.find(([v]) => v === (f.role ?? ""))?.[1].toLowerCase() ?? "an ordinary field"}`)}
-                  // The Select sits under the words, not at the row's end: at
-                  // 336 px a trailing one leaves the field's name three lines
-                  // and its mono line cut (doc 87 §2).
-                  detail={
-                    <NativeSelect id={`fix-role-${i}`} size="sm" value={roles[i] ?? ""} onChange={(e) => setRoles({ ...roles, [i]: e.target.value as FieldRole | "" })}>
-                      {ROLES.map(([value, words]) => (
-                        <NativeSelectOption key={value} value={value}>
-                          {words}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  }
-                />
+                <li key={i} className="flex flex-col gap-1.5 px-2 py-2">
+                  <label htmlFor={`fix-role-${i}`} className="type-ui-emphasis break-words text-text-body">
+                    {fieldName(f)}
+                  </label>
+                  <span className="type-caption text-text-secondary">{`${f.type} · now ${ROLES.find(([v]) => v === (f.role ?? ""))?.[1].toLowerCase() ?? "an ordinary field"}`}</span>
+                  {/* Under the words, not at the row's end: at 336 px a trailing one leaves the name three lines (doc 87 §2). */}
+                  <NativeSelect id={`fix-role-${i}`} size="sm" value={roles[i] ?? ""} onChange={(e) => setRoles({ ...roles, [i]: e.target.value as FieldRole | "" })}>
+                    {ROLES.map(([value, words]) => (
+                      <NativeSelectOption key={value} value={value}>
+                        {words}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </li>
               ))}
             </Rows>
           ) : (
@@ -521,17 +670,15 @@ function Aliases({ site, say }: { site: Site; say: Say }) {
     else say(made.filled ? `Made ${made.address} and put it in the email field.` : `Made ${made.address}. This page has no email field to put it in; copy it from here.`)
   }
   return (
-    <section className="flex flex-col">
+    <section className="flex flex-col gap-1">
       <SectionHeader inset title="Hide my email" />
       <Rows label="Alias services">
         {services.map((svc) => (
-          <ListRow
+          <Row
             key={svc.item_id}
-            render={<li />}
-            size="compact"
-            metaStyle="plain"
+            tile={<Tile title={svc.name} kind="alias" />}
             title={svc.name}
-            meta={monoRow(svc.domain ? `On ${svc.domain}` : "A new address that forwards to you")}
+            line={svc.domain ? `On ${svc.domain}` : "A new address that forwards to you"}
             action={
               <Button variant="secondary" size="sm" aria-label={`New alias from ${svc.name}`} loading={busy === svc.item_id} onClick={() => void make(svc)}>
                 New alias
@@ -546,20 +693,38 @@ function Aliases({ site, say }: { site: Site; say: Say }) {
 
 // --- quick access: the core's search, copy and a code shown in place ------------
 
-/** A result's mono line: `kestrel04 // github.com`, or `card // protected`. */
-function resultLine(item: SearchItem): string {
-  if (item.crown_jewel) return `${item.kind} · protected`
-  return [item.username, item.host || item.subtitle].filter(Boolean).join(" · ") || item.kind
+/** A result's line: `kestrel04 · github.com`, or `Protected card`. */
+function resultLine(item: SearchItem): ReactNode {
+  if (item.crown_jewel) return <Guarded kind={item.kind} />
+  return [item.username, item.host || item.subtitle].filter(Boolean).join(" · ") || (item.kind === "code" ? "One-time code" : item.kind)
 }
 
-function Search({ lookalike, say }: { lookalike: string[]; say: Say }) {
-  const [query, setQuery] = useState("")
+/** How many of the last used items show before anything is typed. */
+const RECENT = 5
+
+interface SearchProps {
+  query: string
+  onQuery: (query: string) => void
+  lookalike: string[]
+  /** What For this site lists already, so Recently used doesn't say it twice. */
+  listed: string[]
+  say: Say
+  /** What stands between the field and the list while nothing is typed: the page's own. */
+  children: ReactNode
+}
+
+/**
+ * The search field, and under it either the page's logins with what was used
+ * lately, or what the words typed find.
+ */
+function Search({ query, onQuery, lookalike, listed, say, children }: SearchProps) {
   const [items, setItems] = useState<SearchItem[]>([])
   const [confirming, setConfirming] = useState<string | null>(null)
-  const [shown, setShown] = useState<(ShownCode & { item_id: string; expires?: number }) | null>(null)
+  const { shown, left, show } = useShownCode(say)
   const latest = useRef(0)
   const input = useRef<HTMLInputElement>(null)
-  const results = useRef<HTMLUListElement>(null)
+  const below = useRef<HTMLDivElement>(null)
+  const typed = query.trim() !== ""
   // The search has focus as soon as the popup opens (code-display aids).
   useEffect(() => input.current?.focus(), [])
   useEffect(() => {
@@ -577,83 +742,67 @@ function Search({ lookalike, say }: { lookalike: string[]; say: Say }) {
     )
     return () => clearTimeout(t)
   }, [query, say])
-  useEffect(() => {
-    if (!shown) return
-    const t = setTimeout(() => setShown(null), Math.min(SHOWN_CODE_MS, (shown.seconds_left ?? 30) * 1000))
-    return () => clearTimeout(t)
-  }, [shown])
 
-  const copy = async (item: SearchItem): Promise<boolean> => {
+  const copy = async (item: SearchItem) => {
     if (lookalike.length > 0 && confirming !== item.item_id) {
       // The paste path's explicit confirm (D166): this page imitates a saved site.
       setConfirming(item.item_id)
       say(`This page imitates ${lookalike.join(", ")}. Copy only if you mean to paste somewhere else.`)
-      return false
+      return
     }
     setConfirming(null)
     const r = await send<{ label?: string; clears_in_secs?: number; error?: string }>({ t: "copy", item_id: item.item_id })
-    if (r?.error) {
-      say(r.error)
-      return false
-    }
-    say(`Copied the ${r.label} for ${item.title}. Lockdown clears it in ${r.clears_in_secs} seconds.`)
-    return true
+    say(r?.error ?? `Copied the ${r?.label} for ${item.title}. Lockdown clears it in ${r?.clears_in_secs} seconds.`)
   }
-  const showCode = async (item: SearchItem) => {
-    const r = await send<ShownCode & { error?: string }>({ t: "code_show", item_id: item.item_id })
-    if (!r || r.error) say(r?.error ?? "Lockdown didn't show the code.")
-    else setShown({ ...r, item_id: item.item_id, expires: r.seconds_left === null ? undefined : Math.floor(Date.now() / 1000) + r.seconds_left })
-  }
-  // From the field, Down moves into the results.
-  const intoResults = (e: KeyboardEvent<HTMLElement>) => {
+  // From the field, Down moves into the rows.
+  const intoRows = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowDown") return
-    const first = results.current?.querySelector<HTMLElement>('[data-slot="list-row-action"] button')
+    const first = below.current?.querySelector<HTMLElement>("[data-row-action] button")
     if (!first) return
     e.preventDefault()
     first.focus()
   }
+  const rows = typed ? items : items.filter((i) => !listed.includes(i.item_id)).slice(0, RECENT)
   return (
-    <section className="flex flex-col gap-2">
-      <div onKeyDown={intoResults}>
-        <SearchField ref={input} placeholder="Search Lockdown" aria-label="Search Lockdown" value={query} onValueChange={setQuery} />
+    <>
+      <div onKeyDown={intoRows}>
+        <SearchField ref={input} placeholder="Search Lockdown" aria-label="Search Lockdown" value={query} onValueChange={onQuery} />
       </div>
-      <ul ref={results} role="list" aria-label="Results" className="flex flex-col" onKeyDown={moveAmongActions}>
-        {items.map((item) => {
-          const title = item.title || "Untitled"
-          const showing = shown?.item_id === item.item_id
-          // One action: Copy, or for a code, Show code and then Copy code
-          // while it is shown.
-          const action = !item.copy ? undefined : item.copy.how === "code" && !showing ? (
-            <Button variant="ghost" size="sm" aria-label={`Show code for ${title}`} onClick={() => void showCode(item)}>
-              Show code
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => void copy(item)}>
-              {confirming === item.item_id ? "Copy anyway" : showing ? "Copy code" : `Copy ${item.copy.label}`}
-            </Button>
-          )
-          return (
-            <ListRow
-              key={item.item_id}
-              render={<li />}
-              size="compact"
-              metaStyle="plain"
-              title={title}
-              meta={monoRow(resultLine(item))}
-              marks={item.exact === false ? <Badge>Close match</Badge> : undefined}
-              detail={
-                showing ? (
-                  // The code shown in place for its 30 seconds, display only (Lockdown 27): the row's
-                  // COPY CODE is its one copy, through the app's clipboard path, which reads the
-                  // clipboard's seconds (doc 87 §3). Two copy controls for one secret confuse.
-                  <CodeDisplay layout="compact" copy={false} code={shown.code} period={30} expiresAt={shown.expires} />
-                ) : undefined
-              }
-              action={action}
-            />
-          )
-        })}
-      </ul>
-    </section>
+      <div ref={below} className="flex flex-col gap-3">
+        {!typed && children}
+        {rows.length > 0 && (
+          <section className="flex flex-col gap-1">
+            {!typed && <SectionHeader inset title="Recently used" />}
+            <Rows label={typed ? "Results" : "Recently used"}>
+              {rows.map((item) => {
+                const title = item.title || "Untitled"
+                const showing = shown?.key === item.item_id
+                // One action: Copy, or for a code, Show and then Copy while it is shown.
+                const action = !item.copy ? undefined : item.copy.how === "code" && !showing ? (
+                  <Button variant="ghost" size="sm" aria-label={`Show code for ${title}`} onClick={() => void show(item.item_id, item.item_id)}>
+                    Show
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="sm" aria-label={confirming === item.item_id ? undefined : `Copy ${item.copy.label} for ${title}`} onClick={() => void copy(item)}>
+                    {confirming === item.item_id ? "Copy anyway" : "Copy"}
+                  </Button>
+                )
+                return (
+                  <Row
+                    key={item.item_id}
+                    tile={<Tile title={title} kind={item.kind} />}
+                    // The code takes its title's place while it shows, display only (Lockdown 27): Copy is its one copy.
+                    title={showing ? <CodeWords shown={shown} left={left} /> : title}
+                    line={showing ? title : resultLine(item)}
+                    badge={item.exact === false && !showing ? <Badge>Close match</Badge> : undefined}
+                    action={action}
+                  />
+                )
+              })}
+            </Rows>
+          </section>
+        )}
+      </div>
+    </>
   )
 }

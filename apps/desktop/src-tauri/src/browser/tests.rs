@@ -195,6 +195,8 @@ fn nothing_is_answered_before_pairing_and_a_wrong_proof_stays_unpaired() {
         "search",
         "copy",
         "code_show",
+        "lock",
+        "new_login",
         "wallet",
         "offer_save",
         "basic_auth",
@@ -952,4 +954,64 @@ fn open_lockdown_brings_the_window_forward_before_pairing_and_answers_nothing_el
     std::thread::sleep(SHOW_EVERY);
     assert_eq!(host.ok("show", json!({})), json!({ "shown": true }));
     assert_eq!(*shown.lock().unwrap(), 2);
+}
+
+#[test]
+fn a_login_s_own_code_shows_and_copies_by_its_field_and_one_kept_to_the_app_does_not() {
+    // The popup's "One-time code" row (D1064): the login's quick copy is its
+    // password, so the code is asked for by its field.
+    let rig = rig();
+    let id = rig
+        .app
+        .add_login("https://example.com", "me", b"hunter22".to_vec(), None)
+        .unwrap();
+    rig.app
+        .add_code(
+            "otpauth://totp/Ex:me?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Ex",
+            None,
+            Some(&id),
+        )
+        .unwrap();
+    let mut host = paired(&rig);
+    let m = host.ok("matches", json!({ "frame": "https://example.com/login" }));
+    let field = m["logins"][0]["code_field"].as_str().unwrap().to_string();
+    let ask = json!({ "item_id": id, "field_id": field });
+    let shown = host.ok("code_show", ask.clone());
+    assert_eq!(shown["code"].as_str().unwrap().len(), 6);
+    assert!(!shown.to_string().contains("GEZDGNBV"));
+    assert_eq!(host.ok("copy", ask.clone())["label"], "code");
+    // Without the field the login still copies its password.
+    assert_eq!(
+        host.ok("copy", json!({ "item_id": id }))["label"],
+        "password"
+    );
+    assert_eq!(*rig.clipboard.copies.lock().unwrap(), vec![6, 8]);
+    // A field that holds no code is never read through this.
+    let pw = json!({ "item_id": id, "field_id": "pw" });
+    assert_eq!(host.err("code_show", pw.clone()), "refused");
+    assert_eq!(host.err("copy", pw), "refused");
+    // Kept to the app: no code leaves for the browser.
+    rig.app
+        .set_exposure(&id, Some("app-only"), Default::default())
+        .unwrap();
+    assert_eq!(host.err("code_show", ask.clone()), "refused");
+    assert_eq!(host.err("copy", ask), "refused");
+    assert_eq!(rig.clipboard.copies.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn the_popup_locks_the_vault_and_opens_an_empty_login() {
+    let rig = rig();
+    let mut host = paired(&rig);
+    assert_eq!(host.err("new_login", json!({})), "unsupported");
+    let opened = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&opened);
+    rig.endpoint.on_new_login(Box::new(move || {
+        *count.lock().unwrap() += 1;
+        Ok(())
+    }));
+    assert_eq!(host.ok("new_login", json!({})), json!({ "shown": true }));
+    assert_eq!(*opened.lock().unwrap(), 1);
+    assert_eq!(host.ok("lock", json!({})), json!({ "locked": true }));
+    assert_eq!(host.err("search", json!({ "query": "" })), "locked");
 }
