@@ -77,6 +77,13 @@ export function rowDate(secs: number, nowSecs: number = Date.now() / 1000): stri
   return fullDate(secs, nowSecs)
 }
 
+/** A time in a sentence: `today at 09:40`, `yesterday at 18:40`, `tomorrow at 02:00`, or the date. */
+export function momentWords(secs: number, nowSecs: number = Date.now() / 1000): string {
+  const days = daysAgo(new Date(secs * 1000), new Date(nowSecs * 1000))
+  const day = days === 0 ? "today" : days === 1 ? "yesterday" : days === -1 ? "tomorrow" : null
+  return day ? `${day} at ${clockTime(secs)}` : fullDate(secs, nowSecs)
+}
+
 /** A date in a sentence: `today`, `yesterday`, or the date. */
 export function shortDate(secs: number, nowSecs: number = Date.now() / 1000): string {
   const days = daysAgo(new Date(secs * 1000), new Date(nowSecs * 1000))

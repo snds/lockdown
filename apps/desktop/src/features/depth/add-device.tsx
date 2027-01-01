@@ -38,7 +38,7 @@ function useSecondsLeft(expiresAt: number | null): number {
 
 /**
  * Add a device (docs/plan/22-security-depth.md §2; brief T2 and A1, doc 85).
- * ADD DEVICE opens a link: a review dialog (a sheet on a phone) with the
+ * Add a device opens a link: a review dialog (a sheet on a phone) with the
  * QR code and the code to type, a COPY (through the core's clipboard
  * path, Lockdown 1), and a segmented rule for the ten
  * minutes it works. When the new device joins, the dialog becomes the
@@ -142,7 +142,7 @@ export function AddDevice({ onNotice, onChanged }: AddDeviceProps) {
   return (
     <>
       <Button variant="secondary" onClick={start} disabled={busy} loading={busy && !link}>
-        Add device
+        Add a device
       </Button>
       {error && !link && <Banner size="compact" title={error} />}
       <AdaptiveDialog

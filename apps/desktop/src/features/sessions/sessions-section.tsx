@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 
-import { Badge, Banner, Button, ConfirmDialog, FieldRow, FieldRowAction, SectionHeader, Spinner, useViewport } from "@unicron/ui"
+import { Badge, Banner, Button, ConfirmDialog, Spinner } from "@unicron/ui"
 
 import { describeError } from "@/core/client"
-import { fullDate, shortId } from "@/lib/format"
+import { countName, fullDate, shortId } from "@/lib/format"
 import { ClockTime } from "@/components/clock-time"
+import { ItemFold } from "@/features/vault/item-card"
 
 import { clientWords } from "./client-words"
 import { useLiveClient, type SessionView } from "./live-client"
@@ -65,8 +66,8 @@ interface SessionsSectionProps {
 type Ending = { kind: "one"; session: SessionView } | { kind: "others" }
 
 /**
- * Signed in (`account-alerts`; brief T2): every live session on the server,
- * a Field Row each, with its device, when it was last used, its app,
+ * Signed in (`account-alerts`; brief T2, D1063): a fold that says how many
+ * live sessions the server has, and holds a row for each, with its device, when it was last used, its app,
  * address and sign-in date; this device's marked. **End** stops that
  * session's token at once, and that device has to sign in again with the
  * password; **End all others** does it to every session but this one. Each
@@ -84,8 +85,7 @@ export function SessionsSection({ onNotice, list }: SessionsSectionProps) {
 function Sessions({ list, onNotice, end: live }: { list: SessionList; onNotice: (text: string) => void; end: NonNullable<ReturnType<typeof useLiveClient>> }) {
   const { sessions, reload } = list
   const [ending, setEnding] = useState<Ending | null>(null)
-  // A phone puts the label over the value, so a date or a name is never cut (FieldRow `stacked`).
-  const rowSize = useViewport().widthClass === "compact" ? "stacked" : "default"
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -115,46 +115,44 @@ function Sessions({ list, onNotice, end: live }: { list: SessionList; onNotice: 
   // Nothing signed in on the server (a fresh account between syncs): the section says nothing at all.
   if (sessions && sessions.length === 0 && !shownError) return null
   return (
-    <section aria-label="Signed in" className="flex flex-col">
-      <SectionHeader
+    <>
+      <ItemFold
         title="Signed in"
-        count={sessions?.length}
-        action={
-          others.length > 0 ? (
-            <Button size="sm" variant="ghost-destructive" onClick={() => setEnding({ kind: "others" })} disabled={busy}>
+        summary={sessions ? countName(sessions.length, "session") : undefined}
+        // A failure is never left folded away.
+        open={open || !!shownError}
+        onOpenChange={setOpen}
+      >
+        {shownError && <Banner size="compact" title={shownError} />}
+        {!sessions && !shownError && <Spinner />}
+        <ul role="list" aria-label="Sessions" className="*:not-first:rule-t">
+          {sessions?.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 py-3">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="type-ui break-words text-text-body">{sessionDevice(s)}</span>
+                <span className="type-caption break-words text-text-secondary">
+                  <ClockTime secs={s.last_seen} prefix="Last used" />
+                  {` · ${[clientWords(s.client), s.address ? `from ${s.address}` : null, `signed in ${fullDate(s.created_at)}`].filter(Boolean).join(" · ")}`}
+                </span>
+              </div>
+              {s.current ? (
+                <Badge>This device</Badge>
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setEnding({ kind: "one", session: s })} disabled={busy} aria-label={`End the session on ${sessionDevice(s)}`}>
+                  End
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {others.length > 0 && (
+          <div className="py-2">
+            <Button size="sm" variant="secondary" onClick={() => setEnding({ kind: "others" })} disabled={busy}>
               End all others
             </Button>
-          ) : undefined
-        }
-      />
-      {shownError && <Banner size="compact" title={shownError} />}
-      {!sessions && !shownError && <Spinner />}
-      <div role="list" aria-label="Sessions">
-        {sessions?.map((s) => (
-          <div role="listitem" key={s.id}>
-            <FieldRow
-              size={rowSize}
-              label={sessionDevice(s)}
-              badge={s.current ? <Badge>This device</Badge> : undefined}
-              description={[clientWords(s.client), s.address ? `from ${s.address}` : null, `signed in ${fullDate(s.created_at)}`].filter(Boolean).join(" · ")}
-              action={
-                s.current ? undefined : (
-                  <FieldRowAction
-                    variant="ghost-destructive"
-                    onClick={() => setEnding({ kind: "one", session: s })}
-                    disabled={busy}
-                    aria-label={`End the session on ${sessionDevice(s)}`}
-                  >
-                    End
-                  </FieldRowAction>
-                )
-              }
-            >
-              <ClockTime secs={s.last_seen} prefix="Last used" />
-            </FieldRow>
           </div>
-        ))}
-      </div>
+        )}
+      </ItemFold>
       <ConfirmDialog
         open={ending !== null}
         onOpenChange={(o) => !o && !busy && setEnding(null)}
@@ -165,6 +163,6 @@ function Sessions({ list, onNotice, end: live }: { list: SessionList; onNotice: 
         tone="destructive"
         onConfirm={() => (ending ? end(ending) : undefined)}
       />
-    </section>
+    </>
   )
 }

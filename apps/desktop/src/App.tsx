@@ -34,6 +34,7 @@ import type { PasskeyUpgrade } from "@/features/passkeys/passkey-client"
 import { upgradeNews, usePasskeyUpgrades } from "@/features/passkeys/use-passkey-upgrades"
 import { readHealth } from "@/features/security/health-model"
 import { SecurityView } from "@/features/security/security-view"
+import { newDevices } from "@/features/devices/devices-model"
 import { SettingsView } from "@/features/settings/settings-view"
 import { useSharingClient } from "@/features/sharing/sharing-client"
 import { SharingLocalOnly, SharingView } from "@/features/sharing/sharing-view"
@@ -410,7 +411,7 @@ function Root() {
             <CodesView rows={rows ?? []} onChanged={() => void reload()} onOpenItem={openItem} />
           </PageColumn>
         )}
-        {nav.area === "settings" && <SettingsView status={status} onStatus={setStatus} lock={lock} onLock={setLock} onChanged={refreshStatus} onNotice={notice} />}
+        {nav.area === "settings" && <SettingsView status={status} onStatus={setStatus} lock={lock} onLock={setLock} onChanged={refreshStatus} onNotice={notice} fresh={newDevices(report?.findings).size} />}
         {nav.area === "sharing" && status.account?.local && (
           <PageColumn>
             <SharingLocalOnly />

@@ -42,6 +42,8 @@ interface SettingsViewProps {
   onLock: (state: LockState) => void
   onChanged: () => void
   onNotice: (text: string) => void
+  /** Devices the account saw for the first time and nobody has answered for: the blue dot on Devices. */
+  fresh?: number
 }
 
 /**
@@ -52,7 +54,7 @@ interface SettingsViewProps {
  * timers; this screen only edits them. Saves are silent; a failed one puts
  * the old value back with one critical line.
  */
-export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged, onNotice }: SettingsViewProps) {
+export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged, onNotice, fresh = 0 }: SettingsViewProps) {
   const { nav, go } = usePlaces()
   const frc = useFirstRunClient()
   const updates = useUpdates()
@@ -73,6 +75,7 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
     <>
       <SettingsPlaces
         marks={{
+          devices: fresh ? { state: "unread", label: fresh === 1 ? "1 new device" : `${fresh} new devices` } : undefined,
           recovery: status.recovery === "drilled" ? undefined : { square: true, label: status.recovery === "none" ? "no recovery kit yet" : "kit not tested" },
           updates: updateMark(updates),
         }}

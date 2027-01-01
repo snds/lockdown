@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 
-import { Badge, Banner, Button, FieldRow, FieldRowAction, FieldRowValue, Icon, MetaItem, MetaList, SectionHeader } from "@unicron/ui"
+import { Banner, Button, FieldRow, FieldRowAction, FieldRowValue, MetaItem, MetaList, SectionHeader, StatusOrb } from "@unicron/ui"
 
 import { BannerSlot, useBanner } from "@/app/banners"
 import { usePlaces } from "@/app/places"
@@ -10,9 +10,10 @@ import type { OncePage as OncePageData, Status, TransparencyView } from "@/core/
 import { AccountDialog } from "@/features/account/account-dialog"
 import { SplitWarning } from "@/features/server/server-checks"
 import { mirrorLine, splits } from "@/features/server/server-words"
-import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { FactsCard, SaveError, useFactSize, useGroupLevel } from "@/features/settings/setting-rows"
 import { hostOf } from "@/features/unlock/first-run-client"
-import { count, fullDateTime, rowDate } from "@/lib/format"
+import { ItemFold } from "@/features/vault/item-card"
+import { ageWords, count, momentWords } from "@/lib/format"
 
 import { OncePage, type ShownPage } from "./once-page"
 
@@ -22,46 +23,43 @@ interface StatusViewProps {
   onNotice: (text: string) => void
 }
 
-/** "Until Nov 14, 02:00": when this device's session runs out. */
-export function sessionUntil(secs: number): string {
-  return `Until ${fullDateTime(secs)}`
+/** "Until tomorrow at 02:00": when this device's session runs out. */
+export function sessionUntil(secs: number, nowSecs?: number): string {
+  return `Until ${momentWords(secs, nowSecs)}`
 }
 
-/** PUBLIC LOG's value: when this device last verified the server's log (D78, D79). */
-export function logValue(view: TransparencyView | null): string {
-  if (!view) return "Not checked yet. The next sync checks it."
-  return view.checked_at ? `Checked ${rowDate(view.checked_at)}` : "Not checked yet. The next sync checks it."
+/** The public log's value: when this device last verified the server's log (D78, D79), and whether the servers that copy it agree. */
+export function logValue(view: TransparencyView | null, nowSecs?: number): string {
+  if (!view?.checked_at) return "Not checked yet. The next sync checks it."
+  const mirrors = view.mirrors ?? []
+  const agree = mirrors.filter((c) => c.state === "agrees").length
+  const others = mirrors.length === 0 ? "" : agree === mirrors.length ? " Other servers agree." : ` ${agree} of ${mirrors.length} other servers agree.`
+  return `Checked ${momentWords(view.checked_at, nowSecs)}.${others}`
 }
 
 /**
- * Settings → Status (brief T4, doc 82): proves "locked, even from us"
- * (D95) on demand, says whether sync is healthy, and keeps support's facts
- * one step away. Top to bottom:
+ * Settings, Status (the approved Status board, D1063; brief T4): proves
+ * "locked, even from us" (D95) on demand, says whether sync is healthy, and
+ * keeps support's facts one step away. Top to bottom:
  *
- * - The one critical Banner Status shows: this device must sign in again
- *   (SIGN IN, the shell's Banner), was revoked (no sign-in), or the split
- *   view in D328's whole sentence.
- * - LOCKED, EVEN FROM US: one Field Row per proof with a VERIFIED or NOT
- *   YET Badge (both neutral, a check glyph beside VERIFIED: Lockdown 6), and
- *   CHECK NOW (secondary) in its header. A pass updates the rows without a
- *   message, and Vault history's line reads "Checked Today 09:02"
- *   (Lockdown 37; its lines are under Details); a failure is a
- *   critical Banner under the header in the core's words.
- * - ACCOUNT AND SYNC: the host, the login, the last sync and the session,
- *   SYNC NOW as a text action. No account: one sentence, REGISTER and SIGN
- *   IN. A local account: no server words, one line and SET UP SYNC.
- * - THIS DEVICE: its name, the persona (a fact, moved from the sidebar),
- *   the devices and the items.
- * - DETAILS, shut: the ids, folders, hashes and log numbers (R14), and the
+ * - The one critical Banner: this device must sign in again (the shell's),
+ *   was revoked (no sign-in), or the split view in D328's whole sentence.
+ * - One sentence for the whole page, "Everything checks out. Last checked
+ *   today at 09:40.", with Sync now and Check now. A failed check is a
+ *   critical Banner in the core's words.
+ * - Locked, even from us: one row a proof, with a green tick and Verified.
+ *   Green is for this alone.
+ * - Account and sync, or for a local account one line and Set up sync. No
+ *   account: one sentence, Register and Sign in.
+ * - This device, with the way to Devices.
+ * - Details, shut: the ids, folders, hashes and log numbers (R14), and the
  *   records held back until they verify (D574).
- *
- * No solid primary in the content (R19).
  */
 export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
   const client = useClient()
   const { go } = usePlaces()
   const { critical } = useBanner()
-  const size = useRowSize()
+  const size = useFactSize()
   const level = useGroupLevel()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -71,7 +69,8 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
   const [once, setOnce] = useState<ShownPage | null>(null)
   /** The core's words when the last sync stopped at the server's log; cleared by a sync that passed. */
   const [syncRefusal, setSyncRefusal] = useState<string | null>(null)
-  /** What the last CHECK NOW said: a pass's lines go under Details, a failure's words in a Banner. */
+  const [details, setDetails] = useState(false)
+  /** What the last Check now said: a pass's lines go under Details, a failure's words in a Banner. */
   const [audit, setAudit] = useState<{ ok: boolean; lines: string[]; at: number } | null>(null)
   const showOnce = (page: OncePageData) => setOnce({ title: "Your recovery kit", lines: page.lines, text: page.page.length ? decodeAndWipe(page.page) : null })
 
@@ -128,7 +127,7 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
   const mirrors = view?.mirrors ?? []
   const split = splits(mirrors).length > 0
   const revoked = account?.sign_in?.reason === "revoked"
-  const agree = mirrors.filter((c) => c.state === "agrees").length
+  const agree = !split && mirrors.every((c) => c.state === "agrees")
 
   // One critical Banner (cross-app §1, channel 4). A revoked device: the
   // core's sentence and no sign-in. A split the mirrors caught: D328's
@@ -154,71 +153,70 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
     )
 
   const kit = status.recovery !== "none"
+  const passed = (account !== null || local) && kit && (local || (!!view?.checked_at && agree))
+  const checkedAt = audit?.ok ? audit.at : (view?.checked_at ?? null)
+  const summary =
+    split || (audit && !audit.ok)
+      ? "Something doesn't check out."
+      : passed
+        ? `Everything checks out.${checkedAt ? ` Last checked ${momentWords(checkedAt)}.` : ""}`
+        : "Not everything is checked yet."
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {top}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p role="status" className="type-ui text-text-secondary">
+          {summary}
+        </p>
+        {account && (
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" onClick={() => void syncNow()} loading={busy === "sync"} disabled={busy !== null && busy !== "sync"}>
+              Sync now
+            </Button>
+            <Button variant="secondary" onClick={() => void checkNow()} loading={busy === "audit"} disabled={busy !== null && busy !== "audit"}>
+              Check now
+            </Button>
+          </div>
+        )}
+      </div>
       <SaveError text={error} />
+      {audit && !audit.ok && (
+        <Banner
+          tone="critical"
+          size="compact"
+          title="The check failed"
+          body={`${audit.lines.join(" ")} Nothing was changed. Try again when the server is reachable. If the words say the log was rewritten, stop syncing and keep this device's copy.`}
+        />
+      )}
 
-      <section aria-label="Locked, even from us" className="flex flex-col">
-        <SectionHeader
-          level={level}
-          title="Locked, even from us"
-          action={
-            account ? (
-              <Button variant="secondary" size="sm" onClick={() => void checkNow()} loading={busy === "audit"} disabled={busy !== null && busy !== "audit"}>
-                Check now
-              </Button>
-            ) : undefined
-          }
-        />
-        {audit && !audit.ok && (
-          <Banner
-            tone="critical"
-            size="compact"
-            title="The check failed"
-            body={`${audit.lines.join(" ")} Nothing was changed. Try again when the server is reachable. If the words say the log was rewritten, stop syncing and keep this device's copy.`}
+      <section aria-label="Locked, even from us" className="flex flex-col gap-2">
+        <SectionHeader level={level} title="Locked, even from us" />
+        <FactsCard>
+          <Proof
+            label="Master password"
+            ok={account !== null || local}
+            value={account !== null || local ? "Never leaves this computer." : "No account yet, so it is nowhere else."}
           />
-        )}
-        <Proof
-          label="Master password"
-          ok={account !== null || local}
-          value={account !== null || local ? "Never leaves this computer." : "No account yet, so it is nowhere else."}
-        />
-        <Proof label="Secret Key" ok={kit} value={!kit ? "No recovery kit yet." : local ? "Made on this computer." : "Made here. The server has never seen it."} />
-        {/* A passing CHECK NOW says so on its row, quietly: no toast (Lockdown 37). Its lines stay under Details. */}
-        <Proof label="Vault history" ok value={audit?.ok ? checkedWords(audit.at) : "Signed by your devices"} />
-        {account && <Proof label="Public log" ok={!!view?.checked_at} value={logValue(view)} />}
-        {account && mirrors.length > 0 && !split && (
-          <Proof label="Log mirrors" ok={agree === mirrors.length} value={agree === mirrors.length ? "Other servers agree" : `${agree} of ${mirrors.length} agree`} />
-        )}
+          <Proof label="Secret Key" ok={kit} value={!kit ? "No recovery kit yet." : local ? "Made on this computer." : "Made here. The server has never seen it."} />
+          <Proof label="Vault history" ok value="Signed by your devices." />
+          {account && <Proof label="Public log" ok={!!view?.checked_at && agree} value={logValue(view)} />}
+        </FactsCard>
       </section>
 
       {local ? (
-        <section aria-label="Sync" className="flex flex-col">
+        <section aria-label="Sync" className="flex flex-col gap-2">
           <SectionHeader level={level} title="Sync" />
-          <FieldRow
-            size={size}
-            label="Your vault"
-            action={<FieldRowAction onClick={() => go("settings-server")}>Set up sync</FieldRowAction>}
-          >
-            <FieldRowValue truncate="wrap">Your vault is kept on this computer only.</FieldRowValue>
-          </FieldRow>
+          <FactsCard>
+            <FieldRow size={size} label="Your vault" action={<FieldRowAction onClick={() => go("settings-server")}>Set up sync</FieldRowAction>}>
+              <FieldRowValue truncate="wrap">Your vault is kept on this computer only.</FieldRowValue>
+            </FieldRow>
+          </FactsCard>
         </section>
       ) : (
-        <section aria-label="Account and sync" className="flex flex-col">
-          <SectionHeader
-            level={level}
-            title="Account and sync"
-            action={
-              account ? (
-                <Button variant="ghost" size="sm" onClick={() => void syncNow()} loading={busy === "sync"} disabled={busy !== null && busy !== "sync"}>
-                  Sync now
-                </Button>
-              ) : undefined
-            }
-          />
+        <section aria-label="Account and sync" className="flex flex-col gap-2">
+          <SectionHeader level={level} title="Account and sync" />
           {account ? (
-            <>
+            <FactsCard>
               <FieldRow size={size} label="Server">
                 {hostOf(account.server)}
               </FieldRow>
@@ -226,19 +224,19 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
                 {account.login}
               </FieldRow>
               <FieldRow size={size} label="Last sync">
-                {account.last_sync_at ? rowDate(account.last_sync_at) : "Not yet"}
+                {account.last_sync_at ? sentence(ageWords(account.last_sync_at)) : "Not yet"}
               </FieldRow>
               <FieldRow
                 size={size}
-                label="Session"
-                action={!revoked && !account.sign_in ? <FieldRowAction onClick={() => signInNow(null)}>Sign in</FieldRowAction> : undefined}
+                label="Signed in"
+                action={!revoked && !account.sign_in ? <FieldRowAction onClick={() => signInNow(null)}>Sign in again</FieldRowAction> : undefined}
               >
-                {account.sign_in ? "Ended" : sessionUntil(account.session_expires_at)}
+                {account.sign_in ? "No longer" : sessionUntil(account.session_expires_at)}
               </FieldRow>
-              <SaveError text={syncRefusal ? `Sync refused: ${syncRefusal}` : null} />
-            </>
+              {syncRefusal && <SaveError text={`Sync refused: ${syncRefusal}`} />}
+            </FactsCard>
           ) : (
-            <div className="flex flex-col gap-4 pt-3">
+            <div className="flex flex-col gap-4 pt-1">
               <p className="type-body text-text-secondary">No account on this device. Register one on a server, yours or ours, to sync, or sign in to one you have.</p>
               <div className="flex flex-wrap gap-3">
                 <Button variant="secondary" size="sm" onClick={() => setDialog("register")}>
@@ -253,23 +251,26 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
         </section>
       )}
 
-      <section aria-label="This device" className="flex flex-col">
+      <section aria-label="This device" className="flex flex-col gap-2">
         <SectionHeader level={level} title="This device" />
-        <FieldRow size={size} label="Name">
-          {status.device_name}
-        </FieldRow>
-        <FieldRow size={size} label="Persona">
-          {status.persona_label}
-        </FieldRow>
-        <FieldRow size={size} label="Devices">
-          {status.devices_revoked ? `${count(status.devices)} · ${count(status.devices_revoked)} revoked` : count(status.devices)}
-        </FieldRow>
-        <FieldRow size={size} label="Items">
-          {count(status.live_items)}
-        </FieldRow>
+        <FactsCard>
+          <FieldRow size={size} label="Name">
+            {status.device_name}
+          </FieldRow>
+          <FieldRow size={size} label="Your devices" action={<FieldRowAction onClick={() => go("settings-devices")}>Devices</FieldRowAction>}>
+            {status.devices_revoked ? `${count(status.devices)} in use, ${count(status.devices_revoked)} revoked` : count(status.devices)}
+          </FieldRow>
+          <FieldRow size={size} label="Items">
+            {count(status.live_items)}
+          </FieldRow>
+        </FactsCard>
       </section>
 
-      <Details status={status} local={local} audit={audit?.ok ? audit.lines : null} level={level} />
+      <div className="rounded-xl rule-box">
+        <ItemFold title="Details" summary={local ? "Ids and folders, for anyone helping you" : "Ids, folders, and hashes, for anyone helping you"} open={details} onOpenChange={setDetails}>
+          <Details status={status} local={local} audit={audit?.ok ? audit.lines : null} level={level} />
+        </ItemFold>
+      </div>
 
       <AccountDialog
         kind={dialog}
@@ -291,37 +292,31 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
   )
 }
 
-/** The Vault history row's line after a passing CHECK NOW: "Checked Today 09:02" (Lockdown 37). */
-export function checkedWords(secs: number, nowSecs?: number): string {
-  return `Checked ${rowDate(secs, nowSecs)}`
-}
+const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
 
-/**
- * One proof: what it is, its fact in a sentence, and VERIFIED or NOT YET.
- * Both badges are neutral (Lockdown 6): green is Lockdown's own colour, not
- * "verified" (D701), so the word and a check glyph beside VERIFIED carry it.
- */
+/** One proof: what it is, its fact in a sentence, and a green tick with Verified, or Not yet. */
 function Proof({ label, ok, value }: { label: string; ok: boolean; value: string }) {
-  const size = useRowSize()
-  const badge = ok ? (
-    <Badge tone="neutral">
-      <Icon name="checkmark" aria-hidden="true" />
-      Verified
-    </Badge>
-  ) : (
-    <Badge tone="neutral">Not yet</Badge>
-  )
+  const size = useFactSize()
   return (
-    <FieldRow size={size} label={label} badge={badge}>
+    <FieldRow
+      size={size}
+      label={label}
+      action={
+        <span className="inline-flex items-center gap-2 type-ui text-text-secondary">
+          <StatusOrb state={ok ? "done" : "queued"} size="xs" tooltip={false} aria-hidden="true" />
+          {ok ? "Verified" : "Not yet"}
+        </span>
+      }
+    >
       <FieldRowValue truncate="wrap">{value}</FieldRowValue>
     </FieldRow>
   )
 }
 
 /**
- * DETAILS (brief T4, R14): what support asks for, shut until opened. The
+ * What support asks for (brief T4, R14), shut until opened. The persona, the
  * ids, folders and hashes; the log and the mirrors' words (not for a local
- * account: no server words); the last CHECK NOW's lines; then the records
+ * account: no server words); the last Check now's lines; then the records
  * held back until they verify, in the check's own words (D574).
  */
 function Details({ status, local, audit, level }: { status: Status; local: boolean; audit: string[] | null; level: 2 | 3 }) {
@@ -329,9 +324,9 @@ function Details({ status, local, audit, level }: { status: Status; local: boole
   const view = account?.transparency ?? null
   const held = status.held_back ?? []
   return (
-    <SectionHeader level={level} title="Details" summary={local ? "Ids and folders, for support" : "Ids, folders and the log, for support"} collapsible defaultOpen={false}>
-      <div className="flex flex-col gap-6 pt-3">
+      <div className="flex flex-col gap-6 pt-1 pb-2">
         <MetaList>
+          <MetaItem label="Persona">{status.persona_label}</MetaItem>
           <MetaItem label="Identity folder">
             <span className="break-all">{status.root}</span>
           </MetaItem>
@@ -390,6 +385,5 @@ function Details({ status, local, audit, level }: { status: Status; local: boole
           </div>
         )}
       </div>
-    </SectionHeader>
   )
 }

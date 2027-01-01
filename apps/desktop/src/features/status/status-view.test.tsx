@@ -63,14 +63,12 @@ describe("the Status screen (brief T4, doc 82)", () => {
     expect(within(proofs).getByText("Never leaves this computer.")).toBeInTheDocument()
     expect(within(proofs).getByText("Made here. The server has never seen it.")).toBeInTheDocument()
     expect(within(proofs).getAllByText("Verified")).toHaveLength(4)
-    // Green is Lockdown, not "verified" (Lockdown 6, D701): every proof's badge is neutral, VERIFIED with a check glyph.
-    for (const badge of proofs.querySelectorAll('[data-slot="badge"]')) expect(badge).toHaveAttribute("data-tone", "neutral")
-    for (const word of within(proofs).getAllByText("Verified")) expect(word.closest('[data-slot="badge"]')?.querySelector("svg")).not.toBeNull()
     expect(within(proofs).getByText(/^Checked /)).toBeInTheDocument()
-    // The persona is a fact of this device.
-    expect(screen.getByRole("region", { name: "This device" })).toHaveTextContent("Personal (Personal)")
+    expect(screen.getByText(/^Everything checks out\. Last checked /)).toBeInTheDocument()
+    expect(screen.queryByText("Personal (Personal)")).not.toBeInTheDocument()
     expect(screen.queryByText(status.device_id)).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole("button", { name: /Details/ }))
+    expect(screen.getByText("Personal (Personal)")).toBeInTheDocument()
     expect(screen.getByText(status.device_id)).toBeInTheDocument()
     expect(screen.getByText(`3 · ${"ab".repeat(32)}`)).toBeInTheDocument()
   })
@@ -188,8 +186,8 @@ describe("the Status screen (brief T4, doc 82)", () => {
     await waitFor(() => expect(audit).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(onNotice).not.toHaveBeenCalled()
-    // The pass says so on its row, quietly (Lockdown 37).
-    expect(screen.getByRole("region", { name: "Locked, even from us" })).toHaveTextContent(/Checked Today \d{2}:\d{2}/)
+    // The pass says so in the page's own sentence, quietly (Lockdown 37).
+    expect(screen.getByText(/^Everything checks out\. Last checked today at \d{2}:\d{2}\.$/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /Details/ }))
     expect(screen.getByRole("list", { name: "Last check" })).toHaveTextContent("3 entries of this account verified")
 
@@ -197,6 +195,7 @@ describe("the Status screen (brief T4, doc 82)", () => {
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent("The check failed")
     expect(alert).toHaveTextContent("a rollback")
+    expect(screen.getByText("Something doesn't check out.")).toBeInTheDocument()
     expect(alert).toHaveTextContent("Nothing was changed")
   })
 

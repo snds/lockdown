@@ -99,6 +99,8 @@ pub struct Finding {
     pub change_password: bool,
     /// The playbook's id ([`Playbook`]).
     pub playbook: String,
+    /// The device a `new_sign_in` is about, when this account lists it.
+    pub device_id: Option<String>,
     /// The account alert's number, for an alert.
     pub alert: Option<u64>,
     /// When it happened, for an alert.
@@ -439,6 +441,7 @@ fn finding(kind: &str, severity: &str, title: &str, playbook: &str) -> Finding {
         setup_url: None,
         change_password: false,
         playbook: playbook.into(),
+        device_id: None,
         alert: None,
         at: None,
         dismissed: None,
@@ -690,6 +693,7 @@ fn assemble(inp: &Inputs<'_>) -> SecurityReport {
                         "New device signed in",
                         "new-sign-in",
                     );
+                    f.device_id = device.map(|d| d.id.clone());
                     f.detail = match device {
                         Some(d) => format!(
                             "\u{201c}{}\u{201d} signed in to your Lockdown account for the first time. If that wasn't you, revoke it in Devices.",

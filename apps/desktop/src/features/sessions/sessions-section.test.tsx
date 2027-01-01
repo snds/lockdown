@@ -37,6 +37,9 @@ function fakeLive(over: Partial<LiveClient>): LiveClient & { emit: (n: LiveNotic
   }
 }
 
+/** The section is a fold: open it. */
+const unfold = async () => userEvent.click(await screen.findByRole("button", { name: /^Signed in/ }))
+
 describe("the Signed in section", () => {
   it("lists every session with its device, client, address and times, this device marked", async () => {
     render(
@@ -44,6 +47,8 @@ describe("the Signed in section", () => {
         <SessionsSection onNotice={() => {}} />
       </LiveClientProvider>,
     )
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Signed in/ })).toHaveTextContent("2 sessions"))
+    await unfold()
     const list = await screen.findByRole("list", { name: "Sessions" })
     const [first, second, ...rest] = within(list).getAllByRole("listitem")
     if (!first || !second) throw new Error("two rows")
@@ -66,6 +71,7 @@ describe("the Signed in section", () => {
         <SessionsSection onNotice={notice} />
       </LiveClientProvider>,
     )
+    await unfold()
     await userEvent.click(await screen.findByRole("button", { name: "End the session on Device dev-phon" }))
     expect(sessionEnd).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "End" }))
@@ -89,6 +95,7 @@ describe("the Signed in section", () => {
         <SessionsSection onNotice={() => {}} />
       </LiveClientProvider>,
     )
+    await unfold()
     await screen.findByText("Lockdown on laptop")
     expect(screen.queryByRole("button", { name: "End all others" })).not.toBeInTheDocument()
     sessionList.mockResolvedValueOnce([laptop, phone])
@@ -112,6 +119,7 @@ describe("the Signed in section", () => {
         <SessionsSection onNotice={() => {}} list={list} />
       </LiveClientProvider>,
     )
+    await unfold()
     expect(await screen.findByText("Lockdown on laptop")).toBeInTheDocument()
     expect(screen.queryByText("Device dev-phon")).not.toBeInTheDocument()
     expect(sessionList).not.toHaveBeenCalled()

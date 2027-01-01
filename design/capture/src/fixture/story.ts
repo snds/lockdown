@@ -192,6 +192,7 @@ export function securityReport(world: World, dismissed: Set<string>): SecurityRe
       item_title: null,
       item_kind: null,
       site: null,
+      device_id: DEVICES.find((d) => d.name === "linux-a7f3")?.id ?? null,
       alert: 42,
       at: ago(2),
     },

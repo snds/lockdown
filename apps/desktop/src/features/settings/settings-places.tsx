@@ -17,6 +17,9 @@ interface SettingsPlacesProps {
   children: (shown: SettingsSection) => ReactNode
 }
 
+/** The sections that open with a sentence of their own, its actions beside it. */
+const OWN_LINE = new Set<SettingsSection>(["devices", "status"])
+
 /**
  * Settings as places (the approved Settings board, D1062): the sections
  * `places.ts` lists for this build, with the open one read from and written
@@ -55,7 +58,7 @@ export function SettingsPlaces({ marks, children }: SettingsPlacesProps) {
         <PageBar lead="Settings" title={shown.label} />
         <div className="mx-auto flex w-full max-w-164 flex-col gap-6 pt-2 pb-12">
           {content}
-          <p className="type-ui text-text-secondary">{sectionLine(surface, section, shown.description)}</p>
+          {!OWN_LINE.has(section) && <p className="type-ui text-text-secondary">{sectionLine(surface, section, shown.description)}</p>}
           {children(section)}
         </div>
       </PageColumn>
