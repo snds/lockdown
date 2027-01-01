@@ -24,6 +24,9 @@
 #    packaging/macos/make-self-signed-identity.sh exactly as Sean runs it:
 #    both builds signed with it; B reads A's token, with no sign-in.
 # 3. packaging/macos/check-signature.sh accepts each build's state.
+# 4. packaging/macos/set-up-signing.sh, unattended, with a stand-in for gh: it
+#    gives GitHub an identity that opens with the password it gives, prints
+#    no password, carries on after a run that stopped, and then does nothing.
 set -eu
 
 out=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -146,6 +149,41 @@ fi
 if sh "$here/packaging/macos/check-signature.sh" developer-id "$out/stable-b" >/dev/null 2>&1; then
   fail "check-signature.sh took the self-signed identity for a Developer ID"
 fi
+
+echo "4. the whole setup in one unattended run (a stand-in for gh)"
+mkdir -p "$out/bin" "$out/secrets"
+cat >"$out/bin/gh" <<'GH'
+#!/bin/sh
+# Keeps each secret as a file; "gh api" lists them by name.
+case "$1 $2" in
+  "api "*) ls "$FAKE_SECRETS" ;;
+  "secret set") [ ! -e "$FAKE_SECRETS.down" ] || exit 1; cat >"$FAKE_SECRETS/$3" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$out/bin/gh"
+setup() {
+  PATH="$out/bin:$PATH" FAKE_SECRETS="$out/secrets" LOCKDOWN_SIGNING_DIR="$out/setup" \
+    sh "$here/packaging/macos/set-up-signing.sh" </dev/null >>"$out/setup.txt" 2>&1
+}
+touch "$out/secrets.down"
+if setup; then fail "the setup passed though GitHub refused the secrets"; fi
+[ -s "$out/setup/lockdown-self-signed.p12" ] || { cat "$out/setup.txt"; fail "the setup made no identity"; }
+made=$(shasum "$out/setup/lockdown-self-signed.p12")
+rm "$out/secrets.down"
+setup || { cat "$out/setup.txt"; fail "the setup didn't carry on after a run that stopped"; }
+[ "$made" = "$(shasum "$out/setup/lockdown-self-signed.p12")" ] || fail "carrying on made a second identity"
+SETUP_PASSWORD=$(cat "$out/secrets/MACOS_SELFSIGNED_CERTIFICATE_PASSWORD")
+export SETUP_PASSWORD
+base64 -D -i "$out/secrets/MACOS_SELFSIGNED_CERTIFICATE" -o "$out/setup.p12"
+$openssl pkcs12 -in "$out/setup.p12" -passin env:SETUP_PASSWORD -nokeys >/dev/null 2>&1 \
+  || fail "the two secrets don't belong together"
+if grep -q "$SETUP_PASSWORD" "$out/setup.txt"; then fail "the setup printed the password"; fi
+setup || fail "a run after the setup failed"
+tail -n 1 "$out/setup.txt" | grep -q "^Already set up" || fail "a run after the setup did something"
+[ "$made" = "$(shasum "$out/setup/lockdown-self-signed.p12")" ] || fail "a run after the setup changed the identity"
+cat "$out/setup.txt"
+rm -rf "$out/setup" "$out/secrets" "$out/setup.p12"
 
 if grep -q -- "-25308" "$log"; then
   fail "the keychain wanted to ask the person (errSecInteractionNotAllowed) somewhere above"
