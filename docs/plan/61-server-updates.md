@@ -6,9 +6,9 @@ _Second slice: `lane/servers/helper-wiring`, built 2026-11-08 (lane D, after the
 
 ## For future agent
 
-- **TL;DR:** Every push to `main` publishes `ghcr.io/snds/lockdown-server` tagged `<x.y.z-main.<commit time>>` and `main` (release.yml `server-image`). A main-channel server reads `main-build`'s `latest.json` at start, every six hours (a switch on the admin page, on by default) and when asked, and its admin page says "Version … is out." with `docker compose pull && docker compose up -d`.
+- **TL;DR:** Every push to `main` publishes `ghcr.io/snds/lockdown-server` tagged `<x.y.z-main.<commit time>>` and `main` (release.yml `server-image`). A main-channel server reads `lockdown-server-main`'s and `main-build`'s `latest.json` at start, every six hours (a switch on the admin page, on by default) and when asked, goes by the newer build, and its admin page says "Version … is out." with `docker compose pull && docker compose up -d`.
 - **TL;DR (helper):** With `host-helper.env` set (`HOST_HELPER_URL`, `HOST_HELPER_STACK`, `HOST_HELPER_KEY`), the card offers **Update to {v}** and **Reload**; each asks the host helper through its signed client on a thread of its own, sends the operator to a waiting page that polls `/admin/updates/state`, and lands in the operator's log. Without it, the command and a link to the helper's install steps.
-- **Since 2026-11-14:** the image is also named in `lockdown-server-main` on snds/releases, in the shape every server's feed has (doc 66 §3). No server reads it yet; `server_image` in `main-build`'s manifest stays as the bridge.
+- **Since 2026-11-14:** the image is also named in `lockdown-server-main` on snds/releases, in the shape every server's feed has (doc 66 §3). **Since 2026-12-31** servers read it. `server_image` in `main-build`'s manifest stays as the bridge: older servers read only that, and newer ones read it too (§2).
 - **Read with:** `bins/server/src/updates.rs` (the check, the switch, the admin section and its forms, the waiting page), `bins/server/src/helper.rs` (the helper's settings, the `HostHelper` trait, refusals in words), `bins/server/tests/operator.rs` (the admin page's update tests), `.github/workflows/release.yml` (`meta`, `server`, `server-image`), `compose.yaml`, docs/self-host.md §13.
 - **Do not:**
   - Give the server a Docker socket, host access or any way to restart itself. Update and Reload belong to the host helper; the server only asks it, signed, for the version on offer.
@@ -30,17 +30,20 @@ It uses `GITHUB_TOKEN` with `packages: write`; no secret is stored. The Dockerfi
 
 `compose.yaml` now names `ghcr.io/snds/lockdown-server:main` and keeps `build: .`, so `docker compose up -d` runs the published image and `up -d --build` builds the same commit from the checkout.
 
-The image and the manifest are published by different jobs. A merge whose desktop builds fail publishes the image but no new manifest, so servers keep saying they are up to date until the next merge. A merge whose image push fails but whose desktop builds pass would offer a version that `:main` doesn't have yet; `server-image` failing shows on the run.
+The image and `main-build`'s manifest are published by different jobs. A merge whose desktop builds fail still publishes the image and the server's own manifest, so newer servers see the build; servers from before 2026-12-31 wait for the next merge. A merge whose image push fails but whose desktop builds pass would offer a version that `:main` doesn't have yet; `server-image` failing shows on the run.
 
 ## 2. The check
 
 | Piece | What it does |
 |---|---|
-| `FEED` | The desktop app's main channel: `releases/download/main-build/latest.json`, GitHub's hosts, no stable endpoint yet. |
+| `FEED` | The server's own manifest: `lockdown-server-main`'s `latest.json` on snds/releases, GitHub's hosts, no stable endpoint yet. Its page for people stays `main-build`. |
+| `BRIDGE` | The desktop app's manifest on `main-build`, read beside `FEED` on every check. |
+| `newest` | The newer build of the two; `FEED`'s when they name the same one. If one is missing or can't be read, the other answers. The check fails only when neither can be read. |
 | `running()` | The version the binary was built as (`CARGO_PKG_VERSION`, stamped by `stamp-version.py` on every build but a tag's). |
 | `Channel::of` (kit) | `x.y.z-main.*` checks; a plain version (a tag build, or a build from source) doesn't, and says so. |
-| `hop_allowed` | The kit's `allowed` (https, GitHub's hosts, no user name, the usual port) on the manifest's address and on every redirect, at most five. |
-| `judge` | Reads `version` from the manifest (at most 256 KiB), and the kit's `is_newer` decides. |
+| `hop_allowed` | The kit's `allowed` (https, GitHub's hosts, no user name, the usual port) on the manifests' addresses and on every redirect, at most five. |
+| `read_server`, `read_bridge` | Read `version` and the image's digest from each shape (at most 256 KiB). The server's own manifest must carry `lockdown-server`, this server's image and a well-formed digest, or it isn't used. |
+| `judge` | The kit's `is_newer` decides against the running version. |
 | `GitHub` | A blocking `reqwest` client: 20 s timeout, the redirect rule, `accept: application/json`, user agent `lockdown-server`. |
 | `Updates` | The status (`Idle`, `Checking`, `UpToDate`, `Available`, `Failed`, the kit's `UpdateState`), the offered version, the error, when it last checked. One check at a time. |
 | `spawn` | A thread that checks at start and then every six hours (the kit's `CHECK_EVERY`) while the switch is on. A build that doesn't check starts none. The in-process local server (`local.rs`) never starts it. |
@@ -88,7 +91,7 @@ The host helper (snds/app-updates `host-helper/`, merged as `c0ff0bf`) runs besi
 | `helper::Setting` | Read at start from `HOST_HELPER_URL`, `HOST_HELPER_STACK`, `HOST_HELPER_KEY` (the stack's `host-helper.env`, handed in by the helper's `compose.override.yaml`). None set: `Off`. Some set but unusable: `Broken`, with the client's sentence (never the key). All good: `Ready`, the helper's `Client`. |
 | `helper::HostHelper` | `update` and `restart`, so tests give a fake; the real one is the client (signed requests, signed replies checked; an unsigned answer is ignored). |
 | `Updates::begin` / `finish` / `refuse` | One action at a time (a stuck one stops blocking after the client's 20-minute limit plus a minute); the last one's outcome stays for the card. |
-| `POST /admin/updates/update` | Form: `csrf`, `tag`. Signed in, the session's token, and `tag` must be the version on offer now (else "The version on offer has changed since the page was loaded. Look at the Updates card again."). Asks the helper for `{tag}`, with `expect_digest` set to the manifest's `server_image.digest` for that version when it names one (D692): the helper then refuses any other build and restarts nothing. A manifest without one (older, or the image job failed) leaves the helper checking the tag only. |
+| `POST /admin/updates/update` | Form: `csrf`, `tag`. Signed in, the session's token, and `tag` must be the version on offer now (else "The version on offer has changed since the page was loaded. Look at the Updates card again."). Asks the helper for `{tag}`, with `expect_digest` set to the image digest the manifest names for that version (`images.server.digest`, or the bridge's `server_image.digest` when it names one, D692): the helper then refuses any other build and restarts nothing. A manifest without one (older, or the image job failed) leaves the helper checking the tag only. |
 | `POST /admin/updates/reload` | Form: `csrf`. Asks the helper to restart. |
 | The call | On a plain thread named `host-helper`, not the runtime's blocking pool, so shutting down never waits for it. The request answers at once with `303` to the waiting page. |
 | `GET /admin/updates/progress` | The waiting page, with one script allowed by its hash (`connect-src 'self'`): every two seconds it reads `GET /admin/updates/state` (`{version, kind, state, message}`, signed in only). A failed request: "Reconnecting… the server is restarting." A sign-in asked for: the server restarted (sign-ins live in memory). A new version: it says so. A refusal: its words. It gives up after 15 minutes and points to the helper's log. |

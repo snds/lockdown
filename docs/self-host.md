@@ -242,11 +242,11 @@ The mirror pins the account server's log key on first sight and keeps each new h
 
 ## 13. Updates
 
-**What the server checks.** A server built on the main channel (the published image, version `x.y.z-main.<commit time>`) reads one file, the main channel's manifest at `https://github.com/snds/lockdown/releases/download/main-build/latest.json`, the same one the desktop app follows. It reads it when it starts, every six hours after that, and whenever you press **Check for updates** on the admin page (`/admin`, under **Updates**). It follows the desktop app's rules, from the shared update kit:
+**What the server checks.** A server built on the main channel (the published image, version `x.y.z-main.<commit time>`) reads two small files: its own manifest at `https://github.com/snds/releases/releases/download/lockdown-server-main/latest.json`, and the desktop app's at `https://github.com/snds/lockdown/releases/download/main-build/latest.json`. It goes by the newer build of the two, so a missing or outdated file never hides an update. It reads them when it starts, every six hours after that, and whenever you press **Check for updates** on the admin page (`/admin`, under **Updates**). It follows the desktop app's rules, from the shared update kit:
 
 - only https, only on `github.com` and GitHub's release-asset hosts, and every redirect is checked the same way;
 - only a strictly newer version counts;
-- it sends nothing about your server: one `GET` with the user agent `lockdown-server`, no version, no account, no address beyond the one every connection has.
+- it sends nothing about your server: one `GET` for each file, with the user agent `lockdown-server`, no version, no account, no address beyond the one every connection has.
 
 **Check for updates automatically** (on by default) is the switch beside the button. Off, the server checks only when you press the button. A server built from source or from a tagged release (a plain version such as `0.1.0`) doesn't check, and the page says so.
 
@@ -268,6 +268,6 @@ docker compose pull && docker compose up -d
 
 Either way the server goes away for a few seconds. The page waits for it ("Reconnecting… the server is restarting.") and says when it is back; sign-ins live in memory, so you sign in again afterwards. If the helper refuses (a version its allow-list doesn't allow, the server's and the host's clocks more than 90 seconds apart, a key it doesn't recognise, an update already running), nothing changes and the card says why in words. Every request is in the operator's log: who asked (the operator, and from which address), what, which version, and how it went; never the key.
 
-Lockdown's manifest doesn't name the image's digest yet, so the server can't pass one and the helper checks the tag only (the helper's allow-list still limits it to this server's own repository and its main-channel versions). Vale's manifest does; Lockdown's will when the release workflow writes it.
+The manifest names the image's digest, its exact fingerprint. The server passes it to the helper, which refuses any other build and restarts nothing.
 
 Without the helper (no `host-helper.env`), the card shows the command above and a link to the helper's install steps. `docker compose up -d` works the same with or without it: the helper's override file is the only change, and it lives beside your `compose.yaml`, not in this repository.

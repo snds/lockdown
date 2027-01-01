@@ -12,14 +12,14 @@ Words used here:
 ## For future agent
 
 - **TL;DR:** Every merge to `main` still publishes `main-build` on this repository first, exactly as before. Then, with the secret `RELEASES_TOKEN`, it also publishes the same signed update files to `lockdown-main` on snds/releases, and names the server image in `lockdown-server-main` there. Without the secret both are skipped with a notice and the run passes.
-- **TL;DR (not switched):** The app and the server still read `main-build`. Nothing installed changes what it trusts. Moving the address they read is Sean's decision (§6).
+- **TL;DR (switched 2026-12-31):** New builds of the app read `lockdown-main`, and the server reads `lockdown-server-main` beside `main-build` (§6). Copies installed before still read `main-build`. What an update must pass didn't change.
 - **TL;DR (web vault):** The web vault's build writes `build.json` and its id into the page. An open tab asks for `build.json` again later and knows when the server has a newer page. It reloads by itself only when nobody is signed in in that tab. Signed in, it only offers.
 - **Read with:** `.github/workflows/release.yml` (`main-channel` steps after "Replace the main-build pre-release's files", and `server-feed`), `packaging/update/publish-feed.sh`, `packaging/update/write-server-manifest.py`, `packaging/update/test_update_scripts.py`, `.github/workflows/ci.yml` (`updater`), `apps/web/build-stamp.ts`, `apps/web/src/core/build-watch.ts` and `build-watch-dom.ts`, `apps/web/e2e/build-watch.spec.ts`.
 - **Do not:**
-  - Remove, skip or reorder the `main-build` publish. It is what every installed app and every running server reads. If it is ever retired, its last `latest.json` stays in place.
+  - Remove, skip or reorder the `main-build` publish. It is what every app installed before 2026-12-31 reads, and every server. If it is ever retired, its last `latest.json` stays in place.
   - Put `RELEASES_TOKEN` in any step but the ones that write to snds/releases, or pass it as an argument. `gh` reads it from `GH_TOKEN`.
   - Upload anything to the shared feed that the manifest does not name. The page people download from by hand stays on this repository (§2).
-  - Loosen the hosts rule to make the move. It needs no change: snds/releases is on the same GitHub hosts (§6).
+  - Loosen the hosts rule to make the move. It needed no change: snds/releases is on the same GitHub hosts (§6).
   - Make the web vault reload by itself while someone is signed in. A reload ends the tab's sign-in (§4).
   - Change the web vault's Content Security Policy for the watch. `connect-src 'self'` already allows it.
 
@@ -27,9 +27,9 @@ Words used here:
 
 | What | Where | Who can write it | Who reads it today |
 |---|---|---|---|
-| The desktop feed, the bridge | `main-build` on snds/lockdown | The `main-channel` job, with this repository's own short-lived token (D685) | Every installed desktop app, and every running server |
-| The desktop feed, shared | `lockdown-main` on snds/releases | Anything that holds `RELEASES_TOKEN` | Nothing yet (§6) |
-| The server feed, shared | `lockdown-server-main` on snds/releases | Anything that holds `RELEASES_TOKEN` | Nothing yet (§3) |
+| The desktop feed, the bridge | `main-build` on snds/lockdown | The `main-channel` job, with this repository's own short-lived token (D685) | Desktop apps installed before 2026-12-31, and every running server |
+| The desktop feed, shared | `lockdown-main` on snds/releases | Anything that holds `RELEASES_TOKEN` | Desktop apps built since 2026-12-31 (§6) |
+| The server feed, shared | `lockdown-server-main` on snds/releases | Anything that holds `RELEASES_TOKEN` | Servers built since 2026-12-31 (§3) |
 | The server image | `ghcr.io/snds/lockdown-server` | The `server-image` job (`GITHUB_TOKEN`, `packages: write`) | A server's host, on Update |
 | The page people download from by hand | `https://github.com/snds/lockdown/releases/tag/main-build` | The `main-channel` job only | A person on Linux, or where the app can't replace itself (D688) |
 | The web vault's build id | `build.json` beside the page, on each server | The web vault's build | Every open web vault tab on that server |
@@ -51,7 +51,7 @@ The signatures are the ones the job already checked against `updater.pub` with `
 | What | What happens |
 |---|---|
 | `RELEASES_TOKEN` isn't set | The steps are skipped. The run says so in a notice and in its summary, and passes. `main-build` is published as usual. |
-| The token expired, or can't reach snds/releases | The step fails, after `main-build` was published. Installed apps keep updating. The run is red, so it is seen. |
+| The token expired, or can't reach snds/releases | The step fails, after `main-build` was published. Apps installed before the move keep updating; newer ones wait for the next good publish. The run is red, so it is seen. |
 | GitHub can't say whether `lockdown-main` is there (a network error, a rate limit) | The step fails. Only GitHub's own "release not found" counts as a first run, so the never-backwards check is never skipped. |
 | The shared feed already has this version or a newer one | `write-manifest.py` refuses and the step fails. Nothing is uploaded. |
 | An upload fails half way | The old `latest.json` is still in place and still names the old files, which are still there. |
@@ -76,7 +76,7 @@ A new job, `server-feed`, runs after `server-image` has pushed the image and mov
 - The job has `contents: read` and nothing else. It can't write to this repository or to the registry. The token is in one step.
 - It is written last, so it never names an image that isn't in the registry.
 
-**No running server reads it yet.** Servers read `server_image.digest` in `main-build`'s `latest.json` (D692), and that field stays: it is the bridge. The shared desktop manifest carries the same field, so the two manifests are the same build in every way. Reading the server feed is a later change to `bins/server/src/updates.rs` (§6).
+**Servers read it since 2026-12-31** (`bins/server/src/updates.rs`, §6), beside `server_image.digest` in `main-build`'s `latest.json` (D692). That field stays: it is the bridge, and the only one older servers read. The shared desktop manifest carries the same field, so the two manifests are the same build in every way.
 
 ## 4. The open web vault
 
@@ -128,9 +128,16 @@ Both pins in `Cargo.toml` name commit `2a2a63f0f9a4`, the kit's crate 0.2.0. It 
 
 When the kit is tagged `v0.2.0` at that commit, the two lines become `tag = "v0.2.0"`.
 
-## 6. What is not switched, and what Sean decides
+## 6. The move to the shared feed
 
-The app (`apps/desktop/src-tauri/src/updater.rs`, `MAIN_ENDPOINT`) and the server (`bins/server/src/updates.rs`, `FEED`) still read `main-build`. This slice only makes the shared feed exist.
+**Done 2026-12-31, as choice (a).** Sean settled it in November. Its condition was one good publish: build `0.1.0-main.20261228225525` is on both shared pages, with the same signatures and the same server image as `main-build`.
+
+- **The app** (`apps/desktop/src-tauri/src/updater.rs`, `MAIN_ENDPOINT`) reads `lockdown-main`. `MAIN_PAGE`, the by-hand page, stays `main-build`.
+- **The server** (`bins/server/src/updates.rs`, `FEED` and `BRIDGE`) reads `lockdown-server-main` and `main-build` on every check, and goes by the newer build. One that is missing, unreadable or left behind never hides an update the other names. The check fails only when neither can be read.
+- **Copies installed before** read `main-build`, which every merge still publishes first. They update from it to a build that reads the shared feed.
+- **The app has no second address.** If `lockdown-main` stops being written, newer apps wait until it is written again, and the release run is red. That is the cost (a) accepts.
+
+The rest of this section is the decision as it was put to Sean.
 
 **What a move would and would not change:**
 
@@ -183,5 +190,5 @@ The app (`apps/desktop/src-tauri/src/updater.rs`, `MAIN_ENDPOINT`) and the serve
 | D742 | **The server image is named in `lockdown-server-main` on snds/releases, in the shape every server's feed has,** by its own job with `contents: read`, after the image is pushed. `server_image` in `main-build`'s manifest stays as the bridge, and servers still read it. Plain version: the server's feed now also exists in the shared place and the shared shape; no server reads it yet. | Proposed |
 | D743 | **The web vault learns of a new build from `build.json`, and reloads by itself only when nobody is signed in in the tab.** Also only in a quiet moment, with an empty form on screen, and once per build. Signed in, open or locked, it only offers. Never on a link page. This is stricter than the shared contract's "only when locked": a reload ends the tab's sign-in, so a locked tab would lose its password-only unlock. No policy change and no server change. Plain version: an open web vault notices a new version, and never throws away a sign-in to get it. | Proposed; **flagged for Sean** |
 | D744 | **Both kit pins name commit `2a2a63f` (crate 0.2.0), the one commit every snds app pins.** They become `tag = "v0.2.0"` when that tag exists. Plain version: every app is on the same update kit. | Proposed |
-| D745 | **The app and the server still read `main-build`.** Moving the address is Sean's decision between (a), (b) and (c) in §6; (a) is recommended. It follows only after the shared feed has published once. Plain version: nothing was switched; the switch is one small change after a yes. | Open; **for Sean** |
-| D746 | **Recorded gaps:**<br>• the visible "new version" sign in the web vault, and its Reload row in Settings (the screens' work);<br>• screens that hold work don't call `holdReload` yet;<br>• a reload right after sign-out, when a new build is known;<br>• the server reading `lockdown-server-main`;<br>• one manifest writer in the kit for every app, so this repository's two can go;<br>• nothing warns before `RELEASES_TOKEN` expires: the run turns red on that day.<br>Plain version: what this slice leaves for later, written down. | Proposed; recorded gap |
+| D745 | **The app reads `lockdown-main` and the server reads `lockdown-server-main`, choice (a) in §6.** The by-hand page stays on this repository. `main-build` is still published first on every merge and never removed: older copies read it, and servers read it beside their own feed and go by the newer build. Plain version: new builds look for updates where every other app does, and nothing already installed is left behind. | Decided by Sean, November 2026; built 2026-12-31 |
+| D746 | **Recorded gaps:**<br>• the visible "new version" sign in the web vault, and its Reload row in Settings (the screens' work);<br>• screens that hold work don't call `holdReload` yet;<br>• a reload right after sign-out, when a new build is known;<br>• the app has one address, so it waits while `lockdown-main` isn't written (the server reads both);<br>• one manifest writer in the kit for every app, so this repository's two can go;<br>• nothing warns before `RELEASES_TOKEN` expires: the run turns red on that day.<br>Plain version: what this slice leaves for later, written down. | Proposed; recorded gap |
