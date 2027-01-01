@@ -117,6 +117,8 @@ async function frameStructure(frame: Frame) {
 /** Brief B2: the frame draws in Geist and Geist Mono, files from the extension's own origin. */
 async function ownFonts(frame: Frame) {
   const faces = await frame.evaluate(async () => {
+    // A frame asks only for the faces it draws, and one with no code in it draws no Geist Mono: ask for both.
+    await Promise.all(["Geist Variable", "Geist Mono Variable"].map((f) => document.fonts.load(`16px "${f}"`)));
     await document.fonts.ready;
     return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/["']/g, ""));
   });
