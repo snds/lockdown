@@ -288,12 +288,12 @@ export function rowNeeds(row: ItemSummary, findings?: Map<string, string>): stri
 
 /** The findings a row names, worst first. */
 const FINDING_WORDS: ReadonlyArray<[Finding["kind"], string]> = [
-  ["breached", "breached password"],
-  ["reused", "reused password"],
-  ["weak", "weak password"],
+  ["breached", "password was in a breach"],
+  ["reused", "password is used elsewhere"],
+  ["weak", "password is easy to guess"],
 ]
 
-/** Each item's worst finding from the cached report (`Finding.item_id`): `weak password`. */
+/** Each item's worst finding from the cached report (`Finding.item_id`): `password is easy to guess`. */
 export function findingWords(findings: readonly Finding[] | null | undefined): Map<string, string> {
   const out = new Map<string, string>()
   if (!findings) return out

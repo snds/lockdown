@@ -156,9 +156,9 @@ function useDeviceFlag(key: string, initial: boolean): [boolean, (next: boolean)
  * and X1, doc 64). The frame picks the shell from the window's width, so
  * nothing here is a media query:
  *
- *   compact  (under 600)   the phone's floating rows: the lockup and the
- *                          profile button on top; Search, the tab bar of
- *                          Items, Codes and Health, and create at the foot
+ *   compact  (under 600)   the phone's floating rows: New item and the
+ *                          person's letter beside the title; the tab bar of
+ *                          Items, Codes, Health and Sharing, and Search at the foot
  *   medium   (600 to 1023) the sidebar as its rail, one content column, a
  *                          pushed detail with its way back in the status line
  *   expanded (1024 up)     the sidebar, the status line, list beside detail
@@ -259,16 +259,16 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
           <AppFrame layout={layout}>
             <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} health={health} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} onLeaveSettings={leaveSettings} />
             <StatusLine collapsed={collapsed}>{status ?? <StatusLineItems />}</StatusLine>
-            <TopRow onLeave={leave} onLock={onLock} settingsMark={settingsMarkShown} />
+            <TopRow onLeave={leave} onLock={onLock} account={account} onCreate={() => setCreating(true)} onQuickCreate={create} settingsMark={settingsMarkShown} />
             <AppFrameMain>
-              <VaultListHead collapsed={collapsed} rows={rows} sharingMark={sharingMark} onCheckAgain={refresh === onSync ? onSync : undefined}>
+              <VaultListHead collapsed={collapsed} rows={rows} onCheckAgain={refresh === onSync ? onSync : undefined}>
                 {children}
               </VaultListHead>
             </AppFrameMain>
             {/* The strip's slot: a needs-you first (brief X3), the live status otherwise (X2). */}
             <NeedsYouStrip />
             <StatusStrip outranked={needsYou} />
-            <BottomRow health={health} onCreate={() => setCreating(true)} onQuickCreate={create} onReselect={reselect} />
+            <BottomRow health={health} sharingMark={sharingMark} onReselect={reselect} />
             <PushedBottomRow />
             <CreateMenu open={creating} onOpenChange={setCreating} onPick={create} onNotice={onNotice} rows={rows} />
             {/* Inside the frame, so it places toasts: the content's bottom left on a desktop, the strip's slot on a phone. */}
@@ -402,14 +402,14 @@ function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, sett
             )}
             {rows && rows.length > 0 && (moreOpen || inMore) && [...more, ...ASIDE_VIEWS].map((v) => row(v, 1))}
           </NavSection>
-          <OrganizationNav rows={rows ?? []} nav={nav} onNavigate={navigate} sharingMark={sharingMark} />
+          <OrganizationNav rows={rows ?? []} nav={nav} onNavigate={navigate} />
         </>
       ) : (
-        // The rail: Search and the three sections. Views, vaults and Sharing are behind the page head there.
+        // The rail: Search and the four sections. Views and vaults are behind the page head there.
         <>
           <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
           {SECTIONS_BAR.map((s) => (
-            <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? healthMark : undefined} data-health-level={s.id === "health" ? health?.level : undefined} onClick={() => go(s.place)} />
+            <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? healthMark : s.id === "sharing" && sharingMark > 0 ? { state: "needs-you", label: `${sharingMark} waiting on you` } : undefined} data-health-level={s.id === "health" ? health?.level : undefined} onClick={() => go(s.place)} />
           ))}
         </>
       )}
@@ -502,13 +502,11 @@ function CreateMenu({ open, onOpenChange, onPick, onNotice, rows }: { open: bool
 function VaultListHead({
   collapsed,
   rows,
-  sharingMark,
   onCheckAgain,
   children,
 }: {
   collapsed: boolean
   rows: ItemSummary[] | null
-  sharingMark: number
   /** The place's plain sync: "Check again" in its head (Items, Codes, Sharing). */
   onCheckAgain?: () => Promise<unknown>
   children: ReactNode
@@ -566,8 +564,10 @@ function VaultListHead({
   }
   const pick = (view: ListView) => navigate({ ...nav, area: "vault", view })
 
-  const chipRow = (
-    <div ref={chipBox} className="min-w-0">
+  // A phone ends the row with what the list adds (its sort), since the title's row has New item and Settings.
+  const chipRow = (end?: ReactNode) => (
+    <div className="flex min-w-0 items-center gap-1">
+    <div ref={chipBox} className="min-w-0 flex-1">
       <FilterChipGroup
         type="single"
         scroll
@@ -605,28 +605,32 @@ function VaultListHead({
         }
       >
         {shownChips.map((v) => (
-          // Only the active chip shows its count, as drawn.
-          <FilterChip key={v} value={v} count={nav.view === v && counts ? countWords(counts[v]) : undefined}>
+          // Only the active chip shows its count, and none does on a phone.
+          <FilterChip key={v} value={v} count={nav.view === v && counts && !frame.phone ? countWords(counts[v]) : undefined}>
             {v === "all" ? "All" : VIEW_LABELS[v]}
           </FilterChip>
         ))}
       </FilterChipGroup>
     </div>
+    {end}
+    </div>
   )
   const head: PageHeadFromShell = {
-    overline: types === null ? scopeName : `${scopeName} · ${countWords(types)} ${types === 1 ? "type" : "types"}`,
-    title: nav.view === "all" ? "Items" : VIEW_LABELS[nav.view],
-    count: counts ? counts[nav.view] : undefined,
+    // A phone names the vault alone (D1065): the chips say what of it shows.
+    overline: frame.phone ? undefined : types === null ? scopeName : `${scopeName} · ${countWords(types)} ${types === 1 ? "type" : "types"}`,
+    title: frame.phone ? scopeName : nav.view === "all" ? "Items" : VIEW_LABELS[nav.view],
+    count: counts && !frame.phone ? counts[nav.view] : undefined,
     switcher: { label: "Switch vault", "aria-haspopup": "dialog", onClick: () => setSwitching(true), onSwipe: (direction) => step(direction === "next" ? 1 : -1) },
     // The chips belong to the head; a Banner sits under them, at the top of the list (brief X2).
-    below: banner ? (
-      <div className="flex flex-col gap-4">
-        {chipRow}
-        {banner}
-      </div>
-    ) : (
-      chipRow
-    ),
+    below: (end) =>
+      banner ? (
+        <div className="flex flex-col gap-4">
+          {chipRow(end)}
+          {banner}
+        </div>
+      ) : (
+        chipRow(end)
+      ),
     actions: checkAgain,
   }
 
@@ -643,7 +647,7 @@ function VaultListHead({
         trigger={<button type="button" aria-hidden="true" tabIndex={-1} style={box} />}
       >
         <div className="flex flex-col gap-6">
-          <OrganizationNav variant="switcher" rows={rows ?? []} nav={nav} onNavigate={navigate} sharingMark={sharingMark} onPicked={() => setSwitching(false)} />
+          <OrganizationNav variant="switcher" rows={rows ?? []} nav={nav} onNavigate={navigate} onPicked={() => setSwitching(false)} />
         </div>
       </AdaptivePopover>
     </PageHeadProvider>

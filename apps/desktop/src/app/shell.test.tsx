@@ -167,7 +167,7 @@ function ways(user: UserEvent, width: Width) {
   const side = (name: RegExp | string) => press(user, sideRow(name))
   const sideButton = side
   const tab = async (name: RegExp) => {
-    // A pushed screen (Settings, Sharing) has no tab bar: Back first.
+    // A pushed screen (Settings) has no tab bar: Back first.
     while (!screen.queryByRole("tablist", { name: "Sections" })) await press(user, screen.getByRole("button", { name: "Back" }))
     await press(user, screen.getByRole("tab", { name }))
   }
@@ -219,11 +219,7 @@ function ways(user: UserEvent, width: Width) {
     await press(user, within(screen.getByRole("radiogroup", { name: "Show" })).getByRole("radio", { name: new RegExp(`^${esc(label)}`) }), " ")
   }
   const settings = () => (width === "compact" ? press(user, screen.getByRole("button", { name: "Settings" })) : sideButton(starts("Settings")))
-  const sharing = async () => {
-    if (width === "expanded") return side(starts("Sharing"))
-    const sheet = await openSwitcher()
-    await press(user, () => within(sheet).getByRole("button", { name: starts("Sharing") }))
-  }
+  const sharing = () => section("Sharing")
   return { side, items, section, treeRow, moreRow, view, settings, sharing, openSwitcher, sideButton }
 }
 
@@ -308,15 +304,15 @@ describe.each(SIZES)("every place, by keyboard, at the %s width (%i px)", (width
 
     await go.sharing()
     await waitFor(() => expect(where()).toBe("sharing"))
-    // Sharing is a sidebar row; where the groups don't show, no section is active on it.
-    expectCurrent(width === "expanded" ? /^Sharing, 1 waiting on you$/ : null)
+    // Sharing is a sidebar row, a rail item and a tab, with what waits there.
+    expectCurrent(/^Sharing, 1 waiting on you$/)
     // People is the tab Sharing opens on; so it is pressed last, from another tab.
     const [first, ...others] = sharingTabs("desktop")
     expect(await screen.findByRole("tab", { name: new RegExp(`^${first}$`, "i") })).toHaveAttribute("aria-selected", "true")
     for (const tab of [...others, first!]) {
       await press(user, await screen.findByRole("tab", { name: new RegExp(`^${tab}(, \\d+)?$`, "i") }))
       await waitFor(() => expect(where()).toBe(`sharing-${tab}`))
-      expectCurrent(width === "expanded" ? /^Sharing/ : null)
+      expectCurrent(/^Sharing/)
     }
     if (width === "expanded") {
       // One shared vault's members: from the vault's own menu.
@@ -329,7 +325,8 @@ describe.each(SIZES)("every place, by keyboard, at the %s width (%i px)", (width
       const sheet = await go.openSwitcher()
       await press(user, () => within(within(sheet).getByRole("list", { name: "Shared with" })).getByRole("button", { name: /^Family/ }))
       await waitFor(() => expect(where()).toBe(membersPlace("v2")))
-      expectCurrent(null)
+      // On a phone an open vault is a pushed screen, with no tab bar.
+      expectCurrent(width === "compact" ? null : /^Sharing/)
     }
   }, 120_000)
 
@@ -483,39 +480,41 @@ describe("the phone's rows (brief 3.3)", () => {
     setWindow(390, 844)
   })
 
-  it("has the lockup and the profile button on top; Search, three tabs and create at the foot", async () => {
+  it("has New item and Settings on top, with no lockup; four named tabs and Search at the foot", async () => {
     render(<Harness />)
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull()
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
     const tabs = within(screen.getByRole("tablist", { name: "Sections" })).getAllByRole("tab")
-    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Items", "Codes", "Health, 3 need you, 1 urgent"])
+    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Items", "Codes", "Health, 3 need you, 1 urgent", "Sharing, 1 waiting on you"])
+    expect(tabs.map((t) => t.getAttribute("data-tab-label"))).toEqual(["Items", "Codes", "Health", "Sharing"])
+    expect(document.querySelector('[data-slot="app-lockup"]')).toBeNull()
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "New item" })).toHaveAttribute("aria-keyshortcuts", "Shift+F10 ContextMenu")
   })
 
-  it("makes the whole page head the switcher, with the scope and type count over the view's name and its count", async () => {
+  it("makes the whole page head the switcher, named for the vault alone", async () => {
     const user = userEvent.setup()
     render(<Harness />)
     const head = screen.getByRole("button", { name: /Switch vault$/ })
-    expect(head).toHaveAccessibleName("Items, Switch vault")
-    expect(screen.getByText(/^All vaults · 18 types$/i)).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Items")
+    expect(head).toHaveAccessibleName("All vaults, Switch vault")
+    expect(screen.queryByText(/types$/)).toBeNull()
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("All vaults")
     // The arrow keys on the head step the scope: All vaults, then each vault.
     act(() => head.focus())
     await user.keyboard("{ArrowRight}")
     expect(where()).toBe(vaultPlace("v1"))
-    expect(screen.getByText(/^Personal · \d+ types$/i)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Personal")
     await user.keyboard("{ArrowRight}")
     expect(where()).toBe(vaultPlace("v2"))
     await user.keyboard("{ArrowLeft}{ArrowLeft}")
     expect(where()).toBe("all")
   })
 
-  it("shows the chips as one group named Show, with the count on the active chip only, and MORE last", async () => {
+  it("shows the chips as one group named Show, with no counts, and More last", async () => {
     render(<Harness />)
     const group = screen.getByRole("radiogroup", { name: "Show" })
     const chips = within(group).getAllByRole("radio")
-    expect(chips.map((c) => c.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 21", "Favorites", "Logins", "Passkeys", "Cards", "Notes"])
+    expect(chips.map((c) => c.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All", "Favorites", "Logins", "Passkeys", "Cards", "Notes"])
     expect(chips[0]).toHaveAttribute("aria-checked", "true")
     expect(screen.getByRole("button", { name: "More kinds and lists" })).toHaveTextContent("More")
   })

@@ -44,7 +44,7 @@ const armed = () => act(() => new Promise((r) => setTimeout(r, ARMED_MS)))
 
 async function openReview() {
   const user = userEvent.setup()
-  expect(await screen.findByText("Chrome on Linux wants to pair.")).toBeInTheDocument()
+  expect(await screen.findByText("Chrome on Linux wants to connect.")).toBeInTheDocument()
   expect(screen.getByText(/^Pairing request · \d\d:\d\d left$/)).toBeInTheDocument()
   await user.click(screen.getByRole("button", { name: "Review" }))
   return { user, dialog: await screen.findByRole("dialog") }
@@ -57,7 +57,7 @@ afterEach(() => {
 })
 
 describe("pairing a browser (brief A1, X3 row 2)", () => {
-  it("waits as the needs-you; the review shows the code the extension shows and pairs only on THEY MATCH", async () => {
+  it("waits as the needs-you; the review shows the code the extension shows and connects only on Connect", async () => {
     let waiting = [request]
     const answer = vi.fn(() => {
       waiting = []
@@ -65,19 +65,15 @@ describe("pairing a browser (brief A1, X3 row 2)", () => {
     })
     const notice = mount(fake({ pending: () => Promise.resolve(waiting), answer }))
     const { user, dialog } = await openReview()
-    expect(dialog).toHaveTextContent("Pair Chrome on Linux?")
-    expect(dialog).toHaveTextContent("Browser")
-    expect(dialog).toHaveTextContent("Kind")
-    expect(dialog).toHaveTextContent("Chromium")
-    expect(dialog).toHaveTextContent("Approve only if the Lockdown extension in your browser shows this code.")
-    expect(dialog).toHaveTextContent("A paired browser can ask to fill the sign-ins, codes and cards on this computer. It never sees your vault.")
+    expect(dialog).toHaveTextContent("Connect Chrome on Linux?")
+    expect(dialog).toHaveTextContent("It wants to fill from your vault. Connect only if the code matches the one in that browser.")
     // The code in DigitGroups, in its two groups.
     const code = dialog.querySelector('[data-slot="approval-sheet-match-code"]')!
     expect(code).toHaveTextContent(/^653\s*540/)
     await armed()
-    await user.click(within(dialog).getByRole("button", { name: "They match" }))
+    await user.click(within(dialog).getByRole("button", { name: "Connect" }))
     await waitFor(() => expect(answer).toHaveBeenCalledWith(request.request_id, true, {}))
-    expect(notice).toHaveBeenCalledWith("Paired Chrome on Linux")
+    expect(notice).toHaveBeenCalledWith("Connected Chrome on Linux")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
   })
 
@@ -86,7 +82,7 @@ describe("pairing a browser (brief A1, X3 row 2)", () => {
     mount(fake({ pending: () => Promise.resolve([request]), answer }))
     const { user, dialog } = await openReview()
     await armed()
-    await user.click(within(dialog).getByRole("button", { name: "Codes differ" }))
+    await user.click(within(dialog).getByRole("button", { name: "Don't connect" }))
     await waitFor(() => expect(answer).toHaveBeenCalledWith(request.request_id, false, {}))
   })
 
@@ -101,7 +97,7 @@ describe("pairing a browser (brief A1, X3 row 2)", () => {
   it("never opens by itself, and closing the review pairs nothing and declines nothing", async () => {
     const answer = vi.fn(() => Promise.resolve())
     mount(fake({ pending: () => Promise.resolve([request]), answer }))
-    expect(await screen.findByText("Chrome on Linux wants to pair.")).toBeInTheDocument()
+    expect(await screen.findByText("Chrome on Linux wants to connect.")).toBeInTheDocument()
     await act(() => new Promise((r) => setTimeout(r, 1700)))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     const { user } = await openReview()
@@ -109,7 +105,7 @@ describe("pairing a browser (brief A1, X3 row 2)", () => {
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(answer).not.toHaveBeenCalled()
-    expect(await screen.findByText("Chrome on Linux wants to pair.")).toBeInTheDocument()
+    expect(await screen.findByText("Chrome on Linux wants to connect.")).toBeInTheDocument()
   }, 10_000)
 
   it("a pairing request outranks nothing above it: a sign-in request would show first, this one is the second of two", async () => {

@@ -10,11 +10,7 @@ import { RAN_OUT_WORDS, WAITING_WORDS, isCancelled, usePolledRequests, useReview
 import { useBrowserClient, type PendingPairing } from "./browser-client"
 
 /** The sentence over the code (D156). */
-const COMPARE = "Approve only if the Lockdown extension in your browser shows this code."
-/** What pairing allows, said before the yes (D156; brief A1). */
-const NOTE = "A paired browser can ask to fill the sign-ins, codes and cards on this computer. It never sees your vault."
-
-const KIND: Record<PendingPairing["family"], string> = { chromium: "Chromium", firefox: "Firefox" }
+const COMPARE = "It wants to fill from your vault. Connect only if the code matches the one in that browser."
 
 /**
  * A browser asking to pair (docs/plan/16-browser-extension.md §3): the app
@@ -23,10 +19,10 @@ const KIND: Record<PendingPairing["family"], string> = { chromium: "Chromium", f
  * gate; a request nobody answers runs out in two minutes.
  *
  * From doc 84 (brief A1, X3 row 2) the request waits as the needs-you,
- * PAIRING REQUEST // 01:58 LEFT, "{name} wants to pair.", REVIEW and DECLINE;
+ * PAIRING REQUEST // 01:58 LEFT, "{name} wants to connect.", REVIEW and DECLINE;
  * it never opens by itself. REVIEW opens unicron's ApprovalSheet in its
- * compare mode: the BROWSER and KIND rows, the code in DigitGroups, THEY
- * MATCH through the gate or CODES DIFFER. Closing it decides nothing.
+ * compare mode with the approved phone board's words (D1065): what it wants,
+ * the code in DigitGroups, Connect through the gate or Don't connect. Closing it decides nothing.
  */
 export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }) {
   const client = useBrowserClient()
@@ -51,7 +47,7 @@ export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }
     try {
       await gate.run((g) => client.answer(w.request.request_id, approve, g))
       forget(w.id)
-      onNotice(approve ? `Paired ${w.request.name}` : `Declined: ${w.request.name}`)
+      onNotice(approve ? `Connected ${w.request.name}` : `Declined: ${w.request.name}`)
       closeIf(w.id)
       look()
     } catch (e) {
@@ -73,15 +69,13 @@ export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }
           origin="push"
           tier="standard"
           overline="Pairing request"
-          title={`Pair ${open.w.request.name}?`}
-          context={[
-            { label: "Browser", value: open.w.request.name },
-            { label: "Kind", value: KIND[open.w.request.family] },
-          ]}
+          title={`Connect ${open.w.request.name}?`}
+          context={[]}
           matching={{ mode: "compare", code: open.w.request.code, prompt: COMPARE }}
           expiresAt={open.w.expiresAt}
-          note={ranOut === `${open.w.id}:${open.attempt}` ? RAN_OUT_WORDS : busy === open.w.id ? WAITING_WORDS : NOTE}
-          denyLabel="Codes differ"
+          note={ranOut === `${open.w.id}:${open.attempt}` ? RAN_OUT_WORDS : busy === open.w.id ? WAITING_WORDS : ""}
+          approveLabel="Connect"
+          denyLabel="Don't connect"
           dismiss="keep"
           busy={busy === open.w.id}
           error={error ?? undefined}
@@ -100,7 +94,7 @@ export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }
               id: `pairing:${w.id}`,
               priority: 2,
               title: "Pairing request",
-              line: `${w.request.name} wants to pair.`,
+              line: `${w.request.name} wants to connect.`,
               action: { label: "Review", onClick: () => review(w) },
               textAction: { label: "Decline", onClick: () => void answer(w, false), busy: busy === w.id },
               shows: "every",

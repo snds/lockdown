@@ -70,7 +70,6 @@ export function CodesView({ rows, onChanged, onOpenItem }: CodesViewProps) {
   const guarded = useMemo(() => new Set(rows.filter((r) => r.crown_jewel).map((r) => r.id)), [rows])
 
   const layout = frame.phone ? "row" : "card"
-  const rail = frame.layout === "rail"
   const add = () => setAdding(true)
   const tv = <IconButton label="Sign in TV" icon="screen" variant="ghost" onClick={() => setScanning(true)} />
   const filter = searchable && (
@@ -93,7 +92,7 @@ export function CodesView({ rows, onChanged, onOpenItem }: CodesViewProps) {
       {addButton}
     </>
   )
-  const head = usePageHead({ title: "Codes", actions: rail ? undefined : actions })
+  const head = usePageHead({ title: "Codes", actions })
   const fromShell = usePageHead({ title: "Codes" })
 
   return (
@@ -113,8 +112,6 @@ export function CodesView({ rows, onChanged, onOpenItem }: CodesViewProps) {
       ) : (
         <AppFramePageHead size={head.size} title={head.title} actions={head.actions} below={head.below} gap={head.gap} />
       )}
-      {/* A phone on its side draws the head collapsed, without its actions (doc 88 §5): they stand here instead. */}
-      {rail && <div className="flex gap-2">{actions}</div>}
       <ClockSkew />
       {error && <EmptyState tone="critical" title="Codes didn't load." body={error} actionLabel="Try again" onAction={reload} />}
       {!codes && !error && (

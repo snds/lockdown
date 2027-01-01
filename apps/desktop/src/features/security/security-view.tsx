@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import {
+  AppFramePageHead,
   Banner,
   Button,
   EmptyState,
   Icon,
+  IconButton,
   ListRow,
   SectionHeader,
   Skeleton,
@@ -538,9 +540,16 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
 
   return (
     <div ref={root} className={`mx-auto flex w-full max-w-190 flex-col gap-7 pb-12 ${frame.phone ? "" : "pt-8"}`}>
+      {frame.phone ? (
+        <header className="flex flex-col gap-1">
+          <AppFramePageHead title="Health" actions={!web && !unread ? <IconButton label="Check now" icon="renew" variant="ghost" disabled={checking} onClick={() => void check()} /> : undefined} />
+          {line && <p className="type-ui text-text-secondary">{line}</p>}
+          {web && <p className="type-ui text-text-secondary">Checks for weak, reused and breached passwords are in the desktop app.</p>}
+        </header>
+      ) : (
       <header className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className={frame.phone ? "type-large-title" : "type-title"}>Health</h1>
+          <h1 className="type-title">Health</h1>
           {line && <p className="type-ui text-text-secondary">{line}</p>}
           {web && <p className="type-ui text-text-secondary">Checks for weak, reused and breached passwords are in the desktop app.</p>}
         </div>
@@ -551,6 +560,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
           </Button>
         )}
       </header>
+      )}
       {unread && (
         <Banner
           tone="critical"

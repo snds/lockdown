@@ -41,8 +41,6 @@ interface OrganizationNavProps {
    * a row and the SHARED WITH rows that open a vault's members.
    */
   variant?: "sidebar" | "switcher"
-  /** What waits on the person in Sharing: its row's mark, in the needs-you tone. */
-  sharingMark?: number
   /** Whether Sharing has a row here (it always does; the web vault's holds People and Links). */
   sharing?: boolean
   /** A row was chosen: the sheet or popover that holds the switcher closes. */
@@ -67,7 +65,7 @@ const vaultIcon = (v: VaultView, sidebar: boolean): IconName => (v.sharing ? "us
  * Expand button (a finger has no arrow keys), and the same arrow keys move
  * between them.
  */
-export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sharingMark = 0, sharing = true, onPicked }: OrganizationNavProps) {
+export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sharing = true, onPicked }: OrganizationNavProps) {
   const client = useClient()
   const { vaults, reload } = useVaults()
   const phone = useAppFrame().phone
@@ -427,9 +425,6 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
             ))}
           </div>
         </div>
-      )}
-      {switcher && sharing && (
-        <NavItem label="Sharing" icon="share" current={current === "sharing"} mark={sharingMark > 0 ? { count: sharingMark, tone: "needs-you" } : undefined} onClick={() => goPlace("sharing")} />
       )}
       {/* Every switcher ends with its add row (cross-app §7); a vault is made new, so its words are "New vault" (§12). */}
       {switcher && <NavItem label="New vault" icon="add" onClick={newVault} />}
