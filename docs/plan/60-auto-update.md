@@ -169,12 +169,13 @@ The manifest names:
   - a base64 copy of the `.p12`;
   - a check that it signs.
   It then prints the two secrets, `MACOS_SELFSIGNED_CERTIFICATE` and `MACOS_SELFSIGNED_CERTIFICATE_PASSWORD`, with the `gh secret set` commands. Nothing it makes is committed.
+- `packaging/macos/set-up-signing.sh` is the one thing to run (Sean, 2026-12-31: no repeated work in Terminal). It asks nothing: it runs the script above under a random password, keeps that password in the login keychain, and adds both secrets with the GitHub CLI. Signing then happens on GitHub only. Run again, it does nothing. `keychain-check.sh` part 4 proves it with a stand-in for `gh`.
 - `release.yml`'s `macos` job signs in this order:
   1. the Developer ID when its secrets exist;
   2. else, on a push to `main` or a tag, the self-signed identity when `MACOS_SELFSIGNED_CERTIFICATE` exists;
   3. else ad hoc.
 
-  Pull requests never get the self-signed identity, because the keychain trusts whatever it signs. `packaging/macos/check-signature.sh` checks the app and the browser host for each of the three states. The browser channel's signature check (D359) already accepts two ends signed by the same self-signed certificate.
+  Pull requests never get the self-signed identity, because the keychain trusts whatever it signs. They sign with a throwaway identity made by the same script, so each one proves the path `main` takes. `packaging/macos/check-signature.sh` checks the app and the browser host for each of the three states. The browser channel's signature check (D359) already accepts two ends signed by the same self-signed certificate.
 - It does nothing for Gatekeeper. A download still needs "Open Anyway", and only a Developer ID (D493) fixes that. The identity fixes keychain continuity only.
 
 **What is proven** (`keychain-macos`, `packaging/update/keychain-check.sh`, on `macos-latest`). It runs in a keychain made for the job, every call with dialogs off, and fails if `errSecInteractionNotAllowed` (-25308) appears anywhere. The same probe is built twice with a compile-time difference, so the two builds' code hashes differ. The probe goes through the app's own store.
