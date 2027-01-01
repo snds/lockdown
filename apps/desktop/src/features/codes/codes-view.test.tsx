@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "@unicron/ui"
 
 import { ClientProvider, type Client } from "@/core/client"
-import type { CodeView } from "@/core/types"
+import type { CodeView, ItemSummary } from "@/core/types"
+import { noQuickClient, QuickClientProvider } from "@/features/quick/quick-client"
 import { malformedLists } from "@/test/a11y"
 
-import { CodesView, SEARCH_FROM } from "./codes-view"
+import { CodesView } from "./codes-view"
 
 function fakeClient(overrides: Partial<Client>): Client {
   const refuse = () => Promise.reject({ code: "refused", message: "not in this test" })
@@ -31,17 +32,16 @@ const code = (over: Partial<CodeView>): CodeView => ({
   ...over,
 })
 
-describe("the Codes view on unicron's CodeDisplay", () => {
-  it("with no codes, says so as the page's empty state with ADD CODE, and adds by paste, never by camera (brief C1; review R5)", async () => {
+describe("the Codes page (the approved board, D1060)", () => {
+  it("with no codes, says so as the page's empty state with Add a code, and adds by paste, never by camera (brief C1; review R5)", async () => {
     render(
       <ClientProvider value={fakeClient({ codes: () => Promise.resolve([]) })}>
         <CodesView rows={[]} onChanged={() => {}} />
       </ClientProvider>,
     )
     expect(await screen.findByText("No codes yet.")).toBeInTheDocument()
-    expect(screen.getAllByText("Codes · 0").length).toBeGreaterThan(0)
     expect(screen.getByText("Add one from the set-up link a site gives you.")).toBeInTheDocument()
-    const adds = screen.getAllByRole("button", { name: "Add code" })
+    const adds = screen.getAllByRole("button", { name: "Add a code" })
     await userEvent.setup().click(adds[adds.length - 1]!)
     const dialog = await screen.findByRole("dialog", { name: "Add a code" })
     expect(within(dialog).getByText("Paste the otpauth:// or steam:// link the site gave you.")).toBeInTheDocument()
@@ -59,23 +59,24 @@ describe("the Codes view on unicron's CodeDisplay", () => {
         </ClientProvider>,
       )
       expect(await screen.findByRole("button", { name: "Sign in TV" })).toBeInTheDocument()
-      await waitFor(() => expect(document.querySelectorAll('[data-slot="code-display"]').length).toBeGreaterThan(0))
-      expect(screen.queryByRole("button", { name: "Add code" })).toBeNull()
+      await waitFor(() => expect(document.querySelectorAll('[data-slot="code-card"]').length).toBeGreaterThan(0))
+      expect(screen.queryByRole("button", { name: "Add a code" })).toBeNull()
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: width })
       window.dispatchEvent(new Event("resize"))
     }
   })
 
-  it("the page head counts the codes through lib/format, with ADD CODE and SIGN IN TV", async () => {
+  it("the head has the filter, Add a code and Sign in TV, and no count", async () => {
     render(
       <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({}), code({ item_id: "i2", title: "Mail", issuer: "Mail" })]) })}>
         <CodesView rows={[]} onChanged={() => {}} />
       </ClientProvider>,
     )
-    expect(await screen.findByText("Codes · 2")).toBeInTheDocument()
+    expect(await screen.findByRole("searchbox", { name: "Filter codes" })).toBeInTheDocument()
+    expect(screen.queryByText(/Codes ·/)).toBeNull()
     expect(screen.getByRole("heading", { name: "Codes" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Add code" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Add a code" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sign in TV" })).toBeInTheDocument()
   })
 
@@ -86,20 +87,19 @@ describe("the Codes view on unicron's CodeDisplay", () => {
       </ClientProvider>,
     )
     const list = await screen.findByRole("list", { name: "One-time codes" })
-    await waitFor(() => expect(list.querySelector('[data-slot="code-display"]')).toBeInTheDocument())
-    const named = list.querySelector('[aria-label*="Code for GitHub, sean:"]')
-    expect(named?.getAttribute("aria-label")).toContain("4 8 2, 9 1 7")
-    expect(named?.getAttribute("aria-label")).not.toContain("482917")
+    await waitFor(() => expect(list.querySelector('[data-slot="code-card"]')).toBeInTheDocument())
+    expect(within(list).getByText("4 8 2, 9 1 7")).toBeInTheDocument()
+    expect(within(list).getByText("482 917")).toHaveAttribute("aria-hidden", "true")
   })
 
-  it("searches issuers and accounts from ten codes up, and says when nothing matches", async () => {
-    const many = Array.from({ length: SEARCH_FROM }, (_, i) => code({ item_id: `i${i}`, issuer: i === 3 ? "Fastmail" : `Issuer ${i}`, title: `Item ${i}` }))
+  it("filters by title, issuer and account, and says when nothing matches", async () => {
+    const many = Array.from({ length: 10 }, (_, i) => code({ item_id: `i${i}`, issuer: i === 3 ? "Fastmail" : `Issuer ${i}`, title: `Item ${i}` }))
     render(
       <ClientProvider value={fakeClient({ codes: () => Promise.resolve(many) })}>
         <CodesView rows={[]} onChanged={() => {}} />
       </ClientProvider>,
     )
-    const search = await screen.findByRole("searchbox", { name: "Search codes" })
+    const search = await screen.findByRole("searchbox", { name: "Filter codes" })
     // `paste` puts the words in at once: typing them a key at a time is slow on a loaded machine.
     const user = userEvent.setup()
     await user.click(search)
@@ -109,38 +109,60 @@ describe("the Codes view on unicron's CodeDisplay", () => {
     await user.clear(search)
     await user.paste("nothing here")
     expect(await screen.findByText("No code for nothing here.")).toBeInTheDocument()
-    expect(screen.getByText("Search · 0")).toBeInTheDocument()
   })
 
-  it("under ten codes there is no search field", async () => {
+  it("in a code's last five seconds Copy takes the next one, and says so", async () => {
+    const copyCode = vi.fn<Client["copyCode"]>(() => Promise.resolve({ clears_in_secs: 30, copy: 1 }))
     render(
-      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({})]) })}>
+      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({ seconds_left: 4 })]), copyCode })}>
         <CodesView rows={[]} onChanged={() => {}} />
       </ClientProvider>,
     )
-    await screen.findByRole("list", { name: "One-time codes" })
-    expect(screen.queryByRole("textbox", { name: "Search codes" })).not.toBeInTheDocument()
+    const pill = await screen.findByRole("timer")
+    expect(pill).toHaveAttribute("data-expiring")
+    expect(pill.textContent).toMatch(/^0\d$/)
+    await userEvent.setup().click(screen.getByRole("button", { name: "Copy next" }))
+    await waitFor(() => expect(copyCode).toHaveBeenCalledWith("i1", "code.0", 30, "next", {}))
   })
 
-  it("shows the current code and, in its last seconds, the next one from the command output", async () => {
-    const codes = vi.fn(() => Promise.resolve([code({})]))
+  it("a protected item's code is dots until Show, which asks the core for it (Sean: always asks before use)", async () => {
+    const quickCode = vi.fn(() => Promise.resolve(new TextEncoder().encode("482917")))
     render(
-      <ClientProvider value={fakeClient({ codes })}>
-        <CodesView rows={[]} onChanged={() => {}} />
+      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({ seconds_left: 25 })]) })}>
+        <QuickClientProvider value={{ ...noQuickClient, quickCode }}>
+          <CodesView rows={[{ id: "i1", kind: "login", state: "live", title: "GitHub", crown_jewel: true } as ItemSummary]} onChanged={() => {}} />
+        </QuickClientProvider>
       </ClientProvider>,
     )
     const list = await screen.findByRole("list", { name: "One-time codes" })
-    await waitFor(() => expect(list.querySelector('[data-slot="code-display"]')).toBeInTheDocument())
-    expect(list.textContent).toContain("482")
-    expect(list.textContent).toContain("917")
-    const next = list.querySelector('[data-slot="code-display-next"]')
-    expect(next).toBeInTheDocument()
-    expect(next!.textContent).toContain("330")
-    expect(next!.textContent).toContain("558")
-    expect(list.textContent).not.toContain("secret")
+    const show = await within(list).findByRole("button", { name: "Show" })
+    expect(within(list).getByText("Protected")).toBeInTheDocument()
+    expect(list.textContent).toContain("••• •••")
+    expect(list.textContent).not.toContain("482")
+    expect(within(list).queryByRole("button", { name: "Copy" })).toBeNull()
+    await userEvent.setup().click(show)
+    await waitFor(() => expect(quickCode).toHaveBeenCalledWith("i1", "code.0", {}))
+    expect(await within(list).findByText("482 917")).toBeInTheDocument()
+    expect(within(list).getByRole("button", { name: "Copy" })).toBeInTheDocument()
   })
 
-  it("is a list with one item per code, and CodeDisplayList's live region sits beside it, not in it (design review R7)", async () => {
+  it("a refused Show leaves the dots", async () => {
+    const quickCode = vi.fn(() => Promise.reject({ code: "refused", message: "Cancelled; nothing happened." }))
+    render(
+      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({ seconds_left: 25 })]) })}>
+        <QuickClientProvider value={{ ...noQuickClient, quickCode }}>
+          <CodesView rows={[{ id: "i1", kind: "login", state: "live", title: "GitHub", crown_jewel: true } as ItemSummary]} onChanged={() => {}} />
+        </QuickClientProvider>
+      </ClientProvider>,
+    )
+    const list = await screen.findByRole("list", { name: "One-time codes" })
+    await userEvent.setup().click(await within(list).findByRole("button", { name: "Show" }))
+    await waitFor(() => expect(quickCode).toHaveBeenCalled())
+    expect(list.textContent).toContain("••• •••")
+    expect(list.textContent).not.toContain("482")
+  })
+
+  it("is a list with one item per code (design review R7)", async () => {
     const { container } = render(
       <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({}), code({ item_id: "i2", title: "Mail", issuer: "Mail" })]) })}>
         <CodesView rows={[]} onChanged={() => {}} />
@@ -148,10 +170,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
     )
     const list = await screen.findByRole("list", { name: "One-time codes" })
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2))
-    for (const item of within(list).getAllByRole("listitem")) expect(item.querySelector('[data-slot="code-display"]')).toBeInTheDocument()
-    const live = container.querySelector('[data-slot="code-display-live"]')
-    expect(live).toBeInTheDocument()
-    expect(list.contains(live)).toBe(false)
+    for (const item of within(list).getAllByRole("listitem")) expect(item.querySelector('[data-slot="code-card"]')).toBeInTheDocument()
     expect(malformedLists(container)).toEqual([])
   })
 
@@ -165,13 +184,12 @@ describe("the Codes view on unicron's CodeDisplay", () => {
       </ClientProvider>,
     )
     const list = await screen.findByRole("list", { name: "One-time codes" })
-    await waitFor(() => expect(list.querySelector('[data-slot="code-display-copy"]')).toBeInTheDocument())
-    await userEvent.setup().click(list.querySelector('[data-slot="code-display-copy"]') as HTMLElement)
+    await userEvent.setup().click(await within(list).findByRole("button", { name: "Copy" }))
     await waitFor(() => expect(copyCode).toHaveBeenCalledWith("i1", "code.0", 30, "code", {}))
     expect(writeText).not.toHaveBeenCalled()
   })
 
-  it("a refused copy starts no countdown and says the core's words (CodeDisplay 0.7: a rejected onCopy announces nothing)", async () => {
+  it("a refused copy starts no countdown and says the core's words and the card never says Copied", async () => {
     const copyCode = vi.fn<Client["copyCode"]>(() => Promise.reject({ code: "locked", message: "The vault is locked." }))
     const shown = vi.spyOn(toast, "error")
     render(
@@ -180,10 +198,9 @@ describe("the Codes view on unicron's CodeDisplay", () => {
       </ClientProvider>,
     )
     const list = await screen.findByRole("list", { name: "One-time codes" })
-    await waitFor(() => expect(list.querySelector('[data-slot="code-display-copy"]')).toBeInTheDocument())
-    await userEvent.setup().click(list.querySelector('[data-slot="code-display-copy"]') as HTMLElement)
+    await userEvent.setup().click(await within(list).findByRole("button", { name: "Copy" }))
     await waitFor(() => expect(shown).toHaveBeenCalledWith("The vault is locked."))
-    expect(list.querySelector("[data-copied]")).not.toBeInTheDocument()
+    expect(list.textContent).not.toContain("Clears in")
     expect(list.textContent).not.toContain("Copied")
     shown.mockRestore()
   })
@@ -199,8 +216,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
         </ClientProvider>,
       )
       const list = await screen.findByRole("list", { name: "One-time codes" })
-      await waitFor(() => expect(list.querySelector('[data-slot="code-display-copy"]')).toBeInTheDocument())
-      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(list.querySelector('[data-slot="code-display-copy"]') as HTMLElement)
+        await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await within(list).findByRole("button", { name: "Copy" }))
       await waitFor(() => expect(copyCode).toHaveBeenCalled())
       expect(clipboardClear).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(31_000)
@@ -223,8 +239,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
         </ClientProvider>,
       )
       const list = await screen.findByRole("list", { name: "One-time codes" })
-      await waitFor(() => expect(list.querySelector('[data-slot="code-display-copy"]')).toBeInTheDocument())
-      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(list.querySelector('[data-slot="code-display-copy"]') as HTMLElement)
+        await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await within(list).findByRole("button", { name: "Copy" }))
       await waitFor(() => expect(copyCode).toHaveBeenCalled())
       await vi.advanceTimersByTimeAsync(31_000)
       await waitFor(() => expect(clipboardClear).toHaveBeenCalledWith(8))
@@ -248,15 +263,15 @@ describe("the Codes view on unicron's CodeDisplay", () => {
     const next = await screen.findByRole("button", { name: "Next code" })
     expect(next).toBeEnabled()
     expect(list.textContent).toContain("969")
-    expect(list.querySelector('[data-slot="code-display-counter"]')).toHaveTextContent("Counter 3")
+    expect(list.textContent).toContain("Counter")
+    expect(screen.queryByRole("timer")).toBeNull()
     const user = userEvent.setup()
     await user.click(next)
     await waitFor(() => expect(advanceCode).toHaveBeenCalledWith("h1", "code.0", {}))
     await waitFor(() => expect(list.textContent).toContain("338"))
     expect(list.textContent).toContain("314")
-    expect(list.querySelector('[data-slot="code-display-counter"]')).toHaveTextContent("Counter 4")
     // The copy after it goes by id, so the core copies the code for the stored counter.
-    await user.click(list.querySelector('[data-slot="code-display-copy"]') as HTMLElement)
+    await user.click(await within(list).findByRole("button", { name: "Copy" }))
     await waitFor(() => expect(copyCode).toHaveBeenCalledWith("h1", "code.0", 30, "code", {}))
   })
 
@@ -277,22 +292,18 @@ describe("the Codes view on unicron's CodeDisplay", () => {
     shown.mockRestore()
   })
 
-  it("a code's ⋯ holds Open item, Show large type and Copy; its Copy is the code's own copy (C18)", async () => {
-    const copyCode = vi.fn<Client["copyCode"]>(() => Promise.resolve({ clears_in_secs: 30, copy: 3 }))
+  it("a code's ⋯ holds Open item and Show large type, never the Copy that stands beside it", async () => {
     const onOpenItem = vi.fn()
     render(
-      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({ seconds_left: 20 })]), copyCode })}>
+      <ClientProvider value={fakeClient({ codes: () => Promise.resolve([code({ seconds_left: 20 })]) })}>
         <CodesView rows={[]} onChanged={() => {}} onOpenItem={onOpenItem} />
       </ClientProvider>,
     )
     const user = userEvent.setup()
-    const more = await screen.findByRole("button", { name: /More actions for GitHub/ })
-    await user.click(more)
+    await user.click(await screen.findByRole("button", { name: /More actions for GitHub/ }))
     expect(await screen.findByRole("menuitem", { name: "Show large type" })).toBeInTheDocument()
-    await user.click(screen.getByRole("menuitem", { name: "Copy" }))
-    await waitFor(() => expect(copyCode).toHaveBeenCalledWith("i1", "code.0", 30, "code", {}))
-    await user.click(screen.getByRole("button", { name: /More actions for GitHub/ }))
-    await user.click(await screen.findByRole("menuitem", { name: "Open item" }))
+    expect(screen.queryByRole("menuitem", { name: "Copy" })).toBeNull()
+    await user.click(screen.getByRole("menuitem", { name: "Open item" }))
     expect(onOpenItem).toHaveBeenCalledWith("i1")
   })
 

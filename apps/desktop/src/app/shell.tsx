@@ -423,8 +423,8 @@ function StatusLine({ surface, collapsed, children }: { surface: Surface; collap
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
   const groups = useSidebarGroups(collapsed)
-  // The boards of the lists and of Health have no line over them (D1054, D1059).
-  if (groups && (nav.area === "vault" || nav.area === "security")) return null
+  // The boards of the lists, of Health and of Codes have no line over them (D1054, D1059, D1060).
+  if (groups && (nav.area === "vault" || nav.area === "security" || nav.area === "codes")) return null
   const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
   return (
     <AppFrameStatusLine crumbs={crumbs} className="h-12 ps-8 pe-6 pt-0">
@@ -517,7 +517,7 @@ function VaultListHead({
   const moreViews = [...chips.filter((v) => !shownChips.includes(v)), ...more]
 
   if (groups || !items) {
-    const own: PageHeadFromShell | null = banner || checkAgain ? { below: banner, actions: checkAgain } : null
+    const own: PageHeadFromShell | null = banner || checkAgain || groups ? { below: banner, actions: checkAgain, bar: groups } : null
     return <PageHeadProvider value={own}>{children}</PageHeadProvider>
   }
 

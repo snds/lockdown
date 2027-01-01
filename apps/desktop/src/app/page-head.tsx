@@ -34,6 +34,8 @@ export interface PageHeadFromShell {
   below?: ReactNode
   /** Controls the place adds after the screen's own: "Check again" on Items, Codes and Sharing (brief 3.3). */
   actions?: ReactNode
+  /** The whole sidebar names the place, so a page with a bar of its own (`PageBar`) draws that in place of a head. */
+  bar?: boolean
 }
 
 const PageHeadContext = createContext<PageHeadFromShell | null>(null)
@@ -79,6 +81,11 @@ export function usePageHead(own: PageHeadOwn): AppFramePageHeadProps & { title: 
     below,
     gap: frame.phone || below ? "md" : "sm",
   }
+}
+
+/** Whether a page with a bar draws it here (the approved Codes board, D1060): beside the whole sidebar only. */
+export function useHasPageBar(): boolean {
+  return useContext(PageHeadContext)?.bar ?? false
 }
 
 /** The page head's size at this width: display on an expanded desktop page, display/compact narrower. */
