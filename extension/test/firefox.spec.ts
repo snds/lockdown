@@ -187,12 +187,12 @@ test("Firefox: the inline menu pairs the browser with the app, then fills a logi
   await page.goto(`http://localhost:${port}/ext/login.html`);
   await page.focus("#user");
   const menu = await lockdownFrame(page);
-  await expect(menu.locator("body")).toContainText("Pair this browser", { timeout: 45_000 });
+  await expect(menu.locator("body")).toContainText("Connect this browser", { timeout: 45_000 });
   await expect(page.locator("#pass")).toHaveValue("");
-  const pair = menu.getByRole("button", { name: "Pair this browser" });
+  const pair = menu.getByRole("button", { name: "Connect this browser" });
   await expect(pair).toBeEnabled({ timeout: 10_000 });
   await pair.click();
-  const label = menu.getByLabel(/^Pairing code/);
+  const label = menu.getByLabel(/^Code to compare/);
   await expect(label).toBeVisible({ timeout: 15_000 }).catch(async (e) => {
     console.log("menu after the pairing click:", await menu.locator("body").innerText().catch(() => "(gone)"));
     throw e;

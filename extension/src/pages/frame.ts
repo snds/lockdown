@@ -518,11 +518,11 @@ function renderMenu(data: MenuData) {
 /** Not paired yet: one button to start pairing, armed like every choice. */
 function renderPairOffer(data: MenuData) {
   root.replaceChildren(header(data.host))
-  const p = el("p", "msg", "Pair this browser with Lockdown to fill here.")
+  const p = el("p", "msg", "Connect this browser to Lockdown to fill here.")
   p.setAttribute("role", "status")
   if (data.link.message) p.append(el("span", "sub block", data.link.message))
   const row = el("div", "actions")
-  const go = el("button", "primary", "Pair this browser")
+  const go = el("button", "primary", "Connect this browser")
   go.addEventListener("click", (e) => {
     if (deliberate(e)) void startPairing(data)
   })
@@ -535,13 +535,13 @@ function renderPairOffer(data: MenuData) {
 async function startPairing(data: MenuData) {
   if (visible === false) return message(data.host, "Something on the page covers Lockdown's menu. Close it, then try again.", "stop")
   const state = await send<LinkState & { error?: string }>({ t: "menu_pair", frame_visible: visible })
-  if (!state || state.error) return message(data.host, state?.error ?? "Lockdown couldn't start pairing.", "fact")
-  if (!state.pairing) return message(data.host, state.message || "Lockdown couldn't start pairing.", "fact")
+  if (!state || state.error) return message(data.host, state?.error ?? "Lockdown couldn't connect this browser.", "fact")
+  if (!state.pairing) return message(data.host, state.message || "Lockdown couldn't connect this browser.", "fact")
   root.replaceChildren(header(data.host))
   const lead = el("p", "msg", "Check that Lockdown on this computer shows this code, then approve it there.")
   lead.setAttribute("role", "status")
   const code = el("p", "msg code", state.pairing.code)
-  code.setAttribute("aria-label", `Pairing code ${state.pairing.code.split("").join(" ")}`)
+  code.setAttribute("aria-label", `Code to compare ${state.pairing.code.split("").join(" ")}`)
   root.append(lead, code)
   size(true)
   void waitForPairing(data)
@@ -555,7 +555,7 @@ async function waitForPairing(data: MenuData) {
     const s = await send<LinkState & { error?: string }>({ t: "menu_link" }).catch(() => null)
     if (!s || s.error) return message(data.host, s?.error ?? "This menu isn't open any more.")
     if (s.pairing && Date.now() - started < 130_000) continue
-    if (!s.paired) return message(data.host, s.message || "This browser isn't paired.", "fact")
+    if (!s.paired) return message(data.host, s.message || "This browser isn't connected.", "fact")
     const next = await send<MenuData & { error?: string }>({ t: "menu_data" })
     if (!next || next.error) return message(data.host, next?.error ?? "Lockdown isn't reachable.")
     shownAt = Date.now()

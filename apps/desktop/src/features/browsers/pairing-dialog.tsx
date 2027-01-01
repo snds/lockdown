@@ -68,7 +68,7 @@ export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }
           kind="bridge"
           origin="push"
           tier="standard"
-          overline="Pairing request"
+          overline="Browser request"
           title={`Connect ${open.w.request.name}?`}
           context={[]}
           matching={{ mode: "compare", code: open.w.request.code, prompt: COMPARE }}
@@ -93,13 +93,13 @@ export function PairingDialog({ onNotice }: { onNotice: (text: string) => void }
             entry={{
               id: `pairing:${w.id}`,
               priority: 2,
-              title: "Pairing request",
+              title: "Browser request",
               line: `${w.request.name} wants to connect.`,
               action: { label: "Review", onClick: () => review(w) },
               textAction: { label: "Decline", onClick: () => void answer(w, false), busy: busy === w.id },
               shows: "every",
               expiresAt: w.expiresAt,
-              expiredWords: "Pairing request ran out",
+              expiredWords: "Browser request ran out",
             }}
           />
         ))}

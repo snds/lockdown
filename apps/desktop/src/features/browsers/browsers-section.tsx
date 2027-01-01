@@ -116,8 +116,8 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
         </div>
       )}
       <div className="flex flex-col gap-3">
-        <SectionHeader level={level} title="Paired" count={paired ? paired.length : undefined} />
-        {paired?.length === 0 && <p className="type-caption text-text-secondary">None yet. A browser pairs once, with a code you compare here.</p>}
+        <SectionHeader level={level} title="Connected" count={paired ? paired.length : undefined} />
+        {paired?.length === 0 && <p className="type-caption text-text-secondary">None yet. A browser connects once, with a code you compare here.</p>}
         {paired && paired.length > 0 && (
         <SettingsCard>
         {paired.map((p) => (
@@ -136,7 +136,7 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
               </FieldRowAction>
             }
           >
-            {`Paired ${fullDate(p.paired_at)}`}
+            {`Connected ${fullDate(p.paired_at)}`}
           </FieldRow>
         ))}
         </SettingsCard>
@@ -147,7 +147,7 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
         onOpenChange={(o) => !o && setRemoving(null)}
         overline={removing?.name}
         title={`Remove ${removing?.name ?? "this browser"}?`}
-        description="It can't fill or save logins until it pairs again, with a new code."
+        description="It can't fill or save logins until it connects again, with a new code."
         confirmLabel="Remove"
         tone="destructive"
         error={removeError}

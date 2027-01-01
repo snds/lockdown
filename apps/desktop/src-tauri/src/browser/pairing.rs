@@ -172,7 +172,7 @@ impl Pairings {
             clients: self.paired.clone(),
         };
         let body = Zeroizing::new(serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?);
-        write_private(&self.path, &body).map_err(|e| format!("couldn't save the pairing: {e}"))
+        write_private(&self.path, &body).map_err(|e| format!("couldn't save the connection: {e}"))
     }
 
     fn expire(&mut self) {
@@ -192,17 +192,17 @@ impl Pairings {
         if !valid_client_id(client_id) {
             return Err("the client id isn't 32 hex characters".into());
         }
-        let key = Zeroizing::new(unhex(key_hex).ok_or("the pairing key isn't hex")?);
+        let key = Zeroizing::new(unhex(key_hex).ok_or("the browser's key isn't hex")?);
         if key.len() != 32 {
-            return Err("the pairing key isn't 32 bytes".into());
+            return Err("the browser's key isn't 32 bytes".into());
         }
         if self.paired.iter().any(|p| p.client_id == client_id) {
-            return Err("this browser is already paired; it should sign in instead".into());
+            return Err("this browser is already connected; it should sign in instead".into());
         }
         self.pending.retain(|p| p.client_id != client_id);
         if self.pending.len() >= MAX_PENDING {
             return Err(
-                "too many browsers are waiting to pair; answer them in Lockdown first".into(),
+                "too many browsers are waiting to connect; answer them in Lockdown first".into(),
             );
         }
         let mut id = [0u8; 16];
@@ -249,7 +249,7 @@ impl Pairings {
             .pending
             .iter()
             .position(|p| p.request_id == request_id)
-            .ok_or("that pairing request has expired; start it again from the browser")?;
+            .ok_or("that request has expired; start it again from the browser")?;
         let p = self.pending.remove(at);
         if !approve {
             self.refused.push((p.client_id, Instant::now()));
@@ -305,7 +305,7 @@ impl Pairings {
         let before = self.paired.len();
         self.paired.retain(|p| p.client_id != client_id);
         if self.paired.len() == before {
-            return Err("that browser isn't paired".into());
+            return Err("that browser isn't connected".into());
         }
         self.save()
     }

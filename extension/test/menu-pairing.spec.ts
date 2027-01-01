@@ -2,7 +2,7 @@
 // §5), in Chromium: the same route the Firefox suite drives, where the popup
 // can't be opened as a page. A fresh profile and desktop fixture, so this
 // browser starts unpaired: a regular sign-in page, the content script's
-// menu, "Pair this browser", the same code in the menu and in the app, the
+// menu, "Connect this browser", the same code in the menu and in the app, the
 // app approves, and the menu then fills the login, decided in the core.
 import { chromium, expect, test, type BrowserContext, type Frame, type Page } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -67,10 +67,10 @@ test("the inline menu pairs the browser with the app and then fills, with no pop
   await page.goto(`http://localhost:${port}/ext/login.html`);
   await page.focus("#user");
   const menu = await lockdownFrame(page);
-  const pair = menu.getByRole("button", { name: "Pair this browser" });
+  const pair = menu.getByRole("button", { name: "Connect this browser" });
   await expect(pair).toBeEnabled({ timeout: 30_000 });
   await pair.click();
-  const shown = (await menu.getByLabel(/^Pairing code/).textContent())?.replace(/\s/g, "");
+  const shown = (await menu.getByLabel(/^Code to compare/).textContent())?.replace(/\s/g, "");
   const request = await desktop.next("pairing");
   expect(shown).toBe(request.code);
   await desktop.ask(`approve ${request.request_id}`, "answered");
