@@ -42,7 +42,7 @@ _Status: built, 2026-10-18, on branch `slice/vault-depth` (D122: desktop and web
 
 ### 2.3 Where a generated value is made
 
-- **Editor (desktop and web):** `Change::GenerateWith(Recipe, Option<SiteRule>)`. The webview sends the recipe with a `generate` (`recipe` is added to the existing field input, per D62). The value is made in the core on save, as with D112. `App::generator_preview` gives the editor words, bits and a strength word without making anything. `apply_site_rules` turns a login's `pw` generate into one under its rule: `pw.rule` if set, else the published rule for the first website's host or the nearest parent domain.
+- **Editor (desktop and web):** `Change::GenerateWith(Recipe, Option<SiteRule>)`. The webview sends the recipe with a `generate` (`recipe` is added to the existing field input, per D62). The value is made in the core, as with D112: on save, or for an open form by `make_secret`, which hands back a number the save names (`made`, D1058). `App::generator_preview` gives the editor words, bits and a strength word without making anything. `apply_site_rules` turns a login's `pw` generate into one under its rule: `pw.rule` if set, else the published rule for the first website's host or the nearest parent domain.
 - **Extension:** on a new-password field (marked `new-password`, or the unmarked pair or trio of password fields), the inline menu lists "Use a strong password" first. Its subtitle names the rules it follows (`password_rule`: the rule only, never a value). The value is made only on the armed pick (`suggest`). The background measures the field and the menu as for a fill. The content script writes the value into the field and its repeat, and the sign-up's own save offer keeps it. The rules are those saved on the logins exactly for this page when they agree on one, else the site's published rules, else the strong default.
 
 ### 2.4 Links (`compose::parse_link`, `session/depth.rs`)
@@ -71,6 +71,7 @@ The same commands on desktop (`apps/desktop/src-tauri/src/depth.rs`) and web (`c
 - `user_templates`, `save_user_template`, `delete_user_template`
 - `link_targets`
 - `generator_preview`, `site_rule`
+- `make_secret`, `made_secret`, `copy_made`, `drop_made` (D1058)
 - `wifi_qr`
 - `log_away`, `clear_away`, `away_reminders`
 - `storage_usage`

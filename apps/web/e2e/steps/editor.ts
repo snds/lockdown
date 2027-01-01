@@ -61,7 +61,7 @@ export async function newItem(page: Page, entry: RegExp, first = false) {
   await openMoreOptions(editor(page))
 }
 
-/** Opens the editor's More options (brief E2), where the title of a login, the organization block and the rest wait. */
+/** Opens the editor's More options (brief E2), where the codes, the organization block and the rest wait. */
 export async function openMoreOptions(dialog: Locator) {
   const more = dialog.getByRole("button", { name: /^More options/ })
   await more.waitFor()
@@ -91,10 +91,10 @@ async function closePicker(dialog: Locator) {
   }
 }
 
-/** Adds the new item: its SAVE {KIND}. */
+/** Adds the new item. */
 export async function add(dialog: Locator) {
   await closePicker(dialog)
-  await dialog.getByRole("button", { name: /^Save .+/ }).click()
+  await dialog.getByRole("button", { name: "Save", exact: true }).click()
 }
 
 /** Saves the edit. */
@@ -105,10 +105,10 @@ export async function save(dialog: Locator) {
 
 // --- the generator ------------------------------------------------------------------
 
-/** Has the core make the password on save, and opens the generator's options beside it (brief E3). */
+/** Has the core make the password, and opens the generator's options beside it (brief E3). */
 export async function generateWithOptions(dialog: Locator) {
   await dialog.getByRole("button", { name: "Generate password" }).click()
-  await dialog.getByRole("button", { name: "Options for password" }).click()
+  await dialog.getByRole("button", { name: "Change password options" }).click()
   await picker(dialog).waitFor()
 }
 
@@ -136,7 +136,7 @@ export async function closeManager(manager: Locator) {
 }
 
 /**
- * A new login's password is made by the core when it is saved (Lockdown 29);
+ * A new login's password is made by the core (D1058);
  * to type one, the person presses "Type one instead" first.
  */
 export async function typeOwnPassword(dialog: Locator): Promise<Locator> {

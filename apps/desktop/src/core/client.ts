@@ -38,6 +38,7 @@ import type {
   VersionView,
   AwayReminder,
   GeneratorPreview,
+  Made,
   LinkTargetView,
   Recipe,
   StorageView,
@@ -235,6 +236,14 @@ export interface Client {
   linkTargets(vaultId: string, except?: string): Promise<LinkTargetView[]>
   /** What `recipe` would make, with a login's site rules when it has some (D230, D236). */
   generatorPreview(recipe: Recipe, url?: string, rule?: string): Promise<GeneratorPreview>
+  /** Makes a password for an open form; the core keeps it until it is saved, dropped, or the vault locks (D1058). */
+  makeSecret(recipe: Recipe, url?: string, rule?: string): Promise<Made>
+  /** Its bytes, when the person shows it. The caller wipes them. */
+  madeSecret(made: number): Promise<Uint8Array>
+  /** Copies it, on `copySecret`'s path and timer. */
+  copyMade(made: number, clearAfterSecs?: number): Promise<Copied>
+  /** Wipes one its form no longer wants. */
+  dropMade(made: number): Promise<void>
   /** The Wi-Fi card's QR grid (D239): its width, then a byte per module. A secret; the caller wipes it. */
   wifiQr(id: string, gate?: GateInput): Promise<Uint8Array>
   /** Logs a sign-in on someone else's screen, reminded in `remindInHours` (D237). */
@@ -386,6 +395,10 @@ export const tauriClient: Client = {
   saveUserTemplate: (input) => call("save_user_template", { vault: input.vault ?? null, id: input.id ?? null, template: input.template }),
   deleteUserTemplate: (id) => call("delete_user_template", { id }),
   linkTargets: (vaultId, except) => call("link_targets", { vaultId, except: except ?? null }),
+  makeSecret: (recipe, url, rule) => call("make_secret", { recipe, url: url ?? null, rule: rule ?? null, replaces: null }),
+  madeSecret: (made) => callBytes("made_secret", { made }),
+  copyMade: (made, clearAfterSecs) => call("copy_made", { made, clearAfterSecs }),
+  dropMade: (made) => call("drop_made", { made }),
   generatorPreview: (recipe, url, rule) => call("generator_preview", { recipe, url: url ?? null, rule: rule ?? null }),
   wifiQr: (id, gate) => callBytes("wifi_qr", { id, gate }),
   logAway: (input, gate) => call("log_away", { ...input, gate }),
