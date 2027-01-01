@@ -81,11 +81,8 @@ pub mod commands {
         blocking(&app, move |a| a.scan_image(w, h, luma, source)).await
     }
 
-    /// A contact's QR code from a frame, for the contacts screen's scan:
-    /// its text, or `null` when the frame holds none (a fingerprint, not a
-    /// secret; `contact_verify` checks it against the pinned keys).
-    #[tauri::command]
-    pub async fn qr_contact_frame(request: Request<'_>) -> AppResult<Option<String>> {
+    /// The size and the grey pixels of a frame sent as raw bytes.
+    fn frame<'a>(request: &'a Request<'_>) -> AppResult<(u32, u32, &'a [u8])> {
         let InvokeBody::Raw(luma) = request.body() else {
             return Err(AppError::refused("a frame is sent as raw bytes"));
         };
@@ -103,7 +100,26 @@ pub mod commands {
             luma.len(),
         )
         .map_err(AppError::refused)?;
+        Ok((w, h, luma))
+    }
+
+    /// A contact's QR code from a frame, for the contacts screen's scan:
+    /// its text, or `null` when the frame holds none (a fingerprint, not a
+    /// secret; `contact_verify` checks it against the pinned keys).
+    #[tauri::command]
+    pub async fn qr_contact_frame(request: Request<'_>) -> AppResult<Option<String>> {
+        let (w, h, luma) = frame(&request)?;
         Ok(lockdown_app::scan::contact_qr(w, h, luma))
+    }
+
+    /// The code on a recovery kit's page, for "Check your recovery kit":
+    /// its two lines, as if typed, or `null` when the frame holds none.
+    #[tauri::command]
+    pub async fn qr_kit_frame(
+        request: Request<'_>,
+    ) -> AppResult<Option<lockdown_app::kit_text::KitLines>> {
+        let (w, h, luma) = frame(&request)?;
+        Ok(lockdown_app::kit_text::kit_qr(w, h, luma))
     }
 
     /// Text pasted or typed: always refused by the proximity gate when it

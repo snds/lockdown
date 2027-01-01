@@ -82,6 +82,9 @@ export function crownSwitchNotice(on: boolean): string {
   return on ? "Protected items go in your next backup" : "Protected items stay out of new backups"
 }
 
+/** How many protected items the backups leave out; none while backups are off. */
+export const leftOutOfBackups = (s: BackupStatus): number => (s.enabled && !includesCrownJewels(s) ? s.crown_jewels_left_out : 0)
+
 /** The crown jewels a backup leaves out (D121), or `null`. */
 export function crownLine(s: BackupStatus): string | null {
   if (includesCrownJewels(s) || !s.crown_jewels_left_out) return null

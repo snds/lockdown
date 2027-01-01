@@ -6,7 +6,7 @@ import { AppFrame } from "@unicron/ui"
 import { WaitingHost, NeedsYouSlot } from "@/app/needs-you"
 import { fakeDepth } from "@/test/fake-depth"
 import { DepthClientProvider, type DepthClient, type RemindersView } from "./depth-client"
-import { DrillSection, PasswordReminderSetting, RemindersPrompt, SKIP_WORDS, dueReminders, useRecoveryFacts } from "./reminders"
+import { PasswordReminderSetting, RemindersPrompt, SKIP_WORDS, dueReminders, useRecoveryFacts } from "./reminders"
 
 /*
  * The reminders after unlock are needs-you rows 7 to 9 (brief X3, Q4), with
@@ -46,9 +46,9 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
 
   it("is a block, not a dialog, and shows one at a time, with which of how many", async () => {
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ drill: { kit_test_pending: true, due: true } })) }))
-    const block = await screen.findByRole("region", { name: /Recovery kit · not tested/ })
+    const block = await screen.findByRole("region", { name: /Recovery kit · not checked/ })
     expect(block).toHaveTextContent("1 of 2 need you")
-    expect(block).toHaveTextContent("Test your recovery kit.")
+    expect(block).toHaveTextContent("Check that your recovery kit works.")
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
@@ -58,14 +58,14 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     )
     mount(fakeDepth({ reminders: () => Promise.resolve(kitPending), kitTestSkip }))
     const user = userEvent.setup()
-    const block = await screen.findByRole("region", { name: /Recovery kit · not tested/ })
-    expect(within(block).getByRole("button", { name: "Test it now" })).toBeInTheDocument()
+    const block = await screen.findByRole("region", { name: /Recovery kit · not checked/ })
+    expect(within(block).getByRole("button", { name: "Check it" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull()
 
     // SKIP asks; Cancel (where focus starts) changes nothing.
     await user.click(within(block).getByRole("button", { name: "Skip" }))
-    let question = await screen.findByRole("dialog", { name: "Skip the kit test?" })
-    expect(question).toHaveTextContent("Skip it, and Lockdown asks again in a week.")
+    let question = await screen.findByRole("dialog", { name: "Skip checking your kit?" })
+    expect(question).toHaveTextContent("Lockdown asks again in a week.")
     await waitFor(() => expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus())
     await user.click(within(question).getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -73,7 +73,7 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
 
     // The one yes is the sentence the person accepts.
     await user.click(within(screen.getByRole("region", { name: /Recovery kit/ })).getByRole("button", { name: "Skip" }))
-    question = await screen.findByRole("dialog", { name: "Skip the kit test?" })
+    question = await screen.findByRole("dialog", { name: "Skip checking your kit?" })
     await user.click(within(question).getByRole("button", { name: SKIP_WORDS }))
     await waitFor(() => expect(kitTestSkip).toHaveBeenCalledWith(true))
     expect(kitTestSkip).toHaveBeenCalledTimes(1)
@@ -99,12 +99,12 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ password: { due: true }, drill: { due: true } })), passwordSnooze, drillSnooze }))
     const user = userEvent.setup()
     await user.click(within(await screen.findByRole("region", { name: /Master password/ })).getByRole("button", { name: "Tomorrow" }))
-    const drill = await screen.findByRole("region", { name: /Recovery drill · due/ })
+    const drill = await screen.findByRole("region", { name: /Recovery kit · time to check/ })
     expect(passwordSnooze).toHaveBeenCalledTimes(1)
-    expect(within(drill).getByRole("button", { name: "Run drill" })).toBeInTheDocument()
+    expect(within(drill).getByRole("button", { name: "Check it" })).toBeInTheDocument()
     await user.click(within(drill).getByRole("button", { name: "Next week" }))
     await waitFor(() => expect(drillSnooze).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.queryByRole("region", { name: /Recovery drill/ })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("region", { name: /Recovery kit/ })).toBeNull())
   })
 
   it("says a failed answer in the core's words, on the block", async () => {
@@ -115,13 +115,12 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
   })
 })
 
-describe("the drill's part of Recovery (brief T3)", () => {
+describe("your master password, in Recovery (D1071)", () => {
   function Drill() {
     const facts = useRecoveryFacts()
     return (
       <>
         <PasswordReminderSetting facts={facts} />
-        <DrillSection facts={facts} />
       </>
     )
   }
@@ -136,25 +135,15 @@ describe("the drill's part of Recovery (brief T3)", () => {
     { what: "crown-jewels", ok: false, words: "2 protected items are left out of backups." },
   ]
 
-  it("lists what the drill checks, each with OK or CHECK in words, and counts them", async () => {
-    mountDrill(fakeDepth({ reminders: () => Promise.resolve(reminders({})), drillChecks: () => Promise.resolve(CHECKS) }))
-    const list = await screen.findByRole("list", { name: "Drill checks" })
-    const [kit, crown] = within(list).getAllByRole("listitem")
-    expect(kit).toHaveTextContent("Your kit passed its last test 45 days ago.")
-    expect(kit).toHaveTextContent("OK")
-    expect(crown).toHaveTextContent("Check")
-    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("2")
-  })
-
-  it("asks how often for the master password with three chips, and saves a pick at once", async () => {
+  it("asks how often for the master password and saves a pick at once", async () => {
     const setPasswordReminderDays = vi.fn((days: number) => Promise.resolve(reminders({ password: { every_days: days } })))
     mountDrill(fakeDepth({ reminders: () => Promise.resolve(reminders({})), drillChecks: () => Promise.resolve(CHECKS), setPasswordReminderDays }))
-    const group = await screen.findByRole("radiogroup", { name: "Ask for the master password every" })
-    expect(within(group).getAllByRole("radio").map((r) => r.textContent)).toEqual(["7 days", "14 days", "30 days"])
-    expect(within(group).getByRole("radio", { name: "14 days" })).toBeChecked()
-    await userEvent.setup().click(within(group).getByRole("radio", { name: "30 days" }))
+    const days = await screen.findByRole("combobox", { name: "Ask me for it every" })
+    expect(within(days).getAllByRole("option").map((o) => o.textContent)).toEqual(["7 days", "14 days", "30 days"])
+    expect(days).toHaveValue("14")
+    await userEvent.setup().selectOptions(days, "30")
     await waitFor(() => expect(setPasswordReminderDays).toHaveBeenCalledWith(30))
-    await waitFor(() => expect(within(group).getByRole("radio", { name: "30 days" })).toBeChecked())
+    await waitFor(() => expect(days).toHaveValue("30"))
   })
 
   it("keeps the old interval with the core's words under the row when a save is refused", async () => {
@@ -165,24 +154,16 @@ describe("the drill's part of Recovery (brief T3)", () => {
         setPasswordReminderDays: () => Promise.reject({ code: "refused", message: "The vault is locked." }),
       }),
     )
-    const group = await screen.findByRole("radiogroup", { name: "Ask for the master password every" })
-    await userEvent.setup().click(within(group).getByRole("radio", { name: "7 days" }))
+    const days = await screen.findByRole("combobox", { name: "Ask me for it every" })
+    await userEvent.setup().selectOptions(days, "7")
     expect(await screen.findByRole("alert")).toHaveTextContent("The vault is locked.")
-    expect(within(group).getByRole("radio", { name: "14 days" })).toBeChecked()
+    expect(days).toHaveValue("14")
   })
 
   it("leaves the interval out where unlocking asks for the password anyway", async () => {
-    mountDrill(fakeDepth({ reminders: () => Promise.resolve(reminders({ password: { applies: false } })), drillChecks: () => Promise.resolve(CHECKS) }))
-    await screen.findByRole("list", { name: "Drill checks" })
-    expect(screen.queryByRole("radiogroup")).toBeNull()
-  })
-
-  it("a failed read of the checks is a critical Banner with Try again, which reads them again", async () => {
-    const drillChecks = vi.fn().mockRejectedValueOnce({ code: "refused", message: "The server didn't answer." }).mockResolvedValueOnce(CHECKS)
-    mountDrill(fakeDepth({ reminders: () => Promise.resolve(reminders({})), drillChecks }))
-    expect(await screen.findByRole("alert")).toHaveTextContent("The server didn't answer.")
-    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }))
-    expect(await screen.findByRole("list", { name: "Drill checks" })).toBeInTheDocument()
-    expect(screen.queryByRole("alert")).toBeNull()
+    const reading = vi.fn(() => Promise.resolve(reminders({ password: { applies: false } })))
+    mountDrill(fakeDepth({ reminders: reading, drillChecks: () => Promise.resolve(CHECKS) }))
+    await waitFor(() => expect(reading).toHaveBeenCalled())
+    expect(screen.queryByRole("combobox")).toBeNull()
   })
 })

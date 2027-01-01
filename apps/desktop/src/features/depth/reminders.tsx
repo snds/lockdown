@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react"
 
-import { AdaptiveDialog, Badge, Banner, Button, ConfirmDialog, FieldRow, FilterChip, FilterChipGroup, ListRow, SectionHeader } from "@unicron/ui"
+import { AdaptiveDialog, Button, ConfirmDialog, NativeSelect, NativeSelectOption } from "@unicron/ui"
 import { SecretField } from "@unicron/ui/security/secret-field"
 
 import { useNeedsYouSource, type NeedsYouEntry } from "@/app/needs-you"
+import { CardGroup, CardRow } from "@/components/card-rows"
 import { describeError } from "@/core/client"
-import { KitDialog } from "@/features/account/kit-dialog"
-import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { KIT_WORKS, KitDialog } from "@/features/account/kit-dialog"
 
 import { PASSWORD_DAYS, useDepthClient, type DrillCheck, type RemindersView } from "./depth-client"
 
@@ -21,19 +21,19 @@ export function dueReminders(r: RemindersView | null): Array<"kit-test" | "passw
 }
 
 /** The skip question's words (D251, D383): its one yes is the sentence the person accepts. */
-export const SKIP_WORDS = "I understand an untested kit can fail"
+export const SKIP_WORDS = "I understand an unchecked kit can fail"
 
 /**
  * The reminders around recovery (docs/plan/22-security-depth.md §7), read
  * once after unlock and shown as needs-you rows 7 to 9 (brief X3, Q4), not
  * as a dialog: the block on a desktop, the strip on a phone.
  *
- *   7  RECOVERY KIT // NOT TESTED   TEST IT NOW (the kit test), SKIP (a
- *      question whose one yes is "I understand an untested kit can fail",
+ *   7  RECOVERY KIT // NOT CHECKED  CHECK IT (the kit), SKIP (a
+ *      question whose one yes is "I understand an unchecked kit can fail",
  *      D251, D383; it asks again in a week)
  *   8  MASTER PASSWORD // 14 DAYS   TYPE IT (a one-field form, checked on
  *      this device), TOMORROW (D252)
- *   9  RECOVERY DRILL // DUE        RUN DRILL (the kit test), NEXT WEEK (D253)
+ *   9  RECOVERY KIT // TIME TO CHECK  CHECK IT, NEXT WEEK (D253)
  *
  * Each leaves when it is answered; the next due one then shows.
  */
@@ -84,9 +84,9 @@ export function RemindersPrompt({ onNotice, onChanged, hasAccount = true }: {
         id: "reminder:kit-test",
         priority: 7,
         shows: "home",
-        title: "Recovery kit · not tested",
-        line: lineOf("kit-test", "Test your recovery kit."),
-        action: { label: "Test it now", onClick: () => setKit(true) },
+        title: "Recovery kit · not checked",
+        line: lineOf("kit-test", "Check that your recovery kit works."),
+        action: { label: "Check it", onClick: () => setKit(true) },
         textAction: { label: "Skip", onClick: () => setSkipping(true), busy: busy === "kit-test" },
       }
     if (which === "password")
@@ -103,9 +103,9 @@ export function RemindersPrompt({ onNotice, onChanged, hasAccount = true }: {
       id: "reminder:drill",
       priority: 9,
       shows: "home",
-      title: "Recovery drill · due",
-      line: lineOf("drill", "Time for the recovery drill."),
-      action: { label: "Run drill", onClick: () => setKit(true) },
+      title: "Recovery kit · time to check",
+      line: lineOf("drill", "You last checked it a year ago."),
+      action: { label: "Check it", onClick: () => setKit(true) },
       textAction: { label: "Next week", onClick: () => void act("drill", () => depth.drillSnooze()), busy: busy === "drill" },
     }
   }
@@ -130,8 +130,8 @@ export function RemindersPrompt({ onNotice, onChanged, hasAccount = true }: {
         open={skipping}
         onOpenChange={(o) => !o && setSkipping(false)}
         overline="Recovery kit"
-        title="Skip the kit test?"
-        description="Typing the kit back in takes a minute and proves the page you kept gets you back in. Skip it, and Lockdown asks again in a week."
+        title="Skip checking your kit?"
+        description="Scanning or typing it takes a minute, and proves the page you kept gets you back in. Lockdown asks again in a week."
         confirmLabel={SKIP_WORDS}
         error={error?.which === "kit-skip" ? error.text : undefined}
         onConfirm={async () => {
@@ -180,9 +180,9 @@ export function RemindersPrompt({ onNotice, onChanged, hasAccount = true }: {
         kind={kit ? "kit-verify" : null}
         hasAccount={hasAccount}
         onClose={() => setKit(false)}
-        onDone={(lines) => {
+        onDone={() => {
           setKit(false)
-          if (lines.length) onNotice(lines.join(" "))
+          onNotice(KIT_WORKS)
           void depth.reminders().then(setReminders)
           onChanged()
         }}
@@ -226,60 +226,15 @@ export function useRecoveryFacts(): RecoveryFacts {
 }
 
 /**
- * WHAT THE DRILL CHECKS NN (brief T3): one row per check the core lists
- * (the kit, the Secret Key kept here, each emergency contact's keys, the
- * crown jewels they would get), its words and a Badge OK or CHECK. A read
- * that failed after one that worked keeps the rows under a critical Banner
- * with TRY AGAIN; with nothing to show, the Banner stands alone.
- */
-export function DrillSection({ facts }: { facts: RecoveryFacts }) {
-  const level = useGroupLevel()
-  const { checks, error, reload } = facts
-  if (!checks && !error) return null
-  return (
-    <section aria-label="What the drill checks" className="flex flex-col">
-      <SectionHeader level={level} title="What the drill checks" count={checks ? checks.length : undefined} />
-      {error && (
-        <Banner
-          tone="critical"
-          size="compact"
-          title={error}
-          action={
-            <Button variant="secondary" size="sm" onClick={reload}>
-              Try again
-            </Button>
-          }
-        />
-      )}
-      {checks && (
-        <ul role="list" aria-label="Drill checks" className="flex flex-col">
-          {checks.map((c, i) => (
-            <ListRow
-              key={`${c.what}-${i}`}
-              render={<li />}
-              size="compact"
-              title={c.words}
-              badge={<Badge tone={c.ok ? "neutral" : "warning"}>{c.ok ? "OK" : "Check"}</Badge>}
-            />
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/**
- * MASTER PASSWORD REMINDER (brief T3): how often Lockdown asks for the
- * master password, only where unlocking does not ask for it. Three short
- * choices, so chips in the row (cross-app decisions §5); picking one saves
- * it at once, silently, and a refusal keeps the old one with one critical
- * line under the row.
+ * Your master password (the approved Recovery board, D1071): how often
+ * Lockdown asks for it, only where unlocking doesn't. A pick saves at once,
+ * silently, and a refusal keeps the old one with one critical line under it.
  */
 export function PasswordReminderSetting({ facts }: { facts: RecoveryFacts }) {
   const depth = useDepthClient()
-  const size = useRowSize()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const id = useId()
   const password = facts.reminders?.password
   if (!depth || !password?.applies) return null
   const pick = async (days: number) => {
@@ -294,21 +249,21 @@ export function PasswordReminderSetting({ facts }: { facts: RecoveryFacts }) {
     }
   }
   return (
-    <div className="flex flex-col">
-      <FieldRow size={size} label="Master password reminder" description="Only here, where unlocking doesn't ask for it.">
-        <FilterChipGroup
-          label="Ask for the master password every"
-          value={String(password.every_days)}
-          onValueChange={(next) => next && next !== String(password.every_days) && !busy && void pick(Number(next))}
-        >
-          {PASSWORD_DAYS.map((d) => (
-            <FilterChip key={d} value={String(d)}>
-              {`${d} days`}
-            </FilterChip>
-          ))}
-        </FilterChipGroup>
-      </FieldRow>
-      <SaveError text={error} />
-    </div>
+    <CardGroup title="Your master password">
+      <CardRow
+        titleId={id}
+        title="Ask me for it every"
+        detail={error ? <span role="alert" className="text-critical-text">{error}</span> : "So you don't forget it"}
+        end={
+          <NativeSelect aria-labelledby={id} size="sm" disabled={busy} value={String(password.every_days)} onChange={(e) => void pick(Number(e.target.value))}>
+            {PASSWORD_DAYS.map((d) => (
+              <NativeSelectOption key={d} value={String(d)}>
+                {`${d} days`}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        }
+      />
+    </CardGroup>
   )
 }

@@ -42,6 +42,12 @@ export interface Frame {
   luma: Uint8Array
 }
 
+/** A recovery kit's two lines, as its page prints them (lockdown_app::kit_text::KitLines). */
+export interface KitLines {
+  secret_key: string
+  recovery_code: string
+}
+
 /**
  * Approving a TV or console sign-in (docs/plan/26-desktop-finish.md §3):
  * frames go to the core, which finds the QR code, runs the proximity gate
@@ -54,6 +60,8 @@ export interface ScanClient {
   cancel(activationId: string): Promise<void>
   /** A contact's QR code (`lockdown:contact:v1:…`) in a frame, or `null`. */
   contactFrame(frame: Frame): Promise<string | null>
+  /** The two lines of a recovery kit, from the code on its page, or `null`. */
+  kitFrame(frame: Frame): Promise<KitLines | null>
 }
 
 const refuse = () => Promise.reject({ code: "refused", message: "Scanning isn't available here" })
@@ -64,6 +72,7 @@ export const noScanClient: ScanClient = {
   approve: refuse,
   cancel: () => Promise.resolve(),
   contactFrame: () => Promise.resolve(null),
+  kitFrame: () => Promise.resolve(null),
 }
 
 const ScanClientContext = createContext<ScanClient>(noScanClient)

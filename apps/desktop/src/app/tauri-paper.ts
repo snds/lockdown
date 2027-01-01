@@ -35,4 +35,5 @@ export const tauriPaperClient: PaperClient = {
       body.fill(0)
     }
   },
+  saveSheetPdf: async () => ((await invoke<boolean>("emergency_sheet_save_pdf")) ? "saved" : "cancelled"),
 }

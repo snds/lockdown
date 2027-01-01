@@ -156,6 +156,9 @@ const BIG_SPACING: f32 = 4.0;
 const GROUP_GAP: f32 = 22.0;
 const GROUPS_PER_ROW: usize = 4;
 const GROUP: usize = 4;
+/// The side of the code on the page: about 0.8 mm a module, which a phone or
+/// a laptop's camera reads from a hand's width away.
+const CODE: f32 = 96.0;
 
 /// One piece of the kit page, in the page's order.
 #[derive(Debug)]
@@ -274,7 +277,7 @@ pub fn render_on(paper: Paper, notes: &[String], page: &str) -> Result<Zeroizing
     }
     let kit = KitPage::parse(page)?;
     let content = layout(paper, notes, &kit);
-    Ok(assemble(paper, &content))
+    Ok(assemble(paper, &[content], "Lockdown Recovery Kit"))
 }
 
 /// A run of text on the page: which face, how big, and where its baseline starts.
@@ -283,6 +286,8 @@ struct Sheet {
     y: f32,
     /// The page's width.
     w: f32,
+    /// Room a paragraph leaves at the right, beside the kit's code.
+    inset: f32,
 }
 
 const REG: Name<'static> = Name(b"F1");
@@ -303,7 +308,7 @@ impl Sheet {
     /// A paragraph, wrapped to the page, `size` points, one line every `lead`.
     fn paragraph(&mut self, font: Name<'_>, size: f32, gray: f32, text: &str) {
         let lead = size * 1.45;
-        let cols = ((self.w - 2.0 * MARGIN) / (size * ADVANCE)).floor() as usize;
+        let cols = ((self.w - 2.0 * MARGIN - self.inset) / (size * ADVANCE)).floor() as usize;
         for line in wrap(text, cols) {
             self.y -= lead;
             self.text(font, size, MARGIN, gray, &line);
@@ -329,6 +334,33 @@ impl Sheet {
         }
         self.y -= 8.0;
         self.rule();
+    }
+
+    /// A QR code, its top right corner at the margins. `false` when the
+    /// text doesn't fit one.
+    fn code(&mut self, text: &str, top: f32, side: f32) -> bool {
+        let rows = crate::qr::rows(text).0;
+        if rows.is_empty() {
+            return false;
+        }
+        let module = side / rows.len() as f32;
+        let left = self.w - MARGIN - side;
+        self.content.set_fill_gray(0.0);
+        for (r, row) in rows.iter().enumerate() {
+            let y = top - (r + 1) as f32 * module;
+            // A run of dark modules is one rectangle, so no hairline shows between them.
+            let mut c = 0;
+            while c < row.len() {
+                let run = row[c..].bytes().take_while(|b| *b == b'1').count();
+                if run > 0 {
+                    self.content
+                        .rect(left + c as f32 * module, y, run as f32 * module, module);
+                }
+                c += run.max(1);
+            }
+        }
+        self.content.fill_nonzero();
+        true
     }
 
     /// A value in large type, groups of four, four groups to a row.
@@ -366,7 +398,16 @@ fn lay_out(paper: Paper, notes: &[String], kit: &KitPage<'_>) -> Sheet {
         content: Content::with_capacity(32 * 1024),
         y: h - MARGIN,
         w,
+        inset: 0.0,
     };
+    // The code that holds both lines, so a camera can read the page (D1071).
+    let code = crate::kit_text::kit_code(
+        kit.value("Secret Key").unwrap_or_default(),
+        kit.value("Recovery code").unwrap_or_default(),
+    );
+    if sheet.code(&code, h - MARGIN, CODE) {
+        sheet.inset = CODE + 16.0;
+    }
     let made = kit.value("Made").unwrap_or_default();
     let date = made.split_whitespace().next().unwrap_or_default();
 
@@ -383,6 +424,10 @@ fn lay_out(paper: Paper, notes: &[String], kit: &KitPage<'_>) -> Sheet {
         }
     }
 
+    if sheet.inset > 0.0 {
+        sheet.inset = 0.0;
+        sheet.y = sheet.y.min(h - MARGIN - CODE + 6.0);
+    }
     for label in ["Secret Key", "Recovery code"] {
         sheet.heading(label, (!date.is_empty()).then_some(date));
         sheet.large(&kit.groups(label));
@@ -415,13 +460,74 @@ fn lay_out(paper: Paper, notes: &[String], kit: &KitPage<'_>) -> Sheet {
     sheet
 }
 
-/// The file around the content: one page, the two embedded faces.
-fn assemble(paper: Paper, content: &[u8]) -> Zeroizing<Vec<u8>> {
+/// The name the save dialog suggests for the emergency sheet.
+pub const SHEET_FILE_NAME: &str = "Lockdown Emergency Sheet.pdf";
+
+/// The emergency sheet as a PDF (D1071), on this computer's paper: what the
+/// dialog shows, with room to write on the lines left blank. It holds no
+/// password or key. A long one runs on to another page.
+pub fn render_sheet(sheet: &crate::bridges::emergency::EmergencySheet) -> Zeroizing<Vec<u8>> {
+    render_sheet_on(Paper::for_system(), sheet)
+}
+
+fn render_sheet_on(
+    paper: Paper,
+    sheet: &crate::bridges::emergency::EmergencySheet,
+) -> Zeroizing<Vec<u8>> {
+    let (w, h) = paper.size();
+    let fresh = || Sheet {
+        content: Content::new(),
+        y: h - MARGIN,
+        w,
+        inset: 0.0,
+    };
+    let mut done = Vec::new();
+    let mut page = fresh();
+    let mut room = |page: &mut Sheet, needs: f32| {
+        if page.y - needs < MARGIN {
+            let full = std::mem::replace(page, fresh());
+            done.push(Zeroizing::new(full.content.finish().into_vec()));
+        }
+    };
+    page.y -= 20.0;
+    page.text(BLD, 20.0, MARGIN, 0.0, &sheet.title);
+    page.y -= 8.0;
+    page.paragraph(REG, 10.0, 0.25, &sheet.intro);
+    for section in &sheet.sections {
+        // A heading stays with its first lines.
+        room(&mut page, 64.0);
+        page.y -= 26.0;
+        page.text(BLD, 12.0, MARGIN, 0.0, &section.heading);
+        page.y -= 2.0;
+        for line in &section.lines {
+            room(&mut page, 46.0);
+            page.paragraph(REG, 10.0, 0.0, line);
+            page.y -= 3.0;
+        }
+    }
+    for blank in &sheet.blanks {
+        room(&mut page, 64.0);
+        page.y -= 26.0;
+        page.text(BLD, 10.0, MARGIN, 0.0, blank);
+        page.y -= 28.0;
+        page.rule();
+    }
+    done.push(Zeroizing::new(page.content.finish().into_vec()));
+    assemble(paper, &done, "Lockdown Emergency Sheet")
+}
+
+/// The file around the content: a page for each piece, the two embedded faces.
+fn assemble(paper: Paper, sheets: &[Zeroizing<Vec<u8>>], title: &str) -> Zeroizing<Vec<u8>> {
     let (page_w, page_h) = paper.size();
     let catalog = Ref::new(1);
     let pages = Ref::new(2);
-    let page = Ref::new(3);
-    let contents = Ref::new(4);
+    // The first page keeps its numbers; any more follow the fonts.
+    let refs: Vec<(Ref, Ref)> = (0..sheets.len() as i32)
+        .map(|i| match i {
+            0 => (Ref::new(3), Ref::new(4)),
+            _ => (Ref::new(10 + 2 * i), Ref::new(11 + 2 * i)),
+        })
+        .collect();
     let info = Ref::new(5);
     let faces = [
         (
@@ -441,23 +547,29 @@ fn assemble(paper: Paper, content: &[u8]) -> Zeroizing<Vec<u8>> {
     ];
 
     // Room for everything up front, so the buffer never grows by copying.
-    let mut pdf = Pdf::with_capacity(REGULAR.len() + BOLD.len() + content.len() + 16 * 1024);
+    let mut pdf = Pdf::with_capacity(
+        REGULAR.len() + BOLD.len() + sheets.iter().map(|s| s.len()).sum::<usize>() + 16 * 1024,
+    );
     pdf.catalog(catalog).pages(pages);
-    pdf.pages(pages).kids([page]).count(1);
-    {
-        let mut p = pdf.page(page);
+    pdf.pages(pages)
+        .kids(refs.iter().map(|(page, _)| *page))
+        .count(sheets.len() as i32);
+    for (page, contents) in &refs {
+        let mut p = pdf.page(*page);
         p.media_box(Rect::new(0.0, 0.0, page_w, page_h))
             .parent(pages)
-            .contents(contents);
+            .contents(*contents);
         let mut resources = p.resources();
         let mut fonts = resources.fonts();
         for (name, _, _, id, _) in &faces {
             fonts.pair(*name, *id);
         }
     }
-    pdf.stream(contents, content);
+    for ((_, contents), sheet) in refs.iter().zip(sheets) {
+        pdf.stream(*contents, sheet);
+    }
     pdf.document_info(info)
-        .title(TextStr("Lockdown Recovery Kit"))
+        .title(TextStr(title))
         .producer(TextStr("Lockdown"));
 
     for (_, base, file, id, weight) in faces {
@@ -585,7 +697,7 @@ pub fn write_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
         .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()));
     written.map_err(|e| {
         let _ = std::fs::remove_file(path);
-        format!("the kit couldn't be saved there: {e}")
+        format!("the file couldn't be saved there: {e}")
     })
 }
 
@@ -943,6 +1055,39 @@ Lockdown never asks for this page in an email, a message or a web form.
     #[test]
     fn the_same_page_gives_the_same_bytes() {
         assert_eq!(*render_page(), *render_page());
+    }
+
+    #[test]
+    fn a_long_emergency_sheet_runs_on_and_keeps_every_line() {
+        use crate::bridges::emergency::{EmergencySheet, SheetSection};
+        let sheet = |lines: usize| EmergencySheet {
+            made_at: 0,
+            title: "If something happens to Sam".into(),
+            intro: "It holds no password or key.".into(),
+            sections: vec![SheetSection {
+                heading: "Your devices".into(),
+                lines: (0..lines).map(|i| format!("Device {i}.")).collect(),
+            }],
+            blanks: vec!["Where I keep my recovery kit:".into()],
+        };
+        let one = render_sheet_on(Paper::A4, &sheet(3));
+        let shown = parse(&one).expect("one page reads back").shown;
+        for words in [
+            "If something happens to Sam",
+            "Your devices",
+            "Device 2.",
+            "Where I keep my recovery kit:",
+        ] {
+            assert!(shown.iter().any(|s| s == words), "{words}");
+        }
+        let long = render_sheet_on(Paper::Letter, &sheet(120));
+        let raw = String::from_utf8_lossy(&long);
+        let pages = raw.matches("/Type /Page\n").count();
+        assert!(pages > 1, "120 lines don't fit one page");
+        assert!(raw.contains(&format!("/Count {pages}")));
+        for i in [0, 60, 119] {
+            assert!(raw.contains(&format!("(Device {i}.)")), "line {i}");
+        }
     }
 
     #[test]

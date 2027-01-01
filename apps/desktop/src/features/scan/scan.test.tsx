@@ -53,6 +53,7 @@ function scanClient(over: Partial<ScanClient> = {}): ScanClient {
     approve: () => Promise.resolve({ url: "https://www.netflix.com/tv8", host: "www.netflix.com", service: "Netflix", code: "1234-5678", code_in_url: false }),
     cancel: () => Promise.resolve(),
     contactFrame: () => Promise.resolve(null),
+    kitFrame: () => Promise.resolve(null),
     ...over,
   }
 }

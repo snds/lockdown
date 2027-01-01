@@ -131,7 +131,7 @@ const SECTIONS: ReadonlyArray<[SettingsSection, string, IconName, string, readon
   ["security-checks", "Security checks", "security", "What Health checks, and with whom.", DESKTOP],
   ["browsers", "Browsers", "earth", "The browsers this app fills in.", DESKTOP],
   ["devices", "Devices", "devices", "Every device that can open your vault.", BOTH],
-  ["recovery", "Recovery", "health-cross", "Your recovery kit and the ways back in.", DESKTOP],
+  ["recovery", "Recovery", "health-cross", "How you get back in if you lose every device.", DESKTOP],
   ["status", "Status", "checkmark--outline", "What this device can prove about your account.", DESKTOP],
   ["server", "Server", "bare-metal-server", "Where your vault syncs.", BOTH],
   ["import-export", "Import and export", "document--import", "Bring items in, or take all of them out.", DESKTOP],

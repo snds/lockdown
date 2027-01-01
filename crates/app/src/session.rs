@@ -1547,8 +1547,7 @@ impl Session {
         if profile.recovery == RecoveryState::None {
             return Err("this identity has no recovery kit yet".into());
         }
-        let kit = RecoveryKit::from_text(profile.profile_id, secret_key, recovery_code)
-            .map_err(|e| e.to_string())?;
+        let kit = crate::kit_text::read_kit(profile.profile_id, secret_key, recovery_code)?;
         let kit_ref = KeyRef::new(KeyRefKind::Kit, profile.profile_id);
         let envelope = self
             .identity
@@ -1562,7 +1561,7 @@ impl Session {
             &ecosystem_identity::keys::aad(profile.profile_id, None, envelope.key_id, Purpose::Irk),
         );
         let irk = opened.map_err(|_| {
-            "the recovery code didn't open this identity: check it against the page, letter by letter"
+            "That recovery code doesn't open your vault. Check it against the page, or try a newer kit."
                 .to_string()
         })?;
         let derived = ecosystem_identity::signing_key(&irk).map_err(|e| e.to_string())?;
@@ -1603,6 +1602,19 @@ impl Session {
                 }
                 self.keep_secret_key(kit.secret_key().expose())?;
                 lines.push("Secret Key: opens the account slot with the password".into());
+            }
+            // No password typed: the Secret Key this device keeps is the one
+            // that opened the account's slot, so the page's must be the same.
+            (Some(_), None)
+                if let lockdown_vault::device_link::SecretKeyState::Held(kept) = self.secret_key_state() =>
+            {
+                if kept != *kit.secret_key().expose() {
+                    return Err(
+                        "That Secret Key isn't your account's. Check it against the page, or try a newer kit."
+                            .into(),
+                    );
+                }
+                lines.push("Secret Key: the one this device keeps for your account".into());
             }
             _ => lines.push(
                 "Secret Key: well formed (give the master password too to check it against the account slot)"
@@ -2354,8 +2366,7 @@ pub(crate) fn recover_signed_in(
     if verified.profile.profile_id != session.profile_id {
         return Err("the server's identity records are for another profile".into());
     }
-    let kit = RecoveryKit::from_text(verified.profile.profile_id, secret_key, recovery_code)
-        .map_err(|e| e.to_string())?;
+    let kit = crate::kit_text::read_kit(verified.profile.profile_id, secret_key, recovery_code)?;
     let backup = verified.to_backup();
     // A sealed join seals under the password and the kit (the kit slot,
     // for a forgotten password later) before the identity names the keys.

@@ -91,16 +91,23 @@ const IMPORT_PREVIEW: ImportPreview = {
   item_notes: [],
 }
 
-export const KIT = `Lockdown recovery kit
-Made for: ${PERSON.login}
-Server: ${PERSON.server}
+export const KIT = `LOCKDOWN RECOVERY KIT
+=====================
+Keep this page somewhere safe, away from your devices. You need it only
+when every device is gone, or a brand-new device has no old device nearby.
 
-Secret Key: A3-K7QF2M-9XWD4R-HT6PLC-8ZB3NV-Q5EY7J
-Recovery code: RC-4F9K-2MXQ-7HTD-PL8B-3ZNW
+Secret Key:     A1-K7QF2-M9XWD-4RHT6-PLC8Z-B3NVQ5
+Recovery code:  RC4F-9K2M-XQ7H-TDPL-8B3Z-NW5V-6YEA-J2KD
 
-Keep this page somewhere safe, away from your devices. With your account
-password, it opens your vault on a new device. Lockdown has never seen
-this Secret Key and cannot make it again.`
+Login name:     ${PERSON.login}
+Server:         ${PERSON.server}
+Profile:        0190e6a0-5a3e-7c1d-9b2f-4e8a6c0d1f23
+Made:           2026-10-29 on ${PERSON.device}
+
+To get back in on a new device, choose "Recover with the kit" and give
+your password, the Secret Key and the recovery code.
+Lockdown never asks for this page in an email, a message or a web form.
+`
 
 /** The master password the fixture's vault opens with. */
 export const MASTER_PASSWORD = "Tidal-Vesper-Orbit-48"
@@ -741,7 +748,7 @@ export function commands(world: World): Record<string, Handler> {
       { what: "kit", ok: true, words: "The recovery kit opens the vault (drilled 5 months ago)." },
       { what: "secret-key", ok: true, words: "The Secret Key on this device matches the kit." },
       { what: "contact", ok: true, words: "Alex Rivera can start emergency access, with a 7-day wait." },
-      { what: "crown-jewels", ok: false, words: "2 protected items are left out of backups: only the kit and your password bring them back." },
+      { what: "crown-jewels", ok: true, words: "2 protected items stay out of emergency access; open one to include it." },
     ],
     phrase_invite: (a) => ({ verify_id: uid("verify", 1), role: "inviter", login: str(a, "login"), account_id: CONTACTS[2]!.account_id, phrase: "maple anchor velvet", state: "waiting", words: "Say these three words to Priya; the check passes when she types them.", expires_at: ahead(0.01) }),
     phrase_incoming: () => [],
@@ -947,6 +954,7 @@ export function commands(world: World): Record<string, Handler> {
     activation_approve: () => ({ url: "https://watch.meadowlark.example/activate", host: "watch.meadowlark.example", service: "Meadowlark Streaming", code: "WDJB-MJHT", code_in_url: false }),
     activation_cancel: () => undefined,
     qr_contact_frame: () => null,
+    qr_kit_frame: () => null,
     capture_protect: (a) => Boolean(a.on),
     memory_report: () => ({ supported: true, pages_locked: 48, page_size: 16384, pages_locked_ever: 112, refused: 0, core_dumps_off: true }),
 
@@ -1036,6 +1044,7 @@ export function commands(world: World): Record<string, Handler> {
     // the fake answers as the shell does once the person printed or picked a place.
     print_page: () => undefined,
     kit_save_pdf: () => true,
+    emergency_sheet_save_pdf: () => true,
     kit_pdf: () => bytes("%PDF-1.7"),
     // The developer tools (docs/plan/40-devtools.md), as a development build has them: the demo closed.
     "plugin:devtools|status": () => ({ marker: DEVTOOLS_MARKER, reset: true, demo: { open: false, items: 0 } }),

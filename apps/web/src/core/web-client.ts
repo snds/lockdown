@@ -116,7 +116,7 @@ export function webClient(link: Link, clipboard: WebClipboard): Client {
     recover: () => notHere("Recovery with the kit"),
     sync: () => call("sync"),
     kitCreate: () => notHere("Making a new recovery kit"),
-    kitVerify: () => notHere("The recovery drill"),
+    kitVerify: () => notHere("Checking the recovery kit"),
     deviceList: () => call("device_list"),
     deviceRevoke: (id, gate) => call("device_revoke", { id, ...g(gate) }),
     importItems: () => notHere("Import"),

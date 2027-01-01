@@ -23,7 +23,7 @@ import { notify } from "./notify"
  *   4 emergency access                                           (edges-8)
  *   5 a conflict on the open item                                (vault-7)
  *   6 a reset account waiting to be let back in, on Sharing      (edges-7)
- *   7 kit not tested    8 master password   9 recovery drill     (the reminders)
+ *   7 kit not checked   8 master password   9 time to check it    (the reminders)
  *
  * One per screen. When more wait, the card pages through them and lists them
  * under "View all". The phone's strip adds `· +1` instead, and a screen's own

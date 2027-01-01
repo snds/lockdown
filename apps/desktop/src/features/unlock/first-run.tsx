@@ -10,7 +10,8 @@ import { useCaptureProtect } from "@/features/hygiene/hygiene-client"
 import { ImportWizard } from "@/features/import/import-wizard"
 import { ServerSettings } from "@/features/server/server-settings"
 import { usePaper, usePrinting } from "@/features/paper/paper-client"
-import { kitValues, type ShownPage } from "@/features/status/once-page"
+import { KitPaper, kitValues } from "@/features/status/kit-paper"
+import type { ShownPage } from "@/features/status/once-page"
 import { countName } from "@/lib/format"
 
 import { useDemoEntry } from "./demo-entry"
@@ -458,7 +459,7 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
       {text &&
         createPortal(
           <div data-print-page="" className="hidden print:block">
-            <pre className="type-code-inline whitespace-pre-wrap">{text}</pre>
+            <KitPaper text={text} />
           </div>,
           document.body,
         )}

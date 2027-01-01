@@ -71,6 +71,12 @@ pub(super) fn dispatch(web: &mut WebVault, cmd: &str, args: &Value) -> AppResult
             let luma = bytes(args, "luma")?;
             json(lockdown_app::scan::contact_qr(width, height, &luma))
         }
+        "qr_kit_frame" => {
+            let width: u32 = req(args, "width")?;
+            let height: u32 = req(args, "height")?;
+            let luma = bytes(args, "luma")?;
+            json(lockdown_app::kit_text::kit_qr(width, height, &luma))
+        }
         // --- contacts (key transparency, §8) ----------------------------------------
         "sharing_overview" => json(web.app().sharing_overview()?),
         "contact_lookup" => json(web.app().lookup_contact(&req::<String>(args, "login")?)?),

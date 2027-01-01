@@ -34,6 +34,7 @@ export const tauriScanClient: ScanClient = {
   approve: (activationId, itemId, gate) => invoke("activation_approve", { activationId, itemId, ...g(gate) }),
   cancel: (activationId) => invoke("activation_cancel", { activationId }),
   contactFrame: (f) => invoke("qr_contact_frame", f.luma, frameHeaders(f, "camera")),
+  kitFrame: (f) => invoke("qr_kit_frame", f.luma, frameHeaders(f, "camera")),
 }
 
 export const tauriHygieneClient: HygieneClient = {

@@ -35,7 +35,7 @@ interface CardRowProps {
   /** What starts the row: a person's picture, or a mark. */
   lead?: ReactNode
   icon?: IconName
-  /** Amber: this row needs the person. */
+  /** Amber: this row needs the person. With no icon, an amber dot starts it. */
   needsYou?: boolean
   /** What ends the row: a value, a control, a button. */
   end?: ReactNode
@@ -53,6 +53,7 @@ export function CardRow({ title, detail, lead, icon, needsYou, end, titleId }: C
           <Icon name={icon} size={20} />
         </span>
       )}
+      {needsYou && !icon && <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 self-start rounded-full bg-needs-you-fill" />}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div id={titleId} className="type-ui text-text-body">
           {title}
@@ -61,6 +62,22 @@ export function CardRow({ title, detail, lead, icon, needsYou, end, titleId }: C
       </div>
       {end !== undefined && <div className="flex shrink-0 items-center gap-1 type-ui">{end}</div>}
     </div>
+  )
+}
+
+/** A row that is one button and goes somewhere: a chevron ends it. */
+export function CardLink({ title, detail, lead, onClick }: Pick<CardRowProps, "title" | "detail" | "lead"> & { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-start hover:bg-state-hover focus-visible:-outline-offset-2">
+      {lead}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="type-ui text-text-body">{title}</span>
+        {detail && <span className="type-caption text-text-secondary">{detail}</span>}
+      </span>
+      <span aria-hidden="true" className="flex shrink-0 text-text-secondary">
+        <Icon name="chevron--right" size={20} />
+      </span>
+    </button>
   )
 }
 
