@@ -22,9 +22,9 @@ export const starts = (s: string) => new RegExp(`^${esc(s)}(\\s|,|$)`)
 /**
  * The unlocked app has drawn: the list's heading ("All items" beside the sidebar, "Items" where the head is the
  * switcher). On a short screen (844 × 390) the head draws its small form, whose heading holds the switcher
- * button, so the heading reads "Items, Switch vault" there. The same wait on the desktop and in the web vault.
+ * button, so the heading reads "All vaults, Switch vault" on a phone. The same wait on the desktop and in the web vault.
  */
-export const VAULT_OPEN: Step = { wait: /^(All items|Items)(, Switch vault)?$/, role: "heading" }
+export const VAULT_OPEN: Step = { wait: /^(All items|Items|All vaults)(, Switch vault)?$/, role: "heading" }
 
 const SIDEBAR = 'nav[aria-label="Sidebar"]'
 const SECTIONS = 'nav[aria-label="Settings sections"]'
@@ -127,7 +127,7 @@ const moreView = (label: string): Step[] => [
   }),
 ]
 
-/** Opens what the page head switches (the vaults, Tags, Sharing) where the sidebar's groups don't show. */
+/** Opens what the page head switches (the vaults, Tags) where the sidebar's groups don't show. */
 const switcher: Step[] = [items, { click: /Switch vault$/ }, { see: LAYER }]
 
 /**
@@ -161,7 +161,7 @@ const healthList = (label: string): Step[] => [section("Health"), { click: start
 
 /** A Sharing tab. */
 const sharing = (tab?: string): Step[] => [
-  by({ sidebar: [{ click: starts("Sharing"), within: SIDEBAR }], rail: [...switcher, { click: starts("Sharing"), within: LAYER }], phone: [...switcher, { click: starts("Sharing"), within: LAYER }] }),
+  section("Sharing"),
   // A tab's name carries its count ("Links, 2", Lockdown 30): matched by its start.
   ...(tab ? [{ click: starts(tab), role: "tab" } as Step] : []),
 ]

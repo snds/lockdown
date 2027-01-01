@@ -198,11 +198,11 @@ describe("what a row says (D1054)", () => {
   it("needs the person for two versions, or the worst finding of the cached report, and none that was dismissed", () => {
     const f = (kind: Finding["kind"], item: string, dismissed = false) => ({ kind, item_id: item, dismissed: dismissed ? { at: 1 } : null }) as unknown as Finding
     const words = findingWords([f("weak", "s"), f("breached", "s"), f("reused", "x"), f("weak", "y", true), f("missing_2fa", "z")])
-    expect(words.get("s")).toBe("breached password")
-    expect(words.get("x")).toBe("reused password")
+    expect(words.get("s")).toBe("password was in a breach")
+    expect(words.get("x")).toBe("password is used elsewhere")
     expect(words.has("y")).toBe(false)
     expect(words.has("z")).toBe(false)
-    expect(rowNeeds(login, words)).toBe("breached password")
+    expect(rowNeeds(login, words)).toBe("password was in a breach")
     expect(rowNeeds({ ...login, conflict_copy: true }, words)).toBe("two versions")
     expect(rowNeeds(login)).toBeNull()
     expect(findingWords(null).size).toBe(0)

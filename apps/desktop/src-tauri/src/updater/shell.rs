@@ -255,7 +255,9 @@ mod e2e {
             .append(true)
             .open(path)
         {
-            let _ = writeln!(f, "{line}");
+            // The line and its end in one write: two threads report at once,
+            // and `writeln!` straight to a file writes them apart.
+            let _ = f.write_all(format!("{line}\n").as_bytes());
         }
     }
 

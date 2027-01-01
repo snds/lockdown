@@ -67,15 +67,17 @@ export function ItemRow({ row, selected, onSelect, actions, line, needs = null, 
   // The row was found by its site, which its line doesn't show: say the site, so the match is on screen.
   const host = row.site ? hostOf(row.site) : ""
   const has = (words: string) => mark !== undefined && words.toLowerCase().includes(mark.toLowerCase())
-  const words = !row.crown_jewel && !has(title) && !has(own) && has(host) ? host : own
+  // A phone has no hover to say why the dot is there, so its line does (D1065).
+  const why = phone && needs && mark === undefined ? needs.charAt(0).toUpperCase() + needs.slice(1) : null
+  const words = why ?? (!row.crown_jewel && !has(title) && !has(own) && has(host) ? host : own)
   const posinset = position ? position.index + 1 : undefined
   const listRow = (
     <ListRow
       layout="inline"
       metaStyle="plain"
       size="compact"
-      // 56 as the board draws it, 48 at the compact density; a phone's rows stay a finger tall.
-      className={cn("rounded-lg", settings.density === "compact" && !phone && "min-h-12 py-1")}
+      // 56 as the board draws it, 48 at the compact density; 68 on a phone (D1065).
+      className={cn("rounded-lg", phone ? "min-h-17" : settings.density === "compact" && "min-h-12 py-1")}
       render={swipes ? <div /> : <li aria-posinset={posinset} aria-setsize={position?.of} />}
       selected={selected}
       onClick={() => onSelect(row.id)}
@@ -84,10 +86,10 @@ export function ItemRow({ row, selected, onSelect, actions, line, needs = null, 
           <span className="font-medium">{mark ? <Highlight text={title} query={mark} /> : title}</span>
         </FadeText>
       }
-      leading={<ItemTile row={row} />}
+      leading={<ItemTile row={row} size={phone ? "phone" : "md"} />}
       marks={row.favourite ? <Icon name="star--filled" size="sm" label="Favorite" /> : undefined}
       meta={
-        row.crown_jewel ? (
+        row.crown_jewel && !why ? (
           <span className="inline-flex items-center gap-1">
             <Icon name="locked" size={12} />
             {words}

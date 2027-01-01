@@ -31,7 +31,7 @@ async function outOfSettings(page: Page) {
   if (await back.isVisible()) await back.click()
 }
 
-/** One of the three sections: a sidebar row, a rail item, or a tab. */
+/** One of the four sections: a sidebar row, a rail item, or a tab. */
 async function section(page: Page, label: string, sidebarLabel = label) {
   const s = await shell(page)
   if (s === "phone") {
@@ -43,13 +43,13 @@ async function section(page: Page, label: string, sidebarLabel = label) {
   await sideRow(page, starts(s === "sidebar" ? sidebarLabel : label)).click()
 }
 
-/** On a phone a pushed screen (Settings, Sharing, an open item) has no tab bar: back to one. */
+/** On a phone a pushed screen (Settings, an open item) has no tab bar: back to one. */
 async function toTabs(page: Page) {
   const tabs = page.getByRole("tablist", { name: "Sections" })
   for (let i = 0; i < 4 && !(await tabs.isVisible()); i++) await page.getByRole("button", { name: "Back" }).click()
 }
 
-/** The layer the page head opens where the sidebar's groups don't show: the vaults, Tags and Sharing. */
+/** The layer the page head opens where the sidebar's groups don't show: the vaults and Tags. */
 async function switcher(page: Page): Promise<Locator> {
   await section(page, "Items", "All items")
   await page.getByRole("button", { name: /Switch vault$/ }).click()
@@ -64,9 +64,7 @@ async function treeRow(page: Page, name: RegExp) {
 }
 
 async function sharing(page: Page, tab: string) {
-  await outOfSettings(page)
-  if ((await shell(page)) === "sidebar") await sideRow(page, starts("Sharing")).click()
-  else await (await switcher(page)).getByRole("button", { name: starts("Sharing") }).click()
+  await section(page, "Sharing")
   await page.getByRole("tab", { name: tab, exact: true }).click()
 }
 
@@ -111,7 +109,7 @@ export async function go(page: Page, place: Place) {
 }
 
 /** The vault is open: its list has drawn ("All items" beside the sidebar, "Items" where the page head is the switcher). Wait on it after a sign-in, an unlock or a join. */
-export const vaultOpen = (page: Page): Locator => page.getByRole("heading", { name: /^(All items|Items)$/ })
+export const vaultOpen = (page: Page): Locator => page.getByRole("heading", { name: /^(All items|Items|All vaults)$/ })
 
 /** Locks the vault from the shell: its key where there is a sidebar (no button, D1054), in Settings' top bar on a phone. */
 export async function lock(page: Page) {

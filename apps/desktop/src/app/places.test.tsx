@@ -137,11 +137,12 @@ describe("the one current row (brief 3.2)", () => {
     expect(currentRow(at("codes"))).toBe("codes")
   })
 
-  it("puts each place under one of the three sections, or none", () => {
+  it("puts each place under one of the four sections, or none", () => {
     expect(SECTIONS_BAR.map((s) => [s.id, s.label, s.icon])).toEqual([
-      ["items", "Items", "password"],
+      ["items", "Items", "apps"],
       ["codes", "Codes", "timer"],
       ["health", "Health", "security"],
+      ["sharing", "Sharing", "user--multiple"],
     ])
     expect(sectionOf(at("all"))).toBe("items")
     expect(sectionOf(at("deleted"))).toBe("items")
@@ -150,7 +151,8 @@ describe("the one current row (brief 3.2)", () => {
     expect(sectionOf(at("health"))).toBe("health")
     expect(sectionOf(at("expiring"))).toBe("health")
     // Active state must be true: on a place that is no section, no tab shows active.
-    for (const id of ["search", "sharing", "sharing-links", "settings", "settings-about", membersPlace("v2")]) expect(sectionOf(at(id))).toBeNull()
+    for (const id of ["sharing", "sharing-links", membersPlace("v2")]) expect(sectionOf(at(id))).toBe("sharing")
+    for (const id of ["search", "settings", "settings-about"]) expect(sectionOf(at(id))).toBeNull()
   })
 })
 

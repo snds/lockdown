@@ -293,3 +293,43 @@
   background: var(--severity-urgent-fill);
   color: var(--severity-urgent-on-fill);
 }
+
+/* The phone's tab bar names its tabs (the approved phone boards, D1065).
+   unicron draws icons alone (a gap noted in docs/plan/94). Scrolled, the bar
+   is its icon again, and so it is standing in a short screen's column. */
+[data-slot="tab-bar"][data-orientation="horizontal"]:not([data-minimized]) {
+  height: calc(var(--spacing) * 15);
+}
+[data-slot="tab-bar"][data-orientation="horizontal"]:not([data-minimized]) [data-tab-label] {
+  flex-direction: column;
+  gap: calc(var(--spacing) * 0.5);
+}
+[data-slot="tab-bar"][data-orientation="horizontal"]:not([data-minimized]) [data-tab-label]::after {
+  content: attr(data-tab-label);
+  font-family: var(--type-overline-family);
+  font-size: var(--type-overline-size);
+  font-weight: var(--type-overline-weight);
+  line-height: 1.2;
+}
+/* Search stands level with the taller bar. */
+[data-slot="app-frame-bottom-row"] :has(> [data-slot="tab-bar"]) {
+  align-items: center;
+}
+/* Where you are is neutral in every app: the accent is for the main action. */
+[data-tab-label][data-active] {
+  background: var(--surface-selected);
+  color: var(--text-body);
+}
+/* A tab's dot is round, and Health's takes the colour of the worst thing behind it. */
+[data-tab-label] [data-slot="nav-mark"] {
+  border-radius: var(--radius-round);
+}
+[data-health-level="important"] [data-slot="nav-mark"][data-kind="square"] {
+  background: var(--info-fill);
+}
+[data-health-level="concerning"] [data-slot="nav-mark"][data-kind="square"] {
+  background: var(--severity-concerning-fill);
+}
+[data-health-level="urgent"] [data-slot="nav-mark"][data-kind="square"] {
+  background: var(--severity-urgent-fill);
+}

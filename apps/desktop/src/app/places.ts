@@ -254,20 +254,22 @@ export function currentRow(nav: Nav): string {
   }
 }
 
-/** The phone's tab for a place: Items, Codes or Health; none on Search, Sharing and Settings. */
-export type Section = "items" | "codes" | "health"
+/** The phone's tab for a place: Items, Codes, Health or Sharing; none on Search and Settings. */
+export type Section = "items" | "codes" | "health" | "sharing"
 export function sectionOf(nav: Nav): Section | null {
   if (nav.area === "codes") return "codes"
   if (nav.area === "security") return "health"
+  if (nav.area === "sharing") return "sharing"
   if (nav.area === "vault") return !scoped(nav) && HEALTH_VIEWS.includes(nav.view) ? "health" : "items"
   return null
 }
 
-/** The three sections, as the tab bar and the rail draw them (Mobile / 01). */
+/** The four sections, as the tab bar and the rail draw them (the approved phone boards, D1065). */
 export const SECTIONS_BAR: ReadonlyArray<{ id: Section; label: string; icon: IconName; place: string }> = [
-  { id: "items", label: "Items", icon: "password", place: "all" },
+  { id: "items", label: "Items", icon: "apps", place: "all" },
   { id: "codes", label: "Codes", icon: "timer", place: "codes" },
   { id: "health", label: "Health", icon: "security", place: "health" },
+  { id: "sharing", label: "Sharing", icon: "user--multiple", place: "sharing" },
 ]
 
 /** One part of the breadcrumb: its words, and the place it leads back to (none for the last). */

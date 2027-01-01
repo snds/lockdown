@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
-import { Button, Icon, useAppFrame } from "@unicron/ui"
+import { AppFramePageHead, Button, Icon, useAppFrame } from "@unicron/ui"
 
 import { usePageHead } from "@/app/page-head"
 
@@ -44,14 +44,30 @@ export function SharingPanes({ name, list, detail, onBack, backLabel }: {
 }
 
 /** Sharing's name and one line, with the page's controls at the end (the approved board). */
-export function SharingHead({ children }: { children?: ReactNode }) {
+export function SharingHead({ children, phoneActions }: { children?: ReactNode; phoneActions?: ReactNode }) {
   const { phone } = useAppFrame()
   // What the shell adds to a page: Check again.
   const { actions } = usePageHead({ title: "Sharing" })
+  // A phone's title shares its row with the way into Settings, so the page's controls are icons there (D1065).
+  if (phone)
+    return (
+      <header className="flex flex-col gap-1">
+        <AppFramePageHead
+          title="Sharing"
+          actions={
+            <>
+              {actions}
+              {phoneActions}
+            </>
+          }
+        />
+        <p className="type-ui text-text-secondary">Who can open what you share, and what's shared with you.</p>
+      </header>
+    )
   return (
-    <header className={`flex gap-x-4 gap-y-3 ${phone ? "flex-col" : "items-start justify-between"}`}>
+    <header className="flex items-start justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className={phone ? "type-large-title" : "type-title"}>Sharing</h1>
+        <h1 className="type-title">Sharing</h1>
         <p className="type-ui text-text-secondary">Who can open what you share, and what's shared with you.</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">

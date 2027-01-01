@@ -155,7 +155,7 @@ describe("what a row shows (brief V1)", () => {
     expect(screen.getByRole("img", { name: "Favorite" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Copy/ })).not.toBeInTheDocument()
     // The cached report's finding, on a desktop.
-    expect(await screen.findByText("Needs you: weak password")).toBeInTheDocument()
+    expect(await screen.findByText("Needs you: password is easy to guess")).toBeInTheDocument()
     // A protected item says only that it is (D113).
     const wallet = screen.getByRole("button", { name: "Cold wallet" })
     expect(wallet).toHaveAccessibleDescription("Protected")

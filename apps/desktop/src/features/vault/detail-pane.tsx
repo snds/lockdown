@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from "react"
 
 import {
   AdaptiveMenu,
@@ -317,22 +317,32 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
   const remoteField = plan.start === "reveal" && copy ? copy.field_id : null
   // The elements are drawn again with the pane (the codes tick each second); the shell keeps their state.
   const bottomStart = plan.start === "reveal" ? <SecretFieldRemoteButton remote={remote} action="reveal" /> : undefined
-  const bottomEnd =
+  const bottomMain =
     plan.end === "restore" ? (
-      <FloatButton kind="primary" size="l" icon="undo" label={`Restore ${title}`} onClick={() => void restore()} />
+      <WidePrimary words="Restore">
+        <FloatButton kind="primary" size="l" icon="undo" label={`Restore ${title}`} onClick={() => void restore()} />
+      </WidePrimary>
     ) : plan.end === "copy-secret" ? (
-      <SecretFieldRemoteButton remote={remote} action="copy" />
+      <WidePrimary words={`Copy ${copy?.label ?? "password"}`}>
+        <SecretFieldRemoteButton remote={remote} action="copy" />
+      </WidePrimary>
     ) : plan.end === "copy-code" && copy ? (
-      <FloatButton kind="primary" size="l" icon="copy" label={`Copy ${copy.label}`} onClick={() => summary && void quickCopy(summary)} />
+      <WidePrimary words={`Copy ${copy.label}`}>
+        <FloatButton kind="primary" size="l" icon="copy" label={`Copy ${copy.label}`} onClick={() => summary && void quickCopy(summary)} />
+      </WidePrimary>
     ) : undefined
-  useDetailBottomRow({ start: bottomStart, end: bottomEnd })
+  const inBottomRow = useDetailBottomRow({ start: bottomStart, fill: bottomMain })
 
   // --- the ⋯ menu and the phone's top bar ------------------------------------------------------
   const menu = useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplaced, onError: fail, onTrash: () => void trash(), onRestore: () => void restore(), onPurge: () => setPurging(true), onNotice, whole: frame.phone })
   const topBar =
     menu.rows || editable ? (
       <>
-        {editable && <FloatButton size="l" icon="edit" label="Edit" onClick={() => onEdit(item)} />}
+        {editable && (
+          <Button variant="ghost" onClick={() => onEdit(item)}>
+            Edit
+          </Button>
+        )}
         {menu.rows && (
           <AdaptiveMenu title={`More for ${title}`} trigger={<FloatButton size="l" icon="overflow-menu--horizontal" label="More for this item" />}>
             {menu.rows}
@@ -353,9 +363,9 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
     // Any hidden value reads across a room or types into a TV: large type on every hidden value but a
     // code's set-up and passkey material (matrix `large-type`; D242), the first row of its ⋯.
     const big = f.hidden && f.kind !== "totp" && f.kind !== "passkey" && !fillOnly ? `${label} · ${title}` : undefined
-    return (
+    const held = f.field_id === remoteField
+    const drawn = (
       <ItemField
-        key={f.field_id}
         itemId={item.id}
         field={t ? { ...f, label: t.label } : f}
         control={t?.control}
@@ -366,6 +376,12 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
         size={size}
         remote={f.field_id === remoteField ? remote : undefined}
       />
+    )
+    // Its eye and its copy are in the phone's bottom row, so the field keeps only its ⋯ (D1065).
+    return (
+      <div key={f.field_id} className={held && inBottomRow ? "[&_[data-slot=secret-field-copy]]:hidden [&_[data-slot=secret-field-reveal]]:hidden" : "contents"}>
+        {drawn}
+      </div>
     )
   }
   const many = item.fields.filter((f) => f.kind === "totp").length > 1
@@ -1026,3 +1042,17 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
   }
 }
 
+/**
+ * The phone's one primary, as wide as the bottom row leaves it, with its
+ * words on it (the approved phone item, D1065). unicron's float buttons and
+ * the secret field's remote have no wide form (a gap noted in docs/plan/94),
+ * so the words are generated beside the glyph; the button's own name says
+ * the same to a screen reader.
+ */
+function WidePrimary({ words, children }: { words: string; children: ReactNode }) {
+  return (
+    <div style={{ "--wide-words": JSON.stringify(words) } as CSSProperties} className="flex [&>button]:w-full [&>button]:gap-2 [&>button]:type-ui-emphasis [&>button]:after:content-[var(--wide-words)]">
+      {children}
+    </div>
+  )
+}

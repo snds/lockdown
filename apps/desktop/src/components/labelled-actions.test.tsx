@@ -184,7 +184,7 @@ describe("unicron's own dialog actions at 390 px (R1)", () => {
     expectComputedWords("Confirm", dialog)
   })
 
-  it("pairing a browser, from its needs-you's REVIEW: Codes differ, then They match (doc 84)", async () => {
+  it("pairing a browser, from its needs-you's REVIEW: Don't connect, then Connect (D1065)", async () => {
     const client: BrowserClient = {
       status: () => Promise.resolve({ listening: true, problem: null, host_binary: "", browsers: [] }),
       pending: () => Promise.resolve([pairing]),
@@ -203,8 +203,8 @@ describe("unicron's own dialog actions at 390 px (R1)", () => {
     await userEvent.setup().click(await screen.findByRole("button", { name: "Review" }))
     const dialog = await screen.findByRole("dialog")
     await act(() => new Promise((r) => setTimeout(r, ARMED_MS)))
-    expectComputedWords("Codes differ", dialog)
-    expectComputedWords("They match", dialog)
+    expectComputedWords("Don't connect", dialog)
+    expectComputedWords("Connect", dialog)
   })
 
   it("a passkey request, from its needs-you's REVIEW: Decline, then Approve (doc 84)", async () => {

@@ -301,8 +301,8 @@ function useFindings(rows: ItemSummary[] | null): Map<string, string> {
   return useMemo(() => findingWords(findings), [findings])
 }
 
-/** A row's height in the list's window (`ItemRow`): 56, or 48 at the compact density. A phone's rows are always 56. */
-const ROW_HEIGHT = { comfortable: 56, compact: 48 } as const
+/** A row's height in the list's window (`ItemRow`): 56, or 48 at the compact density. A phone's rows are 68 (the approved phone board, D1065). */
+const ROW_HEIGHT = { comfortable: 56, compact: 48, phone: 68 } as const
 
 /**
  * The vault's lists (brief V1): All items, every view, kind and scope, as
@@ -374,17 +374,14 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
   // --- the head ------------------------------------------------------------------------------
   const sortTrigger = <IconButton label="Sort and group" icon="settings--adjust" variant="ghost" />
   const sortMenu = (trigger: React.ReactElement<Record<string, unknown>>, onCheckAgain?: () => void) => <SortMenu trigger={trigger} sort={order.sort} group={group} letters={letters} onSort={order.setSort} onGroup={order.setGroup} onCheckAgain={onCheckAgain} />
+  // A phone's title shares its row with New item and Settings, so the sort, with Check again in it, ends the chip row.
+  const inChips = frame.phone && frame.layout !== "rail"
   const head = usePageHead({
     title: paneTitle,
-    count: rows ? inView : undefined,
-    actions: (
-      <>
-        {sortMenu(sortTrigger)}
-      </>
-    ),
+    count: rows && !inChips ? inView : undefined,
+    actions: sortMenu(sortTrigger),
+    chipsEnd: inChips ? sortMenu(sortTrigger, checkAgain ? () => void checkAgain() : undefined) : undefined,
   })
-  // What the shell adds to every head of Items ("Check again"), for the desktop's own head.
-  const shellActions = usePageHead({ title: paneTitle }).actions
   // The shell lays its switcher over the head where the sidebar's groups don't show (a phone, medium width).
   const shellHead = head.switcher !== undefined
   const trashCaption =
@@ -395,7 +392,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
   if (shellHead) {
     header = (
       <>
-        <AppFramePageHead size={head.size} overline={head.overline} title={head.title} count={head.count} meta={head.meta} actions={head.actions} switcher={head.switcher} below={head.below} gap={head.gap} />
+        <AppFramePageHead size={head.size} overline={head.overline} title={head.title} count={head.count} meta={head.meta} actions={inChips ? undefined : head.actions} switcher={head.switcher} below={head.below} gap={head.gap} />
       </>
     )
   } else if (head.below || chips.length > 0) {
@@ -444,7 +441,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
     ) : undefined
   ) : undefined
   const windowed = inView > WINDOW_FROM
-  const rowHeight = ROW_HEIGHT[settings.density === "compact" && !frame.phone ? "compact" : "comfortable"]
+  const rowHeight = ROW_HEIGHT[frame.phone ? "phone" : settings.density === "compact" ? "compact" : "comfortable"]
   const oneVault = Boolean(scopeVault) || vaults.length < 2
   // A phone's rows swipe (brief V1, States / 01), and a touch tablet's at the medium width (Lockdown 18):
   // the same calls and toasts as the row's menu. Unicron's SwipeRow makes a full swipe harder on a
@@ -479,16 +476,6 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
   const offsets = groups.reduce<number[]>((at, _g, i) => [...at, i === 0 ? 0 : at[i - 1]! + groups[i - 1]!.rows.length], [])
   const list = (
     <div className="flex flex-col gap-4 pb-6">
-      {shellHead && frame.layout === "rail" && (
-        // A phone on its side draws the page head collapsed, without its actions (a Unicron gap): the sort and the
-        // shell's Check again stay reachable here (cross-app §8: every pull to refresh has a plain Check again).
-        <AppFrameInset>
-          <div className="flex justify-end gap-2">
-            {sortMenu(sortTrigger)}
-            {shellActions}
-          </div>
-        </AppFrameInset>
-      )}
       {(unverified || (rows && error) || actionError || trashCaption) && (
         <AppFrameInset>
           <div className="flex flex-col gap-4">

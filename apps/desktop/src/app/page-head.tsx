@@ -16,6 +16,8 @@ export interface PageHeadOwn {
   meta?: ReactNode
   /** Controls at the end of the head. */
   actions?: ReactNode
+  /** On a phone, what the list puts at the end of the shell's chip row (its sort): the title's row is full there. */
+  chipsEnd?: ReactNode
   /** The whole head is a button that switches something. */
   switcher?: PageHeadSwitcher
 }
@@ -31,7 +33,8 @@ export interface PageHeadFromShell {
   title?: string
   count?: number | string
   switcher?: PageHeadSwitcher
-  below?: ReactNode
+  /** What sits under the head; a function takes what the screen puts at the end of the chip row. */
+  below?: ReactNode | ((chipsEnd?: ReactNode) => ReactNode)
   /** Controls the place adds after the screen's own: "Check again" on Items, Codes and Sharing (brief 3.3). */
   actions?: ReactNode
   /** The whole sidebar names the place, so a page with a bar of its own (`PageBar`) draws that in place of a head. */
@@ -57,13 +60,14 @@ export function usePageHead(own: PageHeadOwn): AppFramePageHeadProps & { title: 
   const frame = useAppFrame()
   // On a page (Health, Sharing, Codes), what waits on the person sits under the head, above anything else (brief X3).
   const needsYou = useNeedsYouUnderHead()
+  const fromShell = typeof shell?.below === "function" ? shell.below(own.chipsEnd) : shell?.below
   const below =
-    needsYou && shell?.below ? (
+    needsYou && fromShell ? (
       <div className="flex flex-col gap-4">
-        {shell.below}
+        {fromShell}
         {needsYou}
       </div>
-    ) : (needsYou ?? shell?.below)
+    ) : (needsYou ?? fromShell)
   return {
     size: pageHeadSize(frame),
     overline: shell?.overline ?? own.overline,

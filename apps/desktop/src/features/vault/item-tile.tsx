@@ -37,20 +37,20 @@ export function letterOf(title: string): string {
  * An item's mark (the approved Vault board, D1054): a login, a passkey or a
  * code by its first letter on a quiet tint, any other kind by its glyph. It
  * never loads a site's icon: that would tell a server what is in the vault.
- * Decoration: the title beside it says what it is. `lg` heads an open item.
+ * Decoration: the title beside it says what it is. `phone` is a phone's row, `lg` heads an open item.
  */
-export function ItemTile({ row, size = "md" }: { row: Pick<ItemSummary, "kind" | "title" | "site">; size?: "md" | "lg" }) {
+export function ItemTile({ row, size = "md" }: { row: Pick<ItemSummary, "kind" | "title" | "site">; size?: "md" | "phone" | "lg" }) {
   const name = row.title || row.site
   const letter = LETTERED.has(row.kind) ? letterOf(name) : ""
   const large = size === "lg"
-  if (!letter && !large) return <IconTile icon={KIND_ICONS[row.kind] ?? "categories"} size="m" />
+  if (!letter && size === "md") return <IconTile icon={KIND_ICONS[row.kind] ?? "categories"} size="m" />
   return (
     <span
       data-slot="item-tile"
       aria-hidden="true"
       className={cn(
         "inline-flex shrink-0 items-center justify-center select-none",
-        large ? "size-11 rounded-xl type-lead" : "size-8 rounded-lg type-ui-emphasis",
+        large ? "size-11 rounded-xl type-lead" : cn(size === "phone" ? "size-9" : "size-8", "rounded-lg type-ui-emphasis"),
         letter ? TINTS[tintOf(name)] : "bg-surface-selected text-text-body",
       )}
     >

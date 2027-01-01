@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { Banner, Button, EmptyState, Skeleton, Tabs, TabsList, TabsTrigger, useAppFrame } from "@unicron/ui"
+import { Banner, Button, EmptyState, IconButton, Skeleton, Tabs, TabsList, TabsTrigger, useAppFrame } from "@unicron/ui"
 
 import { NeedsYouSlot } from "@/app/needs-you"
 import { usePageHead } from "@/app/page-head"
@@ -142,7 +142,14 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
   return (
     <div className={`mx-auto flex w-full max-w-190 flex-col gap-6 pb-12 ${frame.phone ? "" : "pt-8"}`}>
       {!pushed && (
-        <SharingHead>
+        <SharingHead
+          phoneActions={
+            <>
+              {overview?.fingerprint && <IconButton label="Your code" icon="qr-code" variant="ghost" onClick={() => setShowingCode(true)} />}
+              <IconButton label="Invite someone" icon="user--follow" variant="ghost" disabled={!overview} onClick={() => setInviting(true)} />
+            </>
+          }
+        >
           {overview?.fingerprint && (
             <Button type="button" variant="ghost" onClick={() => setShowingCode(true)}>
               Your code

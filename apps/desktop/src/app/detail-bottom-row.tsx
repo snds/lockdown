@@ -16,6 +16,8 @@ import { usePlaces } from "./places"
 export interface DetailBottomRowContent {
   /** Up to two neutral `FloatButton`s at the start. */
   start?: ReactNode
+  /** What fills the row between them: the one primary as a wide button (the approved phone item, D1065). */
+  fill?: ReactNode
   /** One primary `FloatButton`, or an extended one when the yes shares, grants or approves (cross-app §10). */
   end?: ReactNode
 }
@@ -52,13 +54,13 @@ export function PushedChromeProvider({ children }: { children: ReactNode }) {
 
 /**
  * The screen is pushed on a phone: an open item or Settings section, or a
- * place that is not a section's root (Settings, Sharing). It has no tab bar;
+ * place that is not a section's root (Settings). It has no tab bar;
  * it has a top bar with back, and its own bottom row when it has a primary.
  */
 export function usePushed(): boolean {
   const frame = useAppFrame()
   const { nav } = usePlaces()
-  return frame.phone && (frame.detailOpen || nav.area === "settings" || nav.area === "sharing")
+  return frame.phone && (frame.detailOpen || nav.area === "settings")
 }
 
 /** Hands a slot up while the screen is there; what changes in it follows, and it goes with the screen. */
@@ -93,8 +95,8 @@ function useHandUp<S extends Slot>(slot: S, value: S extends "bottom" ? DetailBo
 export function useDetailBottomRow(content: DetailBottomRowContent): boolean {
   const frame = useAppFrame()
   const pushed = usePushed()
-  const shown = pushed && !frame.keyboardOpen && Boolean(content.start || content.end)
-  const value = useMemo(() => ({ start: content.start, end: content.end }), [content.start, content.end])
+  const shown = pushed && !frame.keyboardOpen && Boolean(content.start || content.fill || content.end)
+  const value = useMemo(() => ({ start: content.start, fill: content.fill, end: content.end }), [content.start, content.fill, content.end])
   useHandUp("bottom", value, shown)
   return shown
 }
@@ -118,5 +120,5 @@ export function PushedBottomRow() {
   const pushed = usePushed()
   const held = useContext(HeldContext).bottom
   if (!pushed || frame.keyboardOpen || !held) return null
-  return <AppFrameBottomRow variant="detail" start={held.content.start} end={held.content.end} />
+  return <AppFrameBottomRow variant="detail" start={held.content.start} fill={held.content.fill} end={held.content.end} />
 }
