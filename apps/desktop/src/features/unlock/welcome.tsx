@@ -8,7 +8,7 @@ import { ClosedFrame } from "./closed-frame"
  * Where a flow of several steps is (the First run board): one bar per part,
  * filled up to this one. A flow of one step, Welcome and the proof show none.
  */
-export function StepBar({ step: [n, of] }: { step: [number, number] }) {
+export function PartBar({ step: [n, of] }: { step: [number, number] }) {
   return (
     <div role="img" aria-label={`Part ${n} of ${of}`} className="flex w-24 shrink-0 gap-1">
       {Array.from({ length: of }, (_, i) => (
@@ -28,7 +28,7 @@ export function StepBar({ step: [n, of] }: { step: [number, number] }) {
  */
 export function WelcomeColumn({ children, step, aside }: { children: ReactNode; step?: [number, number]; aside?: ReactNode }) {
   return (
-    <ClosedFrame progress={step ? <StepBar step={step} /> : undefined} aside={aside}>
+    <ClosedFrame progress={step ? <PartBar step={step} /> : undefined} aside={aside}>
       {children}
     </ClosedFrame>
   )
