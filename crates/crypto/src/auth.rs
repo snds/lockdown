@@ -424,17 +424,22 @@ impl fmt::Debug for OpaqueServer {
 
 /// The server's half of a login between the two round trips. Keep it for
 /// the finish; it is useless afterwards.
-pub struct LoginServerState(Vec<u8>);
+///
+/// It holds the login's session key and the message that would complete it,
+/// so it is a [`SecretBytes`]: its page is locked out of swap while it waits
+/// and it is wiped when it drops (D617). It is built and read back on the
+/// secret stack, so no other copy outlives the call.
+pub struct LoginServerState(SecretBytes);
 
 impl LoginServerState {
     /// The state as bytes.
     pub fn to_bytes(&self) -> &[u8] {
-        &self.0
+        self.0.expose()
     }
 
     /// From bytes.
     pub fn from_bytes(bytes: &[u8]) -> Self {
-        Self(bytes.to_vec())
+        Self(SecretBytes::new(bytes.to_vec()))
     }
 }
 
@@ -529,7 +534,7 @@ impl OpaqueServer {
             .map_err(protocol)?;
             Ok((
                 started.message.serialize().to_vec(),
-                LoginServerState(started.state.serialize().to_vec()),
+                LoginServerState(SecretBytes::new(started.state.serialize().to_vec())),
             ))
         })
     }
@@ -539,7 +544,7 @@ impl OpaqueServer {
     /// [`Error::LoginFailed`].
     pub fn login_finish(state: &LoginServerState, finalization: &[u8]) -> Result<SecretBytes> {
         crate::secret_stack::run_deep(|| {
-            let state = ServerLogin::<Suite>::deserialize(&state.0).map_err(protocol)?;
+            let state = ServerLogin::<Suite>::deserialize(state.0.expose()).map_err(protocol)?;
             let message =
                 CredentialFinalization::<Suite>::deserialize(finalization).map_err(protocol)?;
             let finished = state
@@ -1133,6 +1138,42 @@ mod tests {
             assert_eq!(holds(private), Some(true), "deserialize: the key");
             wipe();
             assert_eq!(holds(seed), Some(false));
+        });
+    }
+
+    #[test]
+    fn a_waiting_login_is_locked_and_leaves_nothing_on_the_secret_stack() {
+        use crate::secret_stack::testing::{holds, pinned, unwiped, wipe};
+        pinned(|| {
+            let server = OpaqueServer::generate().unwrap();
+            let request = LoginClient::start("a long password").unwrap().1;
+            let answer = || {
+                server
+                    .login_response(b"me@example.com", None, &request)
+                    .unwrap()
+            };
+
+            let before = crate::locked::report();
+            let (_, state) = answer();
+            let now = crate::locked::report();
+            assert!(
+                state.0.is_locked() || now.refused > before.refused,
+                "locked, or counted as refused"
+            );
+            // The state starts with the login's session key (64 bytes).
+            assert_eq!(holds(&state.to_bytes()[..64]), Some(false));
+            // A finish reads the state back there, and leaves nothing either.
+            let wrong = [0u8; 64];
+            assert!(OpaqueServer::login_finish(&state, &wrong).is_err());
+            assert_eq!(holds(&state.to_bytes()[..64]), Some(false));
+
+            // The control: with the wipe off, the key is there after both.
+            let (_, state) = unwiped(answer);
+            assert_eq!(holds(&state.to_bytes()[..64]), Some(true), "start");
+            wipe();
+            let _ = unwiped(|| OpaqueServer::login_finish(&state, &wrong));
+            assert_eq!(holds(&state.to_bytes()[..64]), Some(true), "finish");
+            wipe();
         });
     }
 

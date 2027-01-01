@@ -78,6 +78,13 @@ impl SecretBytes {
         self.bytes.len()
     }
 
+    /// Whether the pages under it are locked out of swap now (`false` when
+    /// the system refused, counted in [`crate::locked::report`], or this
+    /// build cannot lock).
+    pub fn is_locked(&self) -> bool {
+        self._pages.is_some()
+    }
+
     /// Whether there are no bytes.
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()

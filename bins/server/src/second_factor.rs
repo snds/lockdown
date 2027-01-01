@@ -47,8 +47,9 @@ use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use lockdown_crypto::Argon2Params;
 use lockdown_crypto::auth::{OpaqueServer, ksf_acceptable};
+use lockdown_crypto::identity::SymmetricKey;
+use lockdown_crypto::{Argon2Params, Key32};
 use lockdown_passkey::verify::{Expected, verify_assertion, verify_registration};
 use lockdown_sync::account_security::{
     CreationRequest, KeyRegisterFinish, PasswordFinish, PasswordStart, PasswordStartReply,
@@ -274,7 +275,9 @@ struct WaitingSignIn {
     peer: String,
     user_agent: Option<String>,
     challenge: [u8; 32],
-    poll_key: [u8; 32],
+    /// What the device shows to collect its session: kept out of swap and
+    /// wiped with the sign-in (D617).
+    poll_key: Key32,
     allow: Vec<Vec<u8>>,
     rp_id: String,
     origins: Vec<String>,
@@ -301,6 +304,15 @@ struct WaitingKey {
 pub struct Pending {
     sign_ins: Mutex<BTreeMap<Id, WaitingSignIn>>,
     keys: Mutex<BTreeMap<Id, WaitingKey>>,
+}
+
+impl Pending {
+    /// Drops what has expired by `now`. Each new sign-in does this too; the
+    /// server's sweep does it when nobody else signs in.
+    pub(crate) fn sweep(&self, now: i64) {
+        lock(&self.sign_ins).retain(|_, w| w.expires_at > now);
+        lock(&self.keys).retain(|_, w| w.expires_at > now);
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -409,7 +421,7 @@ pub(crate) fn begin(
                 peer: peer.0.clone(),
                 user_agent,
                 challenge,
-                poll_key,
+                poll_key: Key32::from_bytes(poll_key),
                 allow,
                 rp_id,
                 origins,
@@ -531,7 +543,7 @@ pub async fn poll(
         let w = waiting.get(&body.pending_id).ok_or_else(|| {
             ApiError::not_found("that sign-in isn't waiting any more; sign in again")
         })?;
-        if !same(&w.poll_key, &body.poll_key) {
+        if !same(w.poll_key.expose(), &body.poll_key) {
             return Err(ApiError::forbidden("that isn't this sign-in's key"));
         }
         if !w.answered {
@@ -658,7 +670,7 @@ pub(crate) fn begin_email(
                 peer: peer.0.clone(),
                 user_agent,
                 challenge: [0; 32],
-                poll_key,
+                poll_key: Key32::from_bytes(poll_key),
                 allow: Vec::new(),
                 rp_id: String::new(),
                 origins: Vec::new(),
