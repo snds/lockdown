@@ -104,6 +104,9 @@ function chipOrMore(label: string): Step {
   }
 }
 
+/** The sidebar's last kinds row: "13 more kinds", closed until pressed. */
+const MORE = /^More$|more kinds?$/
+
 /** A view under More: open More in the sidebar, or the MORE chip's list. */
 const moreView = (label: string): Step[] => [
   by({
@@ -111,10 +114,10 @@ const moreView = (label: string): Step[] => [
       {
         run: async () => {
           // More is drawn once the rows have loaded: wait for it, so a slow load never skips the click.
-          const find = () => Array.from(document.querySelectorAll<HTMLElement>(`${SIDEBAR} [aria-expanded]`)).find((el) => (el.getAttribute("aria-label") ?? "") === "More")
+          const find = () => Array.from(document.querySelectorAll<HTMLElement>(`${SIDEBAR} [aria-expanded]`)).find((el) => MORE.test(el.getAttribute("aria-label") ?? ""))
           const start = performance.now()
           while (!find() && performance.now() - start < 6000) await new Promise((r) => setTimeout(r, 50))
-          if (find()?.getAttribute("aria-expanded") === "false") await runSteps([{ click: "More", within: SIDEBAR }])
+          if (find()?.getAttribute("aria-expanded") === "false") await runSteps([{ click: MORE, within: SIDEBAR }])
         },
       },
       { click: starts(label), within: SIDEBAR },
@@ -232,17 +235,20 @@ export const openSwitcher = (): Step[] => [by({ sidebar: [], rail: switcher, pho
 /** Opens the list behind the MORE chip (the phone's sheet). At the expanded width it opens More in the sidebar. */
 export const openMore = (): Step[] => [
   by({
-    sidebar: [{ click: "More", within: SIDEBAR }],
+    sidebar: [{ click: MORE, within: SIDEBAR }],
     rail: [items, { click: "More kinds and lists" }, MENU],
     phone: [items, { click: "More kinds and lists" }, { see: LAYER }],
   }),
 ]
 
-/** Locks the vault from the shell: beside Settings in the sidebar and the rail, in Settings' top bar on a phone. */
+/** Cmd-Shift-L as the page hears it. */
+const LOCK_KEY: Step = { run: () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "L", code: "KeyL", metaKey: true, shiftKey: true, bubbles: true, cancelable: true })) }
+
+/** Locks the vault from the shell: its key on a desktop (no button, D1054), in Settings' top bar on a phone. */
 export const lock = (): Step[] => [
   by({
-    sidebar: [{ click: "Lock", within: SIDEBAR }],
-    rail: [{ click: "Lock", within: SIDEBAR }],
+    sidebar: [LOCK_KEY],
+    rail: [LOCK_KEY],
     phone: [settings, { click: "Lock", role: "button" }],
   }),
 ]

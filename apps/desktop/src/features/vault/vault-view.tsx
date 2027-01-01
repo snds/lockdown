@@ -2,8 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import {
   AdaptiveMenu,
+  AdaptiveMenuItem,
   AdaptiveMenuRadioGroup,
   AdaptiveMenuRadioItem,
+  AdaptiveMenuSeparator,
   AppFrameInset,
   AppFramePageHead,
   Banner,
@@ -11,8 +13,8 @@ import {
   EmptyState,
   FilterChip,
   FilterChipGroup,
+  Icon,
   IconButton,
-  SearchField,
   SectionHeader,
   Skeleton,
   useAppFrame,
@@ -32,6 +34,7 @@ import { folderPaths, inScope, rowMenuOffers, scopeTitle, targetOf, type Organiz
 import { RowMenuItems } from "@/features/organization/row-menu"
 import { useRowMenuLayers } from "@/features/organization/row-menu-layers"
 import { useShell } from "@/app/shell"
+import { useShellRefresh } from "@/app/status"
 import { swipesAt, useCoarsePointer } from "@/lib/pointer"
 import { useVaults } from "@/features/organization/vaults-context"
 import { count, countName } from "@/lib/format"
@@ -42,21 +45,22 @@ import { ItemEditor, type EditorTarget } from "./item-editor"
 import { ItemRow } from "./item-row"
 import { NewItemMenu } from "./new-item-menu"
 import {
+  DEFAULT_GROUP,
   DEFAULT_SORT,
   VIEW_LABELS,
   buildList,
-  defaultGroup,
   findingWords,
   groupFor,
   isKindView,
-  rowWords,
+  rowLine,
+  rowNeeds,
   scopeChips,
   type GroupBy,
   type ListView,
   type RowGroup,
   type SortKey,
 } from "./list-model"
-import { rememberWhere, searchWith } from "./search-words"
+import { rememberWhere } from "./search-words"
 
 interface VaultViewProps {
   view: ListView
@@ -81,8 +85,8 @@ export const WINDOW_FROM = 200
 
 const ORDER_KEY = "lockdown.list-order"
 
-/** The person's sort and group, kept on this device for every list (brief V1); the grouping starts by the device's width. */
-function useListOrder(phone: boolean): { sort: SortKey; group: GroupBy; setSort: (s: SortKey) => void; setGroup: (g: GroupBy) => void } {
+/** The person's sort and group, kept on this device for every list (brief V1). */
+function useListOrder(): { sort: SortKey; group: GroupBy; setSort: (s: SortKey) => void; setGroup: (g: GroupBy) => void } {
   const [kept, setKept] = useState<{ sort?: SortKey; group?: GroupBy }>(() => {
     try {
       return JSON.parse(window.localStorage.getItem(ORDER_KEY) ?? "{}") as { sort?: SortKey; group?: GroupBy }
@@ -103,26 +107,43 @@ function useListOrder(phone: boolean): { sort: SortKey; group: GroupBy; setSort:
   }, [])
   return {
     sort: kept.sort ?? DEFAULT_SORT,
-    group: kept.group ?? defaultGroup(phone),
+    group: kept.group ?? DEFAULT_GROUP,
     setSort: (sort) => keep({ sort }),
     setGroup: (group) => keep({ group }),
   }
 }
 
-/** The "Sort and group" menu (brief V1): a menu on a desktop, a sheet on a phone. By letter only with A to Z. */
-function SortMenu({ trigger, sort, group, letters, onSort, onGroup }: { trigger: React.ReactElement<Record<string, unknown>>; sort: SortKey; group: GroupBy; letters: boolean; onSort: (s: SortKey) => void; onGroup: (g: GroupBy) => void }) {
+/** Each sort, as the menu and the list's own button say it. */
+const SORT_WORDS: Record<SortKey, string> = { title: "A to Z", changed: "Recently changed", used: "Recently used" }
+
+/**
+ * The "Sort and group" menu (brief V1): a menu on a desktop, a sheet on a
+ * phone. By letter only with A to Z. Beside the sidebar it ends with the
+ * list's plain "Check again" (cross-app §8), which has no button there.
+ */
+function SortMenu({ trigger, sort, group, letters, onSort, onGroup, onCheckAgain }: { trigger: React.ReactElement<Record<string, unknown>>; sort: SortKey; group: GroupBy; letters: boolean; onSort: (s: SortKey) => void; onGroup: (g: GroupBy) => void; onCheckAgain?: () => void }) {
   return (
     <AdaptiveMenu title="Sort and group" overline="Items" align="end" trigger={trigger}>
       <AdaptiveMenuRadioGroup label="Sort" value={sort} onValueChange={(v) => onSort(v as SortKey)}>
-        <AdaptiveMenuRadioItem value="title">A to Z</AdaptiveMenuRadioItem>
-        <AdaptiveMenuRadioItem value="changed">Recently changed</AdaptiveMenuRadioItem>
-        <AdaptiveMenuRadioItem value="used">Recently used</AdaptiveMenuRadioItem>
+        {(Object.keys(SORT_WORDS) as SortKey[]).map((s) => (
+          <AdaptiveMenuRadioItem key={s} value={s}>
+            {SORT_WORDS[s]}
+          </AdaptiveMenuRadioItem>
+        ))}
       </AdaptiveMenuRadioGroup>
       <AdaptiveMenuRadioGroup label="Group" value={groupFor(sort, group)} onValueChange={(v) => onGroup(v as GroupBy)}>
         {letters && sort === "title" && <AdaptiveMenuRadioItem value="letter">By letter</AdaptiveMenuRadioItem>}
         <AdaptiveMenuRadioItem value="kind">By type</AdaptiveMenuRadioItem>
         <AdaptiveMenuRadioItem value="none">None</AdaptiveMenuRadioItem>
       </AdaptiveMenuRadioGroup>
+      {onCheckAgain && (
+        <>
+          <AdaptiveMenuSeparator />
+          <AdaptiveMenuItem icon="renew" onSelect={onCheckAgain}>
+            Check again
+          </AdaptiveMenuItem>
+        </>
+      )}
     </AdaptiveMenu>
   )
 }
@@ -262,12 +283,12 @@ function RowsGroup({ group, header, label, windowed, rowHeight, offset, total, i
   )
 }
 
-/** Each item's worst finding from the cached report (desktop only; brief V1). Never the network checks. */
-function useFindings(on: boolean, rows: ItemSummary[] | null): Map<string, string> {
+/** Each item's worst finding from the cached report. Never the network checks. */
+function useFindings(rows: ItemSummary[] | null): Map<string, string> {
   const client = useClient()
   const [findings, setFindings] = useState<Finding[] | null>(null)
   useEffect(() => {
-    if (!on || !rows) return
+    if (!rows) return
     let live = true
     client
       .securityReport()
@@ -276,19 +297,18 @@ function useFindings(on: boolean, rows: ItemSummary[] | null): Map<string, strin
     return () => {
       live = false
     }
-  }, [client, on, rows])
-  return useMemo(() => (on ? findingWords(findings) : new Map<string, string>()), [on, findings])
+  }, [client, rows])
+  return useMemo(() => findingWords(findings), [findings])
 }
 
-/** A row's height in the list's window: unicron's ListRow with plain meta, 92, or 56 compact. */
-const ROW_HEIGHT = { comfortable: 92, compact: 56 } as const
+/** A row's height in the list's window (`ItemRow`): 56, or 48 at the compact density. A phone's rows are always 56. */
+const ROW_HEIGHT = { comfortable: 56, compact: 48 } as const
 
 /**
  * The vault's lists (brief V1): All items, every view, kind and scope, as
- * one calm list beside the item it opens. On a desktop: All items has the
- * search field (typing opens Search) and letter headers; a view or a kind
- * has a Section Header with its count and SORT; a vault, folder or tag has
- * its header and a chip row of the kinds it holds. On a phone and at medium
+ * one calm list beside the item it opens (D1054). On a desktop each list has
+ * a bar with its name and its sort; Search is the sidebar's. A vault, folder
+ * or tag adds a chip row of the kinds it holds. On a phone and at medium
  * width the shell's page head is the switcher, with its chips; the list adds
  * its sort button. Rows are unicron's ListRow (`ItemRow`) with a ⋯ menu;
  * on a phone they swipe (`SwipeRow`), every swipe action also in that menu.
@@ -298,7 +318,8 @@ const ROW_HEIGHT = { comfortable: 92, compact: 56 } as const
 export function VaultView({ view, rows, error, onChanged, onNotice, selected, onSelect, scope }: VaultViewProps) {
   const { vaults } = useVaults()
   const shell = useShell()
-  const { navigate, nav, go } = usePlaces()
+  const { navigate, nav } = usePlaces()
+  const checkAgain = useShellRefresh()
   const { settings } = useSettings()
   const { templates } = useTemplates()
   const frame = useAppFrame()
@@ -311,11 +332,11 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
   const scopeVault = scope?.vault ? vaults.find((v) => v.id === scope.vault) : scope?.folder ? vaults.find((v) => v.folders.some((f) => f.id === scope.folder)) : undefined
   const unverified = scope?.vault ? vaults.find((v) => v.id === scope.vault)?.unverified : null
   const paneTitle = scopeName ?? VIEW_LABELS[view]
-  const order = useListOrder(frame.phone)
+  const order = useListOrder()
   const setSelected = onSelect
   const [version, setVersion] = useState(0)
   const [editor, setEditor] = useState<EditorTarget | null>(null)
-  const findings = useFindings(!frame.phone, rows)
+  const findings = useFindings(rows)
   // Search opened from here offers this list as its second chip, and Escape comes back (brief X4).
   const whereKey = JSON.stringify(nav)
   useEffect(() => {
@@ -323,7 +344,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
     return () => rememberWhere(null)
   }, [whereKey])
 
-  // Letter headers belong to All items, as Desktop / 01 draws it; a view or a scope is one list (Desktop / 03) unless grouped by type.
+  // Letter headers are offered for All items only; a view or a scope is one list unless grouped by type.
   const letters = view === "all" && !scope
   const group: GroupBy = order.group === "letter" && !letters ? "none" : order.group
   const groups = useMemo(() => {
@@ -352,7 +373,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
 
   // --- the head ------------------------------------------------------------------------------
   const sortTrigger = <IconButton label="Sort and group" icon="settings--adjust" variant="ghost" />
-  const sortMenu = (trigger: React.ReactElement<Record<string, unknown>>) => <SortMenu trigger={trigger} sort={order.sort} group={group} letters={letters} onSort={order.setSort} onGroup={order.setGroup} />
+  const sortMenu = (trigger: React.ReactElement<Record<string, unknown>>, onCheckAgain?: () => void) => <SortMenu trigger={trigger} sort={order.sort} group={group} letters={letters} onSort={order.setSort} onGroup={order.setGroup} onCheckAgain={onCheckAgain} />
   const head = usePageHead({
     title: paneTitle,
     count: rows ? inView : undefined,
@@ -370,55 +391,19 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
     view === "deleted" && rows ? (scopeVault ? `Kept for ${scopeVault.trash_days} days, then deleted for good.` : vaults.length > 1 ? "Each vault keeps deleted items for its own time." : vaults[0] ? `Kept for ${vaults[0].trash_days} days, then deleted for good.` : null) : null
   const chips = scope && !shellHead && scoped ? scopeChips(scoped) : []
 
-  let header: ReactNode
+  let header: ReactNode = null
   if (shellHead) {
     header = (
       <>
         <AppFramePageHead size={head.size} overline={head.overline} title={head.title} count={head.count} meta={head.meta} actions={head.actions} switcher={head.switcher} below={head.below} gap={head.gap} />
       </>
     )
-  } else if (view === "all" && !scope) {
-    // All items, as Desktop / 01 draws it: no visible head, the search field first. Typing opens Search.
+  } else if (head.below || chips.length > 0) {
+    // Under the bar: a Banner that belongs to the list, and the kinds a vault, folder or tag holds.
     header = (
       <AppFrameInset>
-        <h1 className="sr-only">{paneTitle}</h1>
-        <div className="flex flex-col gap-4 pb-6">
-          <SearchField
-            aria-label="Search"
-            placeholder={rows ? `Search ${countName(inView, "item")}` : "Search"}
-            value=""
-            onValueChange={(words) => {
-              if (!words) return
-              searchWith(words)
-              go("search")
-            }}
-            trailing={
-              <>
-                {sortMenu(sortTrigger)}
-                {shellActions}
-              </>
-            }
-          />
+        <div className="flex flex-col gap-3 px-2 pt-1.5 pb-3">
           {head.below}
-        </div>
-      </AppFrameInset>
-    )
-  } else {
-    header = (
-      <AppFrameInset>
-        <h1 className="sr-only">{paneTitle}</h1>
-        <div className="flex flex-col gap-4 pb-2">
-          {head.below}
-          <SectionHeader
-            title={paneTitle}
-            count={rows ? inView : undefined}
-            action={
-              <>
-                {sortMenu(<Button variant="ghost" size="sm">Sort</Button>)}
-                {shellActions}
-              </>
-            }
-          />
           {chips.length > 0 && (
             <FilterChipGroup type="single" scroll label="Show" value={view} onValueChange={(v) => navigate({ ...nav, area: "vault", view: v as ListView })}>
               {["all" as ListView, ...chips].map((v) => (
@@ -432,6 +417,19 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
       </AppFrameInset>
     )
   }
+  // Beside the sidebar: the list's name and how it is sorted (D1054). Search is the sidebar's row and `/`.
+  const bar = shellHead ? undefined : (
+    <>
+      <h1 className="type-subtitle min-w-0 truncate">{paneTitle}</h1>
+      {sortMenu(
+        <Button variant="ghost" size="sm" aria-label={`${SORT_WORDS[order.sort]}, sort and group`}>
+          <span className="font-normal whitespace-nowrap text-text-secondary">{SORT_WORDS[order.sort]}</span>
+          <Icon name="chevron--down" size="sm" />
+        </Button>,
+        checkAgain ? () => void checkAgain() : undefined,
+      )}
+    </>
+  )
 
   // --- the list ------------------------------------------------------------------------------
   const empty = emptyWords(view, scopeName, view === "deleted" ? (scopeVault?.trash_days ?? (vaults.length === 1 ? (vaults[0]?.trash_days ?? null) : null)) : null)
@@ -446,7 +444,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
     ) : undefined
   ) : undefined
   const windowed = inView > WINDOW_FROM
-  const rowHeight = ROW_HEIGHT[settings.density === "compact" ? "compact" : "comfortable"]
+  const rowHeight = ROW_HEIGHT[settings.density === "compact" && !frame.phone ? "compact" : "comfortable"]
   const oneVault = Boolean(scopeVault) || vaults.length < 2
   // A phone's rows swipe (brief V1, States / 01), and a touch tablet's at the medium width (Lockdown 18):
   // the same calls and toasts as the row's menu. Unicron's SwipeRow makes a full swipe harder on a
@@ -459,7 +457,8 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
       selected={selected === r.id}
       onSelect={setSelected}
       position={position}
-      words={rowWords(r, { view, vaults, oneVault, findings })}
+      line={rowLine(r, { view, vaults, oneVault })}
+      needs={rowNeeds(r, findings)}
       swipe={swipe}
       actions={
         rowMenuOffers(r) ? (
@@ -561,6 +560,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
   return (
     <>
       <MasterDetail
+        bar={bar}
         header={header}
         title={paneTitle}
         list={list}

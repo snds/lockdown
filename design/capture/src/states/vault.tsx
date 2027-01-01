@@ -38,7 +38,7 @@ const restFocus = (): Step => ({
 const reload = { broken: false }
 
 export const VAULT_STATES: StateDef[] = [
-  d({ id: "desktop-vault-filled", built: { area: "items", screen: "list", kind: "drawn" }, screen: "Vault", state: "Filled", brief_row: "Vault", notes: "All items, title A to Z: by letter on a desktop, one list on a phone (brief V1, D780). The compact density too. Beside the sidebar, Health's row must end above the footer.", compact: true, steps: [...open, sectionsInView] }),
+  d({ id: "desktop-vault-filled", built: { area: "items", screen: "list", kind: "drawn" }, screen: "Vault", state: "Filled", brief_row: "Vault", notes: "All items, title A to Z: one flat list (D1054). The compact density too. Beside the sidebar, Health's row must end above the footer.", compact: true, steps: [...open, sectionsInView] }),
   d({ id: "desktop-vault-loading", built: { area: "items", screen: "loading", kind: "drawn" }, screen: "Vault", state: "Loading", brief_row: "Vault", notes: "The list's rows have not arrived: skeleton rows and no count (States / 04).", answers: () => ({ list: () => forever() }), steps: open }),
   d({
     id: "desktop-vault-error",
@@ -64,7 +64,7 @@ export const VAULT_STATES: StateDef[] = [
     },
     steps: [...open, { run: () => void (reload.broken = true) }, { click: /^More for Alex Rivera/ }, { click: /^(Add to favorites|Favorite)$/, role: "menuitem" }, { wait: "Couldn't load your items." }, { run: () => (document.activeElement as HTMLElement | null)?.blur() }, { pause: 300 }],
   }),
-  d({ id: "desktop-vault-long", built: { area: "items", screen: "long", kind: "undrawn" }, screen: "Vault", state: "A long list", brief_row: "Vault", notes: "A vault of 300 rows: only the rows in view are drawn (brief X6), the letter headers stay sticky.", setup: longVault, steps: open }),
+  d({ id: "desktop-vault-long", built: { area: "items", screen: "long", kind: "undrawn" }, screen: "Vault", state: "A long list", brief_row: "Vault", notes: "A vault of 300 rows: only the rows in view are drawn (brief X6).", setup: longVault, steps: open }),
   d({
     id: "desktop-vault-search",
     built: { area: "search", screen: "results", kind: "drawn" },
@@ -111,7 +111,7 @@ export const VAULT_STATES: StateDef[] = [
     notes: "Opened from the Family vault: EVERYWHERE and FAMILY; FAMILY chosen, SEARCH · FAMILY in the breadcrumb (brief X4).",
     steps: [...open, ...go("vault-family"), ...go("search"), { click: /^Family/, role: "radio" }, { fill: /^Search/, value: "home" }, { pause: 200 }],
   }),
-  d({ id: "desktop-vault-sort-menu", built: { area: "items", screen: "sort-menu", kind: "undrawn" }, screen: "Vault", state: "Sort and group", brief_row: "Vault", notes: "Sort A to Z, recently changed or used; group by letter (A to Z only), by type or none. Kept on this device.", steps: [...open, { click: "Sort and group" }, { wait: "By type" }] }),
+  d({ id: "desktop-vault-sort-menu", built: { area: "items", screen: "sort-menu", kind: "undrawn" }, screen: "Vault", state: "Sort and group", brief_row: "Vault", notes: "Sort A to Z, recently changed or used; group by letter (A to Z only), by type or none. Kept on this device.", steps: [...open, { click: /sort and group$|^Sort and group$/i }, { wait: "By type" }] }),
   d({
     id: "desktop-vault-ungrouped",
     built: { area: "items", screen: "recently-changed", kind: "undrawn" },
@@ -119,7 +119,7 @@ export const VAULT_STATES: StateDef[] = [
     state: "Recently changed, one list",
     brief_row: "Vault",
     notes: "Newest change first: letters make no sense out of A to Z order, so the list is one group.",
-    steps: [...open, { click: "Sort and group" }, { click: "Recently changed" }, { run: async () => void (document.querySelector('[role="menu"], [role="dialog"]') && (await runSteps([{ key: "Escape" }]))) }, { gone: "Recently used" }],
+    steps: [...open, { click: /sort and group$|^Sort and group$/i }, { click: "Recently changed" }, { run: async () => void (document.querySelector('[role="menu"], [role="dialog"]') && (await runSteps([{ key: "Escape" }]))) }, { gone: "Recently used" }],
   }),
   d({ id: "desktop-vault-row-menu", built: { area: "items", screen: "row-menu", kind: "undrawn" }, screen: "Vault", state: "Row menu", brief_row: "Vault", notes: "A row's own menu: favorites, folder and tags, move, archive, history, Recently deleted.", steps: [...open, { click: /^More for Bluefin Bank/ }, { pause: 300 }] }),
   // Phone row swipes (States / 01, doc 72): a phone-only gesture, so 390 wide only; the list scrolled, as the frame draws it.

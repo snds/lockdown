@@ -92,17 +92,22 @@ describe("the vault list's structure (design review R18)", () => {
     expect(status).toHaveTextContent("Loading items")
     expect(status).not.toHaveAttribute("aria-label")
     expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(5)
-    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveAttribute("placeholder", "Search")
+    expect(screen.getByRole("heading", { level: 1, name: "All items" })).toBeInTheDocument()
   })
 
-  it("groups All items by letter on a desktop, each a region named with its count, the letter's count beside it", () => {
-    const { container } = mount({ rows: [row("n1", "note", "Passport checklist"), row("n2", "note", "Alarm codes"), row("l1", "login", "Mail"), row("l2", "login", "mail backup")] })
+  it("draws All items as one list with no search field, and by letter when asked, each letter a region named with its count, the letter's count beside it", () => {
+    const rows = [row("n1", "note", "Passport checklist"), row("n2", "note", "Alarm codes"), row("l1", "login", "Mail"), row("l2", "login", "mail backup")]
+    const flat = mount({ rows })
+    expect(screen.queryByRole("region", { name: "M, 2 items" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
+    flat.unmount()
+    window.localStorage.setItem("lockdown.list-order", JSON.stringify({ group: "letter" }))
+    const { container } = mount({ rows })
     const m = screen.getByRole("region", { name: "M, 2 items" })
     expect(within(m).getAllByRole("listitem")).toHaveLength(2)
     expect(within(m).getByRole("heading", { level: 2 })).toHaveTextContent(/M.*2/)
     expect(screen.getByRole("region", { name: "A, 1 item" })).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "P, 1 item" })).toBeInTheDocument()
-    // The pane's name is a heading only a screen reader reads (brief 4.0).
     expect(screen.getByRole("heading", { level: 1, name: "All items" })).toBeInTheDocument()
     expect(repeatedLandmarks(container)).toEqual([])
   })
@@ -120,31 +125,22 @@ describe("the vault list's structure (design review R18)", () => {
   it("keeps the sort and group per device, and offers By letter only with A to Z", async () => {
     mount({ rows: [row("a", "login", "Alpha", { edited_at: 1 }), row("b", "login", "Bravo", { edited_at: 9 })] })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
-    await user.click(screen.getByRole("button", { name: "Sort and group" }))
-    expect(await screen.findByRole("menuitemradio", { name: "By letter" })).toHaveAttribute("aria-checked", "true")
+    await user.click(screen.getByRole("button", { name: /sort and group$/ }))
+    expect(await screen.findByRole("menuitemradio", { name: "None" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByRole("menuitemradio", { name: "By letter" })).toBeInTheDocument()
     await user.click(screen.getByRole("menuitemradio", { name: "Recently changed" }))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem("lockdown.list-order")!)).toEqual({ sort: "changed" }))
     // Newest change first, one group: no letters out of order.
     await waitFor(() => expect(screen.queryByRole("region", { name: /^B, / })).not.toBeInTheDocument())
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringMatching(/^Bravo/), expect.stringMatching(/^Alpha/)])
-    if (!screen.queryByRole("menu")) await user.click(screen.getByRole("button", { name: "Sort and group" }))
+    if (!screen.queryByRole("menu")) await user.click(screen.getByRole("button", { name: /sort and group$/ }))
     expect(await screen.findByRole("menuitemradio", { name: "None" })).toHaveAttribute("aria-checked", "true")
     expect(screen.queryByRole("menuitemradio", { name: "By letter" })).not.toBeInTheDocument()
-  })
-
-  it("opens Search with what is typed in All items' field (brief V1, X4)", async () => {
-    const go = vi.fn()
-    mount({ rows: [row("a", "login", "Alpha")], places: { go } })
-    const user = userEvent.setup()
-    const field = screen.getByRole("searchbox", { name: "Search" })
-    expect(field).toHaveAttribute("placeholder", "Search 1 item")
-    await user.type(field, "b")
-    expect(go).toHaveBeenCalledWith("search")
   })
 })
 
 describe("what a row shows (brief V1)", () => {
-  it("draws the title with its marks, the mono line and the right-hand words, and no kind glyph or copy button", async () => {
+  it("draws the title with its marks and one line under it, a dot for what needs the person, and no copy button", async () => {
     const report = { findings: [{ kind: "weak", item_id: "t", dismissed: null } as unknown as Finding] } as SecurityReport
     mount({
       rows: [
@@ -155,24 +151,23 @@ describe("what a row shows (brief V1)", () => {
       client: { securityReport: () => Promise.resolve(report) },
     })
     const steam = screen.getByRole("button", { name: "Steam" })
-    expect(steam).toHaveAccessibleDescription(/store\.steam\.example.*Passkey \+ code/)
+    expect(steam).toHaveAccessibleDescription("store.steam.example · passkey · code")
     expect(screen.getByRole("img", { name: "Favorite" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Copy/ })).not.toBeInTheDocument()
     // The cached report's finding, on a desktop.
-    expect(await screen.findByText("Login · weak")).toBeInTheDocument()
-    // A crown jewel: its title and mark, nothing under it (D113).
+    expect(await screen.findByText("Needs you: weak password")).toBeInTheDocument()
+    // A protected item says only that it is (D113).
     const wallet = screen.getByRole("button", { name: "Cold wallet" })
-    expect(wallet).toHaveAccessibleDescription("Crypto wallet")
-    expect(screen.getByText("Crown jewel")).toBeInTheDocument()
+    expect(wallet).toHaveAccessibleDescription("Protected")
   })
 
   it("names the vault in a kind view across vaults (Desktop / 03)", () => {
     mount({ view: "card", rows: [row("c1", "card", "Everyday card", { vault_id: "v1" }), row("c2", "card", "Family card", { vault_id: "v2" })] })
     expect(screen.getByRole("button", { name: "Everyday card" })).toHaveAccessibleDescription("Personal")
     expect(screen.getByRole("button", { name: "Family card" })).toHaveAccessibleDescription("Family")
-    // A kind's list has its Section Header with the count and SORT; no search field.
-    expect(screen.getByRole("heading", { level: 2, name: /Cards\s*2/ })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Sort" })).toBeInTheDocument()
+    // Every list has its name and its sort; no search field.
+    expect(screen.getByRole("heading", { level: 1, name: "Cards" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /sort and group$/ })).toBeInTheDocument()
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
   })
 
@@ -240,7 +235,7 @@ describe("the empty states (brief 5.2)", () => {
     mount({ view: "deleted", rows: [row("x", "note", "Old", { state: "trashed", views: ["deleted"], vault_id: "v1" })], scope: { vault: "v1" } })
     expect(screen.getByText("Kept for 30 days, then deleted for good.")).toBeInTheDocument()
     // The rows offer no copy, and say nothing the view already says.
-    expect(screen.getByRole("button", { name: "Old" })).toHaveAccessibleDescription(/Secure note$/)
+    expect(screen.getByRole("button", { name: "Old" })).toHaveAccessibleDescription(/^Edited [^·]+$/)
   })
 
   it("says a scope has nothing filed, and a kind inside a scope names both", () => {

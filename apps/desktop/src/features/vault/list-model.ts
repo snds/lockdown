@@ -1,7 +1,7 @@
 import type { IconName } from "@unicron/ui"
 
 import type { Finding, ItemSummary, SmartView, VaultView } from "@/core/types"
-import { rowDate } from "@/lib/format"
+import { shortDate } from "@/lib/format"
 
 import { hostOf, kindWord } from "./detail-model"
 
@@ -27,16 +27,8 @@ export type GroupBy = "letter" | "kind" | "none"
 
 /** A to Z by title (D93, kept). */
 export const DEFAULT_SORT: SortKey = "title"
-/**
- * The grouping a device starts with (brief V1, D780): by letter on a
- * desktop, as Desktop / 01 draws it; none on a phone, as Mobile / 01 draws
- * it. D93's "by kind" stays in the menu as "By type".
- */
-export function defaultGroup(phone: boolean): GroupBy {
-  return phone ? "none" : "letter"
-}
-/** Kept for callers of D93's default: the desktop's. */
-export const DEFAULT_GROUP: GroupBy = "letter"
+/** One flat list, as the approved Vault board draws it (D1054, changes D780). Letters and types stay in the menu. */
+export const DEFAULT_GROUP: GroupBy = "none"
 
 /** Letter headers make sense only in title order: with another sort the list is one group. */
 export function groupFor(sort: SortKey, group: GroupBy): GroupBy {
@@ -68,8 +60,8 @@ export const KIND_LABELS: Record<string, string> = {
 const KIND_ORDER = Object.keys(KIND_LABELS)
 
 export const KIND_ICONS: Record<string, IconName> = {
-  login: "password",
-  passkey: "locked",
+  login: "key",
+  passkey: "fingerprint-recognition",
   code: "timer",
   "wi-fi": "wifi",
   "ssh-key": "terminal",
@@ -247,32 +239,61 @@ export function scopeChips(rows: ItemSummary[]): ListView[] {
   return (Object.keys(VIEW_LABELS) as ListView[]).filter((v) => views.has(v))
 }
 
+/** What a row's line says besides the row itself. */
+export interface RowContext {
+  view: ListView
+  /** The vaults, for a kind view across them. */
+  vaults?: readonly VaultView[]
+  /** The list is narrowed to one vault (or a folder in it). */
+  oneVault?: boolean
+  /** What was searched for: a login found by its site says the site, so the match can be seen. */
+  query?: string
+}
+
+/** What a row is called under its title: who signs in, or the kind's own plain field; the kind's name where it has neither. */
+function rowFact(row: ItemSummary, query: string, nowSecs?: number): string {
+  const site = row.site ? hostOf(row.site) : ""
+  const q = query.trim().toLowerCase()
+  if (row.kind === "login" && q && site.toLowerCase().includes(q) && !row.username.toLowerCase().includes(q)) return site
+  if (row.kind === "login") return row.username || site || kindWord(row.kind)
+  if (row.kind === "note") return `Edited ${shortDate(row.edited_at, nowSecs)}`
+  return row.subtitle || kindWord(row.kind)
+}
+
 /**
- * The mono line under a row's title: a login's site, a note's last edit
- * (`edited NOV 08`), any other kind's plain field (a network, a card's
- * holder, a server's address). Nothing for a crown jewel (D113).
+ * The one line under a row's title, as the Vault board draws it (D1054):
+ * the username and the other ways in (`snds · passkey`), a network's name, a
+ * note's last edit. In a kind view across vaults, the vault too. Then any
+ * state the view doesn't already name. A protected item says only that it is
+ * (D113): `ItemRow` draws the lock before it.
  */
-export function monoLine(row: ItemSummary, nowSecs?: number): string {
-  if (row.crown_jewel) return ""
-  if (row.kind === "login" && row.site) return hostOf(row.site)
-  if (row.kind === "note") return `edited ${rowDate(row.edited_at, nowSecs)}`
-  return row.subtitle
+export function rowLine(row: ItemSummary, { view, vaults = [], oneVault = false, query = "" }: RowContext, nowSecs?: number): string {
+  const acrossVaults = isKindView(view) || view === "wi-fi" || view === "contacts"
+  const vault = acrossVaults && !oneVault && vaults.length > 1 ? vaults.find((v) => v.id === row.vault_id)?.name : undefined
+  const fact = row.crown_jewel ? "Protected" : rowFact(row, query, nowSecs)
+  // The view already names the kind, so a row with nothing else to say gives the vault alone.
+  const parts = vault && fact === kindWord(row.kind) ? [] : [fact]
+  if (row.kind === "login" && !row.crown_jewel) for (const way of ["passkey", "code"]) if (row.methods.includes(way)) parts.push(way)
+  if (vault) parts.push(vault)
+  if (row.state === "archived" && view !== "archived") parts.push("archived")
+  if (row.state === "trashed" && view !== "deleted") parts.push("deleted")
+  if (row.access) parts.push("shared")
+  return parts.join(" · ")
 }
 
-/** A login's ways in, as the frames write them: `Passkey + code`, `Login`, `Login + code`. */
-export function methodWords(row: ItemSummary): string {
-  const base = row.methods.includes("passkey") ? "Passkey" : "Login"
-  return row.methods.includes("code") ? `${base} + code` : base
+/** Why a row wears the needs-you dot, in words: a second copy to settle, or its worst finding. Null for none. */
+export function rowNeeds(row: ItemSummary, findings?: Map<string, string>): string | null {
+  return row.conflict_copy ? "two versions" : (findings?.get(row.id) ?? null)
 }
 
-/** The findings a desktop row names, worst first (brief V1). */
+/** The findings a row names, worst first. */
 const FINDING_WORDS: ReadonlyArray<[Finding["kind"], string]> = [
-  ["breached", "breached"],
-  ["reused", "reused"],
-  ["weak", "weak"],
+  ["breached", "breached password"],
+  ["reused", "reused password"],
+  ["weak", "weak password"],
 ]
 
-/** Each item's worst finding from the cached report (`Finding.item_id`): `weak`, `reused` or `breached`. */
+/** Each item's worst finding from the cached report (`Finding.item_id`): `weak password`. */
 export function findingWords(findings: readonly Finding[] | null | undefined): Map<string, string> {
   const out = new Map<string, string>()
   if (!findings) return out
@@ -280,38 +301,6 @@ export function findingWords(findings: readonly Finding[] | null | undefined): M
     for (const f of findings) if (f.kind === kind && f.item_id && !f.dismissed && !out.has(f.item_id)) out.set(f.item_id, word)
   }
   return out
-}
-
-/** What the row's right-hand words say besides the row itself. */
-export interface RowWordsContext {
-  view: ListView
-  /** The vaults, for a kind view across them. */
-  vaults?: readonly VaultView[]
-  /** The list is narrowed to one vault (or a folder in it). */
-  oneVault?: boolean
-  /** Desktop only: each item's worst finding (`findingWords`). */
-  findings?: Map<string, string>
-}
-
-/**
- * The row's right-hand words (brief V1), typed in sentence case; the
- * overline role sets the capitals. A login's methods or the kind's name; in
- * a kind view across vaults, the vault's name (Desktop / 03). Then the state
- * words after `//`: conflict, archived, deleted, shared, and on a desktop a
- * finding. A state the view already names is not said again.
- */
-export function rowWords(row: ItemSummary, ctx: RowWordsContext): string {
-  const { view, vaults = [], oneVault = false, findings } = ctx
-  const kindView = isKindView(view) || view === "wi-fi" || view === "contacts"
-  const vault = kindView && !oneVault && vaults.length > 1 ? vaults.find((v) => v.id === row.vault_id)?.name : undefined
-  const parts = [vault ?? (row.kind === "login" ? methodWords(row) : kindWord(row.kind))]
-  if (row.conflict_copy) parts.push("conflict")
-  if (row.state === "archived" && view !== "archived") parts.push("archived")
-  if (row.state === "trashed" && view !== "deleted") parts.push("deleted")
-  if (row.access) parts.push("shared")
-  const finding = findings?.get(row.id)
-  if (finding) parts.push(finding)
-  return parts.join(" · ")
 }
 
 /** The marker a conflict copy's title carries (`lockdown_app::views::CONFLICT_MARK`, D58). */

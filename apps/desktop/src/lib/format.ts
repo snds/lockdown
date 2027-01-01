@@ -61,6 +61,19 @@ export function rowDate(secs: number, nowSecs: number = Date.now() / 1000): stri
   return fullDate(secs)
 }
 
+const MONTH_WORDS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/** A date in a sentence, as the approved boards write one: `today`, `yesterday`, `Nov 8`, and `Nov 8, 2025` in another year. */
+export function shortDate(secs: number, nowSecs: number = Date.now() / 1000): string {
+  const d = new Date(secs * 1000)
+  const now = new Date(nowSecs * 1000)
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000)
+  if (days === 0) return "today"
+  if (days === 1) return "yesterday"
+  const day = `${MONTH_WORDS[d.getMonth()]} ${d.getDate()}`
+  return d.getFullYear() === now.getFullYear() ? day : `${day}, ${d.getFullYear()}`
+}
+
 /** A date in full, as the frames write one: `2026.10.02`. */
 export function fullDate(secs: number): string {
   const d = new Date(secs * 1000)

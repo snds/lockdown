@@ -177,7 +177,7 @@ describe("Search (brief X4)", () => {
     // Newest first; the crown jewel by its title alone (D113), the archived item never.
     expect(titles(recent)).toEqual(["GitHub", "Git seed", "GitLab"])
     const seed = itemRows(recent)[1]!
-    expect(seed.querySelector('[data-slot="list-row-meta"]')).toBeNull()
+    expect(seed.querySelector('[data-slot="list-row-meta"]')).toHaveTextContent(/^Protected$/)
   })
 
   it("shows nothing before typing when nothing was used on this device", async () => {
@@ -202,7 +202,7 @@ describe("Search (brief X4)", () => {
     expect(Array.from(github.querySelectorAll("mark")).map((m) => m.textContent)).toEqual(["Git", "git"])
     const seed = itemRows(family)[0]!
     expect(Array.from(seed.querySelectorAll("mark")).map((m) => m.textContent)).toEqual(["Git"])
-    expect(seed.querySelector('[data-slot="list-row-meta"]')).toBeNull()
+    expect(seed.querySelector('[data-slot="list-row-meta"]')).toHaveTextContent(/^Protected$/)
     // The status line: 4 RESULTS, a plain number in words (the line sets the capitals).
     expect(await screen.findByText(/^4 results$/i)).toBeInTheDocument()
   })
@@ -295,7 +295,7 @@ describe("Search (brief X4)", () => {
   it("opened from All items or another place, offers no chips", async () => {
     mount({ start: { area: "vault", view: "all" } })
     const user = userEvent.setup()
-    await screen.findByRole("searchbox", { name: "Search" })
+    await screen.findByRole("heading", { level: 1, name: "All items" })
     await user.keyboard("/")
     await waitFor(() => expect(where()).toBe("search"))
     expect(screen.queryByRole("radiogroup", { name: "Search in" })).not.toBeInTheDocument()

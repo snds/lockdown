@@ -130,6 +130,11 @@ function useLive(): LiveStatus {
   return useContext(StatusContext)?.live ?? NO_LIVE
 }
 
+/** Stay unlocked: the idle lock starts over. */
+export function useStay(): () => void {
+  return useLive().onStay
+}
+
 /**
  * The desktop status line's end: one `StatusItem`, the first true row. The
  * idle lock counts down in the live tone with ten segments and STAY

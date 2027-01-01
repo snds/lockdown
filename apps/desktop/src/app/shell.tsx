@@ -15,10 +15,13 @@ import {
   IconButton,
   NavItem,
   NavSection,
+  SidebarFoot,
   Toaster,
   useAppFrame,
   type AppFrameLayout,
+  type IndicatorProp,
   type NavMarkProp,
+  type SidebarFootProps,
 } from "@unicron/ui"
 
 import type { ItemSummary } from "@/core/types"
@@ -31,7 +34,9 @@ import { VIEW_LABELS, countTypes, countViews, type ListView } from "@/features/v
 import { NewItemMenu } from "@/features/vault/new-item-menu"
 import { AddCodeDialog } from "@/features/codes/codes-view"
 import { codesChanged } from "@/features/codes/use-codes"
-import { count as countWords, countName } from "@/lib/format"
+import { count as countWords, countName, countdown } from "@/lib/format"
+
+import { LockMark } from "@/components/lock-mark"
 
 import { BannerSlot, useBannerShows, type BannerPlace } from "./banners"
 import { BottomRow } from "./bottom-row"
@@ -50,6 +55,7 @@ import {
   crumbsOf,
   currentRow,
   navFor,
+  place,
   sectionOf,
   usePlaces,
   vaultPlace,
@@ -59,7 +65,7 @@ import {
   type Section,
   type Surface,
 } from "./places"
-import { ShellRefreshProvider, StatusLineItems, StatusStrip } from "./status"
+import { ShellRefreshProvider, StatusLineItems, StatusStrip, WORK_WORDS, useStatusRow, useStay } from "./status"
 import { TopRow } from "./top-row"
 
 export type { Area, Nav, SettingsSection, SharingTab, Surface } from "./places"
@@ -72,6 +78,12 @@ interface AppShellProps {
   /** The item rows, for the counts; `null` until they load (a count is never `00` for "not known yet"). */
   rows: ItemSummary[] | null
   onLock: () => void
+  /** Who the vault belongs to, for the sidebar's foot: a name or a login. */
+  account?: string
+  /** When the vault locks itself, in words ("Locks in 4 min"), under the name. */
+  locks?: string
+  /** What the sidebar's foot says while nothing runs: when the last backup was, or the last sync. */
+  kept?: string | null
   /** How many things Health has to fix (the cached report and the Needs attention list). */
   toFix?: number
   /** What waits on the person in Sharing. */
@@ -151,7 +163,7 @@ function useDeviceFlag(key: string, initial: boolean): [boolean, (next: boolean)
  * head is the switcher and the chip row picks the view. Every place is in
  * `places.ts`; everything here reads that table.
  */
-export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, toFix = 0, sharingMark = 0, settingsMark, onSaved, onNotice, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
+export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, account = "Lockdown", locks, kept = null, toFix = 0, sharingMark = 0, settingsMark, onSaved, onNotice, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
   const [editor, setEditor] = useState<EditorTarget | null>(null)
   const [creating, setCreating] = useState(false)
   // The sidebar as its rail by choice (⌘\), kept on this device.
@@ -187,9 +199,9 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, t
   }, [nav])
   const leaveSearch = useCallback(() => onNavigate(beforeSearch.current), [onNavigate])
 
-  // `/` Search, ⌘, (Ctrl+,) Settings and `?` the keys list, from anywhere but a field or an open layer (brief X6).
+  // `/` Search, ⌘, (Ctrl+,) Settings, ⌘⇧L Lock and `?` the keys list, from anywhere but a field or an open layer (brief X6).
   const [keysOpen, setKeysOpen] = useState(false)
-  useAppKeys({ search: () => go("search"), settings: () => go("settings"), keys: () => setKeysOpen(true) })
+  useAppKeys({ search: () => go("search"), settings: () => go("settings"), keys: () => setKeysOpen(true), lock: onLock })
 
   // "One-time code" opens the paste form, not the empty editor (Lockdown 2): the one way in on a phone.
   const [addingCode, setAddingCode] = useState(false)
@@ -222,8 +234,8 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, t
           <PushedChromeProvider>
           <ShellRefreshProvider value={refresh}>
           <AppFrame layout={layout}>
-            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} toFix={toFix} sharingMark={sharingMark} settingsMark={settingsMarkShown} onLock={onLock} onCreate={() => setCreating(true)} />
-            <StatusLine surface={surface}>{status ?? <StatusLineItems />}</StatusLine>
+            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} toFix={toFix} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} />
+            <StatusLine surface={surface} collapsed={collapsed}>{status ?? <StatusLineItems />}</StatusLine>
             <TopRow onLeave={leave} onLock={onLock} settingsMark={settingsMarkShown} />
             <AppFrameMain>
               <VaultListHead collapsed={collapsed} rows={rows} sharingMark={sharingMark} onCheckAgain={refresh === onSync ? onSync : undefined}>
@@ -283,18 +295,25 @@ interface SidebarProps {
   toFix: number
   sharingMark: number
   settingsMark?: NavMarkProp
-  onLock: () => void
+  account: string
+  locks?: string
+  kept: string | null
   onCreate: () => void
 }
 
 /**
- * The desktop's navigation column (brief 3.2), 204 wide: the lockup, NEW
- * ITEM, Search, ITEMS, VAULTS, TOOLS, and Settings pinned at the foot
- * beside Lock. Exactly one row is current: the deepest real place. At
- * medium width, or collapsed by choice (⌘\), the frame draws it as its rail
- * of Search, Items, Codes and Health; the rest is behind the page head.
+ * The desktop's navigation column (the approved Vault board, D1054), 240
+ * wide and edge to edge: the lockup with New item beside it; Search, All
+ * items, Favorites, Health and Sharing; the kinds; the vaults. A row says
+ * its name and nothing else, except where something waits: Health's number
+ * and Sharing's dot. The foot says what is happening or how the vault is
+ * kept, whose it is, when it locks, and leads to Settings. There is no Lock
+ * button: the vault locks by the person's rules, by ⌘⇧L and from ⌘K.
+ * Exactly one row is current: the deepest real place. At medium width, or
+ * collapsed by choice (⌘\), the frame draws it as its rail of Search,
+ * Items, Codes and Health; the rest is behind the page head.
  */
-function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, settingsMark, onLock, onCreate }: SidebarProps) {
+function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, settingsMark, account, locks, kept, onCreate }: SidebarProps) {
   const { nav, go, navigate } = usePlaces()
   const frame = useAppFrame()
   const [drawer, setDrawer] = useState(false)
@@ -303,68 +322,113 @@ function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, setti
   const groups = useSidebarGroups(collapsed) || (drawer && !frame.phone)
   const current = currentRow(nav)
   const counts = useMemo(() => (rows ? countViews(rows) : null), [rows])
-  const types = useMemo(() => (rows ? countTypes(rows) : null), [rows])
-  const mark = (n: number | undefined, one = "item", many?: string): NavMarkProp | undefined => (n ? { count: n, label: countName(n, one, many) } : undefined)
-  const row = (v: ListView, level = 0) => (
-    <NavItem key={v} label={VIEW_LABELS[v]} icon={viewIcon(v)} level={level} mark={mark(counts?.[v])} current={current === v} onClick={() => go(v)} />
-  )
+  const row = (v: ListView, level = 0) => <NavItem key={v} label={VIEW_LABELS[v]} icon={viewIcon(v)} level={level} current={current === v} onClick={() => go(v)} />
   const more = MORE_VIEWS.filter((v) => (counts?.[v] ?? 0) > 0)
   // More is open when the person left it open, and always while the place showing is inside it.
   const inMore = [...MORE_VIEWS, ...ASIDE_VIEWS].includes(current as ListView)
-  const health = mark(toFix, "to fix", "to fix")
+  const health: NavMarkProp | undefined = toFix ? { count: toFix, label: countName(toFix, "to fix", "to fix") } : undefined
   const section = sectionOf(nav)
+  const status = useFootStatus(kept)
 
   return (
     <AppFrameSidebar
+      flush
       label="Sidebar"
-      lockup={<AppLockup name="Lockdown" />}
-      action={{ label: "New item", icon: "add", onClick: onCreate }}
-      footer={<NavItem label="Settings" icon="settings" current={current === "settings"} mark={settingsMark} onClick={() => go("settings")} />}
-      footerControl={<IconButton label="Lock" icon="locked" variant="ghost" onClick={onLock} />}
+      lockup={<AppLockup name="Lockdown" mark={<LockMark />} />}
+      action={{ label: "New item", icon: "edit", onClick: onCreate }}
+      footer={
+        <SidebarFoot
+          status={status}
+          account={{ name: account, initials: (account.match(/[\p{L}\p{N}]/u)?.[0] ?? "L").toUpperCase(), meta: locks }}
+          settings={{ onClick: () => go("settings"), current: current === "settings", indicator: indicatorOf(settingsMark), shortcut: isMac() ? "⌘," : "Ctrl+," }}
+        />
+      }
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}
       drawerOpen={drawer}
       onDrawerOpenChange={setDrawer}
-      // No `leadingInset`: the desktop window keeps the system's title bar (src-tauri sets no overlay), so the
+      // No `windowButtons`: the desktop window keeps the system's title bar (src-tauri sets no overlay), so the
       // macOS window buttons are above the lockup, not over it. It is this one prop when the title bar becomes the app's.
     >
-      <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
       {groups ? (
         <>
-          <NavSection title={types === null ? "Items" : `Items · ${countWords(types)} ${types === 1 ? "type" : "types"}`} tree>
+          <div className="flex flex-col gap-0.5">
+            <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
             {row("all")}
-            {MAIN_VIEWS.map((v) => row(v))}
-            {rows && rows.length > 0 && <NavItem label="More" icon="overflow-menu--horizontal" expanded={moreOpen || inMore} onExpandedChange={setMoreOpen} />}
+            {row("favourites")}
+            <NavItem label="Health" icon={place("health")?.icon} current={current === "health"} mark={health} onClick={() => go("health")} />
+            <NavItem
+              label="Sharing"
+              icon={place("sharing")?.icon}
+              current={current === "sharing"}
+              mark={sharingMark > 0 ? { state: "needs-you", label: `${sharingMark} waiting on you` } : undefined}
+              onClick={() => go("sharing")}
+            />
+          </div>
+          <NavSection title="Kinds" tree>
+            {MAIN_VIEWS.filter((v) => v !== "favourites").map((v) => row(v))}
+            {rows && rows.length > 0 && (
+              // The kinds the vault holds beside the five, then what is kept aside.
+              <NavItem label={more.length > 0 ? `${more.length} more ${more.length === 1 ? "kind" : "kinds"}` : "More"} expanded={moreOpen || inMore} onExpandedChange={setMoreOpen} icon="overflow-menu--horizontal" />
+            )}
             {rows && rows.length > 0 && (moreOpen || inMore) && [...more, ...ASIDE_VIEWS].map((v) => row(v, 1))}
-          </NavSection>
-          {/* Tools before the vaults: the app's three sections (Items, Codes, Health) stay in view at 1440 × 900,
-              above the vault trees, which grow with the person's folders and tags. */}
-          <NavSection title="Tools">
-            <NavItem label="Health" icon="checkmark--outline" current={current === "health"} mark={health} onClick={() => go("health")} />
           </NavSection>
           <OrganizationNav rows={rows ?? []} nav={nav} onNavigate={navigate} sharingMark={sharingMark} />
         </>
       ) : (
-        // The rail: the three sections. Views, vaults and Sharing are behind the page head there.
-        SECTIONS_BAR.map((s) => (
-          <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? health : undefined} onClick={() => go(s.place)} />
-        ))
+        // The rail: Search and the three sections. Views, vaults and Sharing are behind the page head there.
+        <>
+          <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
+          {SECTIONS_BAR.map((s) => (
+            <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? health : undefined} onClick={() => go(s.place)} />
+          ))}
+        </>
       )}
     </AppFrameSidebar>
   )
 }
 
+/** Settings' mark as the foot's button draws it: a dot with its words. */
+function indicatorOf(mark: NavMarkProp | undefined): IndicatorProp | undefined {
+  if (mark === undefined || typeof mark === "number") return mark ? { kind: "unread", count: mark } : undefined
+  if ("count" in mark) return { kind: mark.tone === "needs-you" ? "attention" : "unread", count: mark.count, said: mark.label }
+  if ("square" in mark) return { kind: mark.tone === "needs-you" ? "attention" : "unread", said: mark.label }
+  return undefined
+}
+
 /**
- * The desktop's top line: the breadcrumb as links (brief 3.2), with what
- * the open screen added through `useCrumb`. At medium width a pushed
- * detail's back button takes its leading slot; the frame does that.
+ * The foot's one line: the idle lock's last seconds with the way to stay,
+ * then the work that runs, then how the vault is kept. A screen's own line
+ * stays on the status line of the screens that still have one.
  */
-function StatusLine({ surface, children }: { surface: Surface; children?: ReactNode }) {
+function useFootStatus(kept: string | null): SidebarFootProps["status"] {
+  const row = useStatusRow()
+  const stay = useStay()
+  if (row?.kind === "idle") return { icon: "locked", text: `Locking in ${countdown(row.left)} · Stay unlocked`, onClick: stay }
+  if (row?.kind === "work") return { icon: "renew", text: WORK_WORDS[row.work].line }
+  return kept ? { icon: "checkmark", text: kept } : undefined
+}
+
+/**
+ * The top line of the screens whose approved board isn't built yet, and of
+ * every screen beside the rail: the breadcrumb as links, with what the open
+ * screen added through `useCrumb`. At medium width a pushed detail's back
+ * button takes its leading slot; the frame does that. The lists beside the
+ * whole sidebar have their own bar instead (D1054), and the sidebar's foot
+ * says what runs.
+ */
+function StatusLine({ surface, collapsed, children }: { surface: Surface; collapsed: boolean; children?: ReactNode }) {
   const { nav, go } = usePlaces()
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
+  const groups = useSidebarGroups(collapsed)
+  if (groups && nav.area === "vault") return null
   const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
-  return <AppFrameStatusLine crumbs={crumbs}>{children}</AppFrameStatusLine>
+  return (
+    <AppFrameStatusLine crumbs={crumbs} className="h-12 ps-8 pe-6 pt-0">
+      {children}
+    </AppFrameStatusLine>
+  )
 }
 
 /** The control the frame drew that a layer stands by: the sidebar's primary (full width, or the rail's icon), found, not held. */

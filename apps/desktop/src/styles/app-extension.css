@@ -106,6 +106,20 @@
   /* unicron's row skeleton (`Skeleton variant="row"`) is as tall as a row
      at the person's density: mapped once here, it follows compact too. */
   --c-skeleton-row-height: var(--c-row-height);
+
+  /* The list column beside the open item, as the approved boards draw it:
+     320, in place of unicron's 432 (D1054). */
+  --c-app-frame-list: calc(var(--spacing) * 80);
+  --c-app-frame-list-compact: calc(var(--spacing) * 80);
+}
+
+/* The edge-to-edge sidebar leaves the frame no gutter, and unicron's
+   SettingsFrame adds none for it (a gap noted in docs/plan/94). */
+[data-flush] [data-slot="settings-frame"] > [data-slot="app-frame-list"] {
+  margin-inline-start: calc(var(--spacing) * 4);
+}
+[data-flush] [data-slot="settings-frame"] > [data-slot="app-frame-list"]:not(:has(+ [data-column][data-shown])) {
+  margin-inline-end: calc(var(--spacing) * 4);
 }
 
 :root[data-density="compact"] {

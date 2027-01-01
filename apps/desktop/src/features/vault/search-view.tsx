@@ -17,7 +17,7 @@ import { count, countName } from "@/lib/format"
 
 import { DetailPane } from "./detail-pane"
 import { ItemRow } from "./item-row"
-import { VIEW_LABELS, rowWords, rowsIn, searchRows, sortRows } from "./list-model"
+import { VIEW_LABELS, rowLine, rowsIn, searchRows, sortRows } from "./list-model"
 import { clearTyped, onSearchWith, openedFrom, typedWords } from "./search-words"
 
 interface SearchViewProps {
@@ -176,7 +176,7 @@ export function SearchView({ rows, selected, onSelect, onChanged, onNotice }: Se
           selected={selected === r.id}
           onSelect={onSelect}
           highlight={mark}
-          words={rowWords(r, { view: "all", vaults, oneVault })}
+          line={rowLine(r, { view: "all", vaults, oneVault, query: mark })}
           swipe={swipe}
           actions={
             rowMenuOffers(r) ? (

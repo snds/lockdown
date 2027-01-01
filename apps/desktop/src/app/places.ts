@@ -93,10 +93,10 @@ export const ASIDE_VIEWS: readonly ListView[] = ["archived", "deleted"]
 export const HEALTH_VIEWS: readonly ListView[] = ["expiring", "attention"]
 
 const VIEW_ICONS: Partial<Record<ListView, IconName>> = {
-  all: "folder",
+  all: "grid",
   favourites: "star",
-  login: "password",
-  passkeys: "locked",
+  login: "key",
+  passkeys: "fingerprint-recognition",
   codes: "timer",
   card: "wallet",
   note: "document",
@@ -153,9 +153,9 @@ export const PLACES: readonly Place[] = [
   ...MAIN_VIEWS.map((v) => view(v, "items")),
   ...MORE_VIEWS.map((v) => view(v, "more")),
   ...ASIDE_VIEWS.map((v) => view(v, "aside")),
-  { id: "health", label: "Health", icon: "checkmark--outline", group: "tools", surfaces: BOTH, crumbs: ["Tools", "Health"], nav: { area: "security", view: "all" } },
+  { id: "health", label: "Health", icon: "security", group: "tools", surfaces: BOTH, crumbs: ["Tools", "Health"], nav: { area: "security", view: "all" } },
   ...HEALTH_VIEWS.map((v) => view(v, "health")),
-  { id: "sharing", label: "Sharing", icon: "share", group: "sharing", surfaces: BOTH, crumbs: ["Vaults", "Sharing"], nav: { area: "sharing", view: "all" } },
+  { id: "sharing", label: "Sharing", icon: "user--multiple", group: "sharing", surfaces: BOTH, crumbs: ["Vaults", "Sharing"], nav: { area: "sharing", view: "all" } },
   ...SHARING_TABS.map(
     ([tab, label, icon, surfaces]): Place => ({ id: `sharing-${tab}`, label, icon, group: "sharing", surfaces, crumbs: ["Vaults", "Sharing", label], nav: { area: "sharing", view: "all", tab } }),
   ),
@@ -280,7 +280,7 @@ export function sectionOf(nav: Nav): Section | null {
 export const SECTIONS_BAR: ReadonlyArray<{ id: Section; label: string; icon: IconName; place: string }> = [
   { id: "items", label: "Items", icon: "password", place: "all" },
   { id: "codes", label: "Codes", icon: "timer", place: "codes" },
-  { id: "health", label: "Health", icon: "checkmark--outline", place: "health" },
+  { id: "health", label: "Health", icon: "security", place: "health" },
 ]
 
 /** One part of the breadcrumb: its words, and the place it leads back to (none for the last). */

@@ -49,13 +49,13 @@ interface OrganizationNavProps {
   onPicked?: () => void
 }
 
-/** A vault's glyph, as drawn: yours alone, or shared. */
-const vaultIcon = (v: VaultView): IconName => (v.sharing ? "user--multiple" : "user--avatar")
+/** A vault's glyph: shared, or yours alone (a folder in the sidebar, as the Vault board draws it). The board's word "Shared" at the row's end has no slot in Unicron's NavItem: a gap. */
+const vaultIcon = (v: VaultView, sidebar: boolean): IconName => (v.sharing ? "user--multiple" : sidebar ? "folder" : "user--avatar")
 
 /**
  * The vaults, their folders and the tags (brief V2; X1 for the sidebar).
  * Each vault opens its folder tree in place; Tags is one more row with the
- * tag tree inside (`work/clients` under `work`); Sharing is the last row.
+ * tag tree inside (`work/clients` under `work`). Sharing is the switcher's last row.
  * A row narrows the list to it. Every vault, folder and tag row has a ⋯
  * that opens its menu: a menu beside the sidebar and in the medium width's
  * popover, a sheet over the Switch vault sheet on a phone. The Menu key,
@@ -209,10 +209,10 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
     setOpened((set) => flip(set, open))
     setClosed((set) => flip(set, !open))
   }
-  const count = (n: number | undefined): NavMarkProp | undefined => (n ? { count: n, label: countName(n, "item") } : undefined)
-  const sharedVaults = vaults.filter((v) => v.sharing && v.sharing.kind !== "received")
   const switcher = variant === "switcher"
-
+  // Counts are the switcher's; the sidebar's rows say only their names (D1054).
+  const count = (n: number | undefined): NavMarkProp | undefined => (n && switcher ? { count: n, label: countName(n, "item") } : undefined)
+  const sharedVaults = vaults.filter((v) => v.sharing && v.sharing.kind !== "received")
   const vaultMenu = (v: VaultView) => {
     const offers = vaultMenuOffers(v, sharing)
     return (page: MenuPage, toPage: (p: MenuPage) => void, close: () => void) =>
@@ -331,7 +331,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
             <OrgEntry
               key={v.id}
               label={v.name}
-              icon={vaultIcon(v)}
+              icon={vaultIcon(v, !switcher)}
               description={v.sharing && !v.sharing.owned && v.sharing.owner ? v.sharing.owner : undefined}
               mark={count(counts.byVault.get(v.id))}
               current={current === vaultPlace(v.id)}
@@ -386,9 +386,6 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
             />,
           ),
         )}
-      {sharing && !switcher && (
-        <NavItem label="Sharing" icon="share" current={current === "sharing"} mark={sharingMark > 0 ? { count: sharingMark, tone: "needs-you" } : undefined} onClick={() => goPlace("sharing")} />
-      )}
     </>
   )
   const failure = failed ? <Banner tone="critical" size="compact" title={failed} onDismiss={() => setFailed(null)} /> : null
@@ -405,7 +402,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
         </>
       ) : (
         <>
-          <NavSection title="Vaults" count={vaults.length} tree action={<IconButton label="New vault" icon="add" size="icon-sm" variant="ghost" onClick={newVault} />}>
+          <NavSection title="Vaults" tree action={<IconButton label="New vault" icon="add" size="icon-sm" variant="ghost" onClick={newVault} />}>
             <InNavTree.Provider value={true}>{tree}</InNavTree.Provider>
           </NavSection>
           {failure}

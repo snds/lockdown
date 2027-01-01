@@ -4,7 +4,7 @@ import { Spinner, Tabs, TabsList, TabsTrigger, Toaster, TooltipProvider, toast }
 
 import { MessageBoardProvider, criticalBanner, firstCritical, useNews, type CriticalSources } from "@/app/banners"
 import { GateProvider, useGate } from "@/app/gate"
-import { useIdleCountdown, useLockWatch } from "@/app/lock-watch"
+import { lockWords, useIdleCountdown, useLockWatch } from "@/app/lock-watch"
 import { notify, savedWords } from "@/app/notify"
 import { StatusProvider, clockWords, useLiveWork, type LiveStatus, type StatusFact } from "@/app/status"
 import { LockedProvider } from "@/app/locked"
@@ -353,6 +353,9 @@ function WebRoot({ session, server, link, clipboard }: WebRootProps) {
           onNavigate={setNav}
           rows={rows}
           onLock={lockNow}
+          account={web.login ?? undefined}
+          locks={lock ? (lockWords(lock) ?? undefined) : undefined}
+          kept={syncedLine?.text}
           toFix={toFix}
           onNotice={notice}
           onRefresh={sync}

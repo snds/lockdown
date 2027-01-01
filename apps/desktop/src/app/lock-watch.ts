@@ -20,6 +20,15 @@ export function idleLockIn(state: LockState): number | null {
   return left <= WARN_BEFORE_S ? Math.max(0, left) : null
 }
 
+/** When the vault locks itself, for the sidebar's foot: "Locks in 4 min". Null where nothing but the person locks it. */
+export function lockWords(state: LockState): string | null {
+  if (state.locked || state.idle_timeout_secs === null) return null
+  const left = Math.max(0, state.idle_timeout_secs - state.idle_secs)
+  if (left < 60) return "Locks in under a minute"
+  const minutes = Math.ceil(left / 60)
+  return minutes < 60 ? `Locks in ${minutes} min` : `Locks in ${Math.round(minutes / 60)} hr`
+}
+
 /**
  * The shell never decides a lock; it reports what it sees. Visibility
  * changes go to the core's hidden-window timer, keyboard and pointer

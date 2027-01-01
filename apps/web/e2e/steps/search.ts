@@ -2,8 +2,11 @@
 
 import type { Locator, Page } from "@playwright/test"
 
-/** The list's search field. */
-export const search = (page: Page): Locator => page.getByRole("searchbox", { name: "Search" })
+/** Opens Search with its key and hands back its field. */
+export async function search(page: Page): Promise<Locator> {
+  await page.keyboard.press("/")
+  return page.getByRole("searchbox", { name: /^Search/ })
+}
 
 /** Opens quick access with its key and hands back its field. */
 export async function openPalette(page: Page): Promise<Locator> {

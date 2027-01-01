@@ -202,7 +202,7 @@ function ways(user: UserEvent, width: Width) {
   }
   const moreRow = async (label: string) => {
     if (width === "expanded") {
-      const more = within(sidebar()).getByRole("treeitem", { name: "More" })
+      const more = within(sidebar()).getByRole("treeitem", { name: /more kinds$/ })
       if (more.getAttribute("aria-expanded") === "false") await press(user, more)
       await side(starts(label))
       return
@@ -268,7 +268,7 @@ describe.each(SIZES)("every place, by keyboard, at the %s width (%i px)", (width
     render(<Harness />)
     const go = ways(user, width)
     expect(where()).toBe("all")
-    expectCurrent(itemsRow(/^All items, 21 items$/))
+    expectCurrent(itemsRow(/^All items$/))
     for (const v of MAIN_VIEWS) {
       if (v === "codes") {
         await go.section("Codes")
@@ -388,31 +388,25 @@ describe("the sidebar (brief 3.2)", () => {
     setWindow(1440, 900)
   })
 
-  it("keeps its name, its groups with their counts, Search with its key, and Settings beside Lock at the foot", async () => {
-    const onLock = vi.fn()
-    const user = userEvent.setup()
-    render(<Harness onLock={onLock} />)
+  it("holds Search, the places, the kinds and the vaults without counts, and Settings at the foot; no Lock button (D1054)", () => {
+    render(<Harness />)
     const nav = within(sidebar())
     expect(nav.getByRole("button", { name: "New item" })).toBeInTheDocument()
     expect(nav.getByRole("button", { name: "Search" })).toHaveAttribute("aria-keyshortcuts", "/")
-    // ITEMS // NN TYPES: the kinds that hold an item that is neither archived nor deleted.
-    expect(nav.getByRole("tree", { name: "Items · 18 types" })).toBeInTheDocument()
-    expect(nav.getByRole("tree", { name: /^Vaults, 2$/ })).toBeInTheDocument()
-    expect(nav.getByRole("group", { name: "Tools" })).toBeInTheDocument()
-    // A count is said as the number and its noun, and written in two digits.
-    const all = nav.getByRole("treeitem", { name: "All items, 21 items" })
-    expect(all).toHaveTextContent("21")
-    expect(nav.getByRole("treeitem", { name: "Favorites, 1 item" })).toHaveTextContent("1")
+    expect(nav.getByRole("tree", { name: "Kinds" })).toBeInTheDocument()
+    expect(nav.getByRole("tree", { name: /^Vaults/ })).toBeInTheDocument()
+    expect(nav.getByRole("button", { name: "All items" })).not.toHaveTextContent(/\d/)
+    // Only Health counts, and Sharing says when someone waits.
     expect(nav.getByRole("button", { name: "Health, 3 to fix" })).toHaveTextContent("3")
-    expect(nav.getByRole("treeitem", { name: "Sharing, 1 waiting on you" })).toBeInTheDocument()
-    await press(user, nav.getByRole("button", { name: "Lock" }))
-    expect(onLock).toHaveBeenCalledTimes(1)
+    expect(nav.getByRole("button", { name: "Sharing, 1 waiting on you" })).toBeInTheDocument()
+    expect(nav.getByRole("button", { name: starts("Settings") })).toBeInTheDocument()
+    expect(nav.queryByRole("button", { name: "Lock" })).toBeNull()
   })
 
   it("opens More in place, remembers it on this device, and keeps it open while the place showing is inside it", async () => {
     const user = userEvent.setup()
     const first = render(<Harness />)
-    const more = () => within(sidebar()).getByRole("treeitem", { name: "More" })
+    const more = () => within(sidebar()).getByRole("treeitem", { name: /more kinds$/ })
     expect(more()).toHaveAttribute("aria-expanded", "false")
     expect(within(sidebar()).queryByRole("treeitem", { name: starts("Archived") })).toBeNull()
     // The tree's keys (C4): Right opens, Down moves in, Left closes.
@@ -456,13 +450,16 @@ describe("the sidebar (brief 3.2)", () => {
     const user = userEvent.setup()
     render(<Harness />)
     const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" }))
-    expect(crumbs().getByText("All")).toHaveAttribute("aria-current", "page")
+    // The list names itself, so the vault has no line over it (D1054).
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull()
     await press(user, within(sidebar()).getByRole("button", { name: starts("Health") }))
     // The screen named its deeper place through useCrumb.
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Tools / Health / Ticketmaster")
     expect(crumbs().getByText("Ticketmaster")).toHaveAttribute("aria-current", "page")
     await press(user, within(sidebar()).getByRole("treeitem", { name: starts("Personal") }))
     await press(user, within(sidebar()).getByRole("treeitem", { name: starts("Finance") }))
+    // With the sidebar folded away the way back shows.
+    await user.keyboard("{Meta>}\\{/Meta}")
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Vaults / Personal / Finance")
     await press(user, crumbs().getByRole("button", { name: "Personal" }))
     expect(where()).toBe(vaultPlace("v1"))
