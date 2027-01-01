@@ -106,6 +106,33 @@
   /* unicron's row skeleton (`Skeleton variant="row"`) is as tall as a row
      at the person's density: mapped once here, it follows compact too. */
   --c-skeleton-row-height: var(--c-row-height);
+
+  /* The list column beside the open item, as the approved boards draw it:
+     320, in place of unicron's 432 (D1054). */
+  --c-app-frame-list: calc(var(--spacing) * 80);
+  --c-app-frame-list-compact: calc(var(--spacing) * 80);
+}
+
+/* Mono is for secrets and codes (Sean, the approved canvas): a Field Row's
+   plain value is set like any other text. unicron sets it in mono (a gap
+   noted in docs/plan/94); a code in a row asks for mono itself. */
+[data-slot="field-row-value-line"] {
+  font-family: var(--type-ui-family);
+  font-size: var(--type-ui-size);
+}
+
+/* An open item's bar runs edge to edge, so its column keeps no gutter: what is under the bar holds its own. */
+[data-slot="app-frame-detail"]:has(> [data-detail-bar]) {
+  padding-inline-start: 0;
+}
+
+/* The edge-to-edge sidebar leaves the frame no gutter, and unicron's
+   SettingsFrame adds none for it (a gap noted in docs/plan/94). */
+[data-flush] [data-slot="settings-frame"] > [data-slot="app-frame-list"] {
+  margin-inline-start: calc(var(--spacing) * 4);
+}
+[data-flush] [data-slot="settings-frame"] > [data-slot="app-frame-list"]:not(:has(+ [data-column][data-shown])) {
+  margin-inline-end: calc(var(--spacing) * 4);
 }
 
 :root[data-density="compact"] {

@@ -4,18 +4,17 @@ import type { Finding } from "@/core/types"
 import { count } from "@/lib/format"
 
 import {
+  DEFAULT_GROUP,
   baseTitle,
   buildList,
   conflictPair,
   countViews,
-  defaultGroup,
   findingWords,
   groupFor,
   groupRows,
   letterOf,
-  methodWords,
-  monoLine,
-  rowWords,
+  rowLine,
+  rowNeeds,
   rowsIn,
   scopeChips,
   sortRows,
@@ -124,14 +123,13 @@ describe("letter groups and the sort and group menu (brief V1, D780)", () => {
     expect(letterOf("")).toBe("#")
   })
 
-  it("offers letters only in A to Z order, and starts each device on its drawn grouping", () => {
+  it("offers letters only in A to Z order, and starts as one flat list", () => {
     expect(groupFor("title", "letter")).toBe("letter")
     expect(groupFor("changed", "letter")).toBe("none")
     expect(groupFor("used", "kind")).toBe("kind")
     // With another sort, the letter grouping falls to one list rather than letters out of order.
     expect(buildList(rows, "all", "", "changed", "letter")).toHaveLength(1)
-    expect(defaultGroup(false)).toBe("letter")
-    expect(defaultGroup(true)).toBe("none")
+    expect(DEFAULT_GROUP).toBe("none")
   })
 
   it("sorts by recent use on this device, newest first, never-used last in title order", () => {
@@ -156,52 +154,57 @@ describe("kind views and a scope's chips (brief X1, V1)", () => {
   })
 })
 
-describe("what a row says (brief V1)", () => {
-  const login = row({ id: "s", title: "Steam", kind: "login", site: "https://store.steam.example/login", methods: ["password", "passkey", "code"], vault_id: "v1" })
+describe("what a row says (D1054)", () => {
+  const login = row({ id: "s", title: "Steam", kind: "login", site: "https://store.steam.example/login", username: "snds", methods: ["password", "passkey", "code"], vault_id: "v1" })
+  const all = { view: "all" } as const
 
-  it("says a login's ways in as the frames do", () => {
-    expect(methodWords(login)).toBe("Passkey + code")
-    expect(methodWords({ ...login, methods: ["passkey"] })).toBe("Passkey")
-    expect(methodWords({ ...login, methods: ["password"] })).toBe("Login")
-    expect(methodWords({ ...login, methods: ["password", "code"] })).toBe("Login + code")
-    expect(methodWords({ ...login, methods: [] })).toBe("Login")
+  it("says who signs in and the other ways in", () => {
+    expect(rowLine(login, all)).toBe("snds · passkey · code")
+    expect(rowLine({ ...login, methods: ["password"] }, all)).toBe("snds")
+    // Found by its site, it says the site.
+    expect(rowLine(login, { view: "all", query: "steam" })).toBe("store.steam.example · passkey · code")
+    // With no username, the site; with neither, the kind.
+    expect(rowLine({ ...login, username: "", methods: ["passkey"] }, all)).toBe("store.steam.example · passkey")
+    expect(rowLine({ ...login, username: "", site: "", methods: [] }, all)).toBe("Login")
   })
 
-  it("puts the site, a note's edit, or the template's plain field on the mono line, and nothing for a crown jewel (D113)", () => {
-    expect(monoLine(login)).toBe("store.steam.example")
+  it("says a note's edit, or the template's plain field, and only Protected for a protected item (D113)", () => {
     const now = new Date(2026, 10, 15, 12).getTime() / 1000
     const edited = new Date(2026, 10, 8, 9).getTime() / 1000
-    expect(monoLine(row({ id: "n", title: "Door", kind: "note", edited_at: edited }), now)).toBe("edited NOV 08")
-    expect(monoLine(row({ id: "w", title: "Home", kind: "wi-fi", subtitle: "Rivera-Home" }))).toBe("Rivera-Home")
-    expect(monoLine(row({ id: "j", title: "Cold wallet", kind: "crypto-wallet", crown_jewel: true, subtitle: "" }))).toBe("")
+    expect(rowLine(row({ id: "n", title: "Door", kind: "note", edited_at: edited }), all, now)).toBe("Edited Nov 8")
+    expect(rowLine(row({ id: "w", title: "Home", kind: "wi-fi", subtitle: "Rivera-Home" }), all)).toBe("Rivera-Home")
+    expect(rowLine(row({ id: "c", title: "Everyday", kind: "card" }), all)).toBe("Card")
+    expect(rowLine({ ...login, crown_jewel: true }, all)).toBe("Protected")
   })
 
-  it("names the kind, or the vault in a kind view across vaults, then the state words", () => {
+  it("adds the vault in a kind view across vaults, then the states the view doesn't name", () => {
     const vaults = [
       { id: "v1", name: "Personal", primary: true, items: 1, trash_days: 30, folders: [] },
       { id: "v2", name: "Family", primary: false, items: 1, trash_days: 7, folders: [] },
     ]
     const card = row({ id: "c", title: "Everyday", kind: "card", vault_id: "v2" })
-    expect(rowWords(card, { view: "all", vaults })).toBe("Card")
-    expect(rowWords(card, { view: "card", vaults })).toBe("Family")
+    expect(rowLine(card, { view: "all", vaults })).toBe("Card")
+    expect(rowLine(card, { view: "card", vaults })).toBe("Family")
+    expect(rowLine({ ...card, subtitle: "S Rivera" }, { view: "card", vaults })).toBe("S Rivera · Family")
     // Inside one vault the vault goes without saying.
-    expect(rowWords(card, { view: "card", vaults, oneVault: true })).toBe("Card")
-    expect(rowWords(login, { view: "all", vaults })).toBe("Passkey + code")
-    expect(rowWords({ ...login, conflict_copy: true, access: "view" }, { view: "all" })).toBe("Passkey + code · conflict · shared")
-    expect(rowWords({ ...card, state: "archived" }, { view: "favourites" })).toBe("Card · archived")
+    expect(rowLine(card, { view: "card", vaults, oneVault: true })).toBe("Card")
+    expect(rowLine({ ...login, access: "view" }, all)).toBe("snds · passkey · code · shared")
+    expect(rowLine({ ...card, state: "archived" }, { view: "favourites" })).toBe("Card · archived")
     // A state the view already names is said once.
-    expect(rowWords({ ...card, state: "archived" }, { view: "archived" })).toBe("Card")
-    expect(rowWords({ ...card, state: "trashed" }, { view: "deleted" })).toBe("Card")
+    expect(rowLine({ ...card, state: "archived" }, { view: "archived" })).toBe("Card")
+    expect(rowLine({ ...card, state: "trashed" }, { view: "deleted" })).toBe("Card")
   })
 
-  it("adds the worst finding of the cached report, and none that was dismissed", () => {
+  it("needs the person for two versions, or the worst finding of the cached report, and none that was dismissed", () => {
     const f = (kind: Finding["kind"], item: string, dismissed = false) => ({ kind, item_id: item, dismissed: dismissed ? { at: 1 } : null }) as unknown as Finding
     const words = findingWords([f("weak", "s"), f("breached", "s"), f("reused", "x"), f("weak", "y", true), f("missing_2fa", "z")])
-    expect(words.get("s")).toBe("breached")
-    expect(words.get("x")).toBe("reused")
+    expect(words.get("s")).toBe("breached password")
+    expect(words.get("x")).toBe("reused password")
     expect(words.has("y")).toBe(false)
     expect(words.has("z")).toBe(false)
-    expect(rowWords(login, { view: "all", findings: words })).toBe("Passkey + code · breached")
+    expect(rowNeeds(login, words)).toBe("breached password")
+    expect(rowNeeds({ ...login, conflict_copy: true }, words)).toBe("two versions")
+    expect(rowNeeds(login)).toBeNull()
     expect(findingWords(null).size).toBe(0)
   })
 })

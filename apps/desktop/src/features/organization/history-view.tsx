@@ -6,7 +6,7 @@ import { SecretField } from "@unicron/ui/security/secret-field"
 import { useGate } from "@/app/gate"
 import { describeError, useClient } from "@/core/client"
 import type { ItemDetail, VersionView } from "@/core/types"
-import { countName, fullDate } from "@/lib/format"
+import { countName, fullDateTime } from "@/lib/format"
 
 interface HistoryViewProps {
   /** The item, or `null` when closed. */
@@ -19,11 +19,9 @@ interface HistoryViewProps {
   onRestored: (notice: string) => void
 }
 
-const two = (n: number) => String(n).padStart(2, "0")
-/** When a version was saved, as the brief writes it: `2026.11.08 14:02`, local time. */
+/** When a version was saved, as its row writes it: `Nov 8, 14:02`, local time. */
 function savedAt(secs: number): string {
-  const d = new Date(secs * 1000)
-  return `${fullDate(secs)} ${two(d.getHours())}:${two(d.getMinutes())}`
+  return fullDateTime(secs)
 }
 
 /**

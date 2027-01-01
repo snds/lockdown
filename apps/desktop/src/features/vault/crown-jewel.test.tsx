@@ -135,31 +135,31 @@ describe("the crown-jewel treatment on this host (D98, D101)", () => {
     expect(screen.queryByText(/your account password confirms/)).not.toBeInTheDocument()
   })
 
-  it("while the gate asks, Show large type in the field's row is disabled, as the field's own buttons are (design review R4)", async () => {
+  it("while the gate asks, the field's ⋯, which holds Show large type, can't be reached, as the field's own buttons are (design review R4)", async () => {
     const { client } = crownJewelClient()
     render(
       <ClientProvider value={client}>
         <GateProvider>
           <ItemCrownJewel title="Ledger">
-            <ItemField itemId="i1" field={field} largeType="Recovery phrase · Ledger" largeTypeAction onNotice={() => {}} />
+            <ItemField itemId="i1" field={field} largeType="Recovery phrase · Ledger" onNotice={() => {}} />
           </ItemCrownJewel>
         </GateProvider>
       </ClientProvider>,
     )
     const user = userEvent.setup()
-    const large = () => screen.getByRole("button", { name: "Show large type", hidden: true })
-    expect(large()).toBeEnabled()
+    const more = () => screen.getByRole("button", { name: "More actions for Recovery phrase", hidden: true })
+    expect(more()).toBeEnabled()
     await user.click(await screen.findByRole("button", { name: "Show Recovery phrase" }))
     await screen.findByRole("dialog")
-    // unicron dims the whole row while the field's reveal and copy are off; the
-    // action Lockdown put in it is off too, so nothing dimmed is pressable.
+    // The field's reveal is off, and its ⋯ is behind the question.
     await waitFor(() => expect(screen.getByRole("button", { name: /Recovery phrase/, hidden: true, pressed: false })).toBeDisabled())
-    expect(large()).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "More actions for Recovery phrase" })).not.toBeInTheDocument()
     // The gate arms its buttons after a moment, Cancel too.
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled())
     await user.click(screen.getByRole("button", { name: "Cancel" }))
-    await waitFor(() => expect(large()).toBeEnabled())
+    expect(await screen.findByRole("button", { name: "More actions for Recovery phrase" })).toBeEnabled()
   })
+
   it("a crown jewel's large type asks it's you first, then shows the value in the viewer (brief I9)", async () => {
     const { client, reveal } = crownJewelClient()
     render(

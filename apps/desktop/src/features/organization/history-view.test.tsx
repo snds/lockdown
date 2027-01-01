@@ -49,7 +49,7 @@ describe("an item's history (brief I6)", () => {
     const rows = within(within(dialog).getByRole("list", { name: "Versions" })).getAllByRole("listitem")
     expect(rows.map((r) => within(r).getByText(/^Version \d$/).textContent)).toEqual(["Version 3", "Version 2", "Version 1"])
     expect(rows[0]).toHaveTextContent("Current")
-    expect(rows[1]).toHaveTextContent(/2026\.11\.04 \d\d:\d\d · Pixel/)
+    expect(rows[1]).toHaveTextContent(/Nov 4(, 2026)?, \d\d:\d\d · Pixel/)
     expect(rows[1]).toHaveTextContent("Changed: Password, Website")
     // The current version is not restored onto itself; a version deleted for good has no actions.
     expect(within(rows[0]!).queryByRole("button", { name: /^Restore/ })).not.toBeInTheDocument()

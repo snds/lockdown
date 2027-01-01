@@ -1,5 +1,5 @@
 import type { Control, CopyTarget, FieldTemplateView, FieldView, ItemDetail, TemplateView } from "@/core/types"
-import { rowDate } from "@/lib/format"
+import { dayWithYear, shortDate } from "@/lib/format"
 
 const isCustom = (f: FieldView) => f.field_id.startsWith("custom.")
 
@@ -60,11 +60,11 @@ export function hostOf(url: string): string {
   }
 }
 
-/** A date or a month as the frames write one: `2029.08.14`, `08/29`. Anything else as typed. */
+/** A date or a month in words: `Aug 14, 2029`, `08/29`. Anything else as typed. */
 export function dateWords(raw: string, control: Control | undefined): string {
   const t = raw.trim()
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
-  if (day) return `${day[1]}.${day[2]}.${day[3]}`
+  if (day) return dayWithYear(Number(day[1]), Number(day[2]), Number(day[3]))
   const month = /^(\d{4})-(\d{2})$/.exec(t)
   if (month && control === "month") return `${month[2]}/${month[1]!.slice(2)}`
   return t
@@ -112,46 +112,39 @@ const TELLS: Record<string, string> = {
 
 /** What the overline knows besides the item: the parts the detail loads beside it. */
 export interface OverlineFacts {
-  passkeys: boolean
-  codes: boolean
-  /** The code's kind, for a one-time code item (`CODE // STEAM`). */
+  /** The vault it is in. */
+  vault?: string
+  /** The code's kind, for a one-time code item (`Code · Steam`). */
   code?: { variant: "totp" | "hotp" | "steam"; digits: number } | null
   /** The list says this is the second copy of a conflict (D58). */
   conflict?: boolean
-  /** Seconds now, for a note's `EDITED NOV 08`. */
+  /** Seconds now, for `Edited Nov 8`. */
   now?: number
 }
 
 /**
- * The detail's overline (brief I1 #1): the kind, then what tells this one
- * apart (a login's methods, a variant, a brand), then the state words.
- * Typed in sentence case; the overline role sets the capitals.
+ * The line under an open item's title (the Vault board, D1056): the kind,
+ * what tells this one apart (a variant, a brand), its vault, the state words,
+ * and when it was edited: `Login · Personal · Edited Nov 8`. How a login signs
+ * in is not here: its rows say that.
  */
-export function overlineOf(item: ItemDetail, template: TemplateView | null, facts: OverlineFacts): string {
+export function aboutLine(item: ItemDetail, template: TemplateView | null, facts: OverlineFacts): string {
   const value = (id: string) => item.fields.find((f) => f.field_id === id && !f.hidden)?.value?.trim() || ""
   const own = template?.id?.startsWith("user:")
   const parts: string[] = [own && template ? template.name : (KIND_WORDS[item.kind] ?? template?.name ?? item.kind)]
   if (!own && template?.variant) parts.push(template.variant)
-  if (item.kind === "login") {
-    const hasPassword = item.fields.some((f) => f.field_id === "pw")
-    const methods = [facts.passkeys && "passkey", facts.codes && "code"].filter(Boolean) as string[]
-    if (methods.length) parts.push(methods.join(" + "))
-    if (!hasPassword && methods.length) parts.push("no password")
-  } else if (item.kind === "passkey") {
-    parts.push("no password")
-  } else if (item.kind === "code" && facts.code) {
+  if (item.kind === "code" && facts.code) {
     parts.push(facts.code.variant === "steam" ? "Steam" : facts.code.variant === "hotp" ? "counter" : `${facts.code.digits} digits`)
-  } else if (item.kind === "note") {
-    parts.push(`edited ${rowDate(item.edited_at, facts.now)}`)
   } else if (TELLS[item.kind]) {
     const tell = value(TELLS[item.kind]!)
     if (tell) parts.push(tell)
   }
-  if (item.crown_jewel) parts.push("crown jewel")
+  if (facts.vault) parts.push(facts.vault)
   if (item.access) parts.push("shared with you", item.access === "fill-only" ? "fill only" : item.access)
   if (item.state === "archived") parts.push("archived")
   if (item.state === "trashed") parts.push("recently deleted")
   if (facts.conflict) parts.push("conflict copy")
+  parts.push(`Edited ${shortDate(item.edited_at, facts.now)}`)
   return parts.join(" · ")
 }
 

@@ -16,7 +16,7 @@ export interface Shortcut {
   note?: string
 }
 
-export type ShortcutId = "quick-access" | "quick-window" | "fill" | "search" | "settings" | "sidebar" | "keys" | "move" | "row-menu" | "escape"
+export type ShortcutId = "quick-access" | "quick-window" | "fill" | "search" | "settings" | "lock" | "sidebar" | "keys" | "move" | "row-menu" | "escape"
 
 /** The system-wide shortcut, as the core reports it; `null` where this build has no quick-access window (the web vault). */
 export interface QuickWindowKey {
@@ -68,6 +68,7 @@ export function shortcuts({ mac, quickWindow }: { mac: boolean; quickWindow: Qui
     { id: "fill", keys: [modShift("L")], does: "Fill in the browser, with the extension" },
     { id: "search", keys: ["/"], does: "Search" },
     { id: "settings", keys: [mod(",")], does: "Settings" },
+    { id: "lock", keys: [modShift("L")], does: "Lock Lockdown, from its own window" },
     { id: "sidebar", keys: [mod("\\")], does: "Collapse or show the sidebar" },
     { id: "keys", keys: ["?"], does: "This list" },
     { id: "move", keys: ["↑ ↓", mac ? "↵" : "Enter"], does: "Move in a list; open the row" },
@@ -87,12 +88,13 @@ interface AppKeys {
   search: () => void
   settings: () => void
   keys: () => void
+  lock: () => void
 }
 
 /**
  * The shell's keys, from anywhere but a field or an open layer
  * (cross-app decisions §6, brief X6): `/` Search, ⌘, (Ctrl+,) Settings,
- * `?` the keys list. ⌘\ is the sidebar's own (unicron's `AppFrameSidebar`),
+ * `?` the keys list; and ⌘⇧L locks, from anywhere at all. ⌘\ is the sidebar's own (unicron's `AppFrameSidebar`),
  * ⌘K the quick-access palette's.
  */
 export function useAppKeys(actions: AppKeys): void {
@@ -100,7 +102,14 @@ export function useAppKeys(actions: AppKeys): void {
   latest.current = actions
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || inLayer(e.target)) return
+      if (e.defaultPrevented || e.altKey) return
+      // Lock works from anywhere, a field or an open dialog included: it only ever makes things safer.
+      if (e.key.toLowerCase() === "l" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+        e.preventDefault()
+        latest.current.lock()
+        return
+      }
+      if (inLayer(e.target)) return
       const plain = !e.metaKey && !e.ctrlKey
       if (e.key === "/" && plain && !typing(e.target)) {
         e.preventDefault()

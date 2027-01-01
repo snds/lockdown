@@ -126,12 +126,13 @@ test("sign in as a new device, find, create, edit, find, lock, unlock and sign o
   await expect(edit).toBeHidden()
 
   // Find it, and only it.
-  const find = search(page)
+  const find = await search(page)
   await find.fill("work")
   await expect(row(page, /Example mail \(work\)/)).toBeVisible()
   await find.fill("nothing like this anywhere")
   await expect(rows(page, /Example mail/)).toHaveCount(0)
   await find.fill("")
+  await go(page, "all")
 
   // Lock: the keys go; the password opens it again.
   await lock(page)
@@ -147,10 +148,10 @@ test("sign in as a new device, find, create, edit, find, lock, unlock and sign o
   await expect(html).toHaveAttribute("data-theme", "lockdown")
   await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/)
   await expect(theme(page, "System")).toBeChecked()
-  // Graphite changes the whole page at once.
-  await theme(page, "Graphite").click()
+  // Dark changes the whole page at once.
+  await theme(page, "Dark").click()
   await expect(html).toHaveClass(/(^|\s)dark(\s|$)/)
-  await expect(theme(page, "Graphite")).toBeChecked()
+  await expect(theme(page, "Dark")).toBeChecked()
 
   // Sign out: the edit reaches the server first, then the tab forgets it all.
   await go(page, "this-browser")

@@ -183,7 +183,7 @@ describe("Health", () => {
     expect(within(detail).getByText("Health · Weak password")).toBeInTheDocument()
     expect(within(detail).getByText("Easy-to-guess password")).toBeInTheDocument()
     expect(await within(detail).findByRole("button", { name: /show|reveal/i })).toBeInTheDocument()
-    expect(await within(detail).findByRole("group", { name: "Last changed" })).toHaveTextContent("2021.03.14")
+    expect(await within(detail).findByRole("group", { name: "Last changed" })).toHaveTextContent("Mar 14, 2021")
     expect(within(detail).getByRole("group", { name: "Also used on" })).toHaveTextContent("None")
     const steps = within(detail).getByRole("list", { name: "Steps" })
     expect(within(steps).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Change it.", "Choose Check now."])

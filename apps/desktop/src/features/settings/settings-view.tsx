@@ -31,7 +31,7 @@ import { SettingsPlaces } from "./settings-places"
 import { ThemeSetting, type ThemeChoice } from "./theme-setting"
 import { ThisDevice } from "./this-device"
 
-/** The Theme row's words for next-themes' own: Stone is its light, Graphite its dark. */
+/** The Theme row's words for next-themes' own: Light and Dark are its light and dark. */
 const THEME_OF: Record<ThemeChoice, string> = { system: "system", stone: "light", graphite: "dark" }
 
 interface SettingsViewProps {

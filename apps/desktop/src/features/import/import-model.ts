@@ -1,3 +1,4 @@
+import { fullDateTime } from "@/lib/format"
 import { isAppError } from "@/core/client"
 import type { ImportPreview, ImportReport } from "@/core/types"
 
@@ -73,15 +74,10 @@ export function doneLine(r: ImportReport): string {
   return parts.length ? `${parts.join(", ")}.` : "Nothing changed."
 }
 
-const two = (n: number) => String(n).padStart(2, "0")
+/** A backup's time as the folder's rows write it: `Nov 13, 09:00`, local. */
+export const madeAtWords = (secs: number): string => fullDateTime(secs)
 
-/** A backup's time as the overline and the folder's rows write it: `2026.11.13 09:00`, local. */
-export function madeAtWords(secs: number): string {
-  const d = new Date(secs * 1000)
-  return `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
-}
-
-/** A restore's overline: `Restore // 2026.11.13 09:00`, or `Restore` when the backup's time isn't known. */
+/** A restore's overline: `Restore · Nov 13, 09:00`, or `Restore` when the backup's time isn't known. */
 export function restoreOverline(madeAt?: number | null): string {
   return madeAt ? `Restore · ${madeAtWords(madeAt)}` : "Restore"
 }

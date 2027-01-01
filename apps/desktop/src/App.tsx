@@ -6,7 +6,7 @@ import { Toaster, TooltipProvider, toast } from "@unicron/ui"
 import { useUpdateWaiting } from "@/features/updates/update-waiting"
 import { MessageBoardProvider, criticalBanner, firstCritical, useNews, type CriticalSources } from "@/app/banners"
 import { GateProvider, useGate } from "@/app/gate"
-import { useIdleCountdown, useLockWatch } from "@/app/lock-watch"
+import { lockWords, useIdleCountdown, useLockWatch } from "@/app/lock-watch"
 import { notify, savedWords } from "@/app/notify"
 import { StatusProvider, useLiveWork, type LiveStatus, type StatusFact } from "@/app/status"
 import { LockedProvider } from "@/app/locked"
@@ -20,7 +20,7 @@ import { describeError, useClient } from "@/core/client"
 import type { ItemSummary, LockState, SecurityReport, Status, VaultView as VaultEntry } from "@/core/types"
 import { decodeAndWipe } from "@/core/secret-bytes"
 import { AccountDialog } from "@/features/account/account-dialog"
-import { useBackupTrouble } from "@/features/bridges/backup-indicator"
+import { keptWords, useBackups } from "@/features/bridges/backup-indicator"
 import { OncePage, type ShownPage } from "@/features/status/once-page"
 import { useUpdateMark } from "@/features/updates/restart-row"
 import { useExpiryReminder } from "@/features/organization/expiry"
@@ -292,8 +292,8 @@ function Root() {
     else if (n.kind === "sync_failed") setSyncError(n.message)
   })
 
-  const backup = useBackupTrouble(status !== null)
-  const sources: CriticalSources = { signIn: status?.account?.sign_in?.message ?? sessionEnded, split, sync: syncError, backup }
+  const backups = useBackups(status !== null)
+  const sources: CriticalSources = { signIn: status?.account?.sign_in?.message ?? sessionEnded, split, sync: syncError, backup: backups.trouble }
   // A revoked device can't sign in again (screens-7): its Banner still says why, and offers SEE STATUS, not SIGN IN.
   const revoked = status?.account?.sign_in?.reason === "revoked"
   const kind = firstCritical(sources)
@@ -373,6 +373,10 @@ function Root() {
         onNavigate={setNav}
         rows={rows}
         onLock={lockNow}
+        // A local account's name or a server's login; a vault with neither goes by this computer's name.
+        account={status.account?.login || status.device_name}
+        locks={lock ? (lockWords(lock) ?? undefined) : undefined}
+        kept={keptWords(backups, status.account)}
         toFix={toFix}
         sharingMark={shares ? sharingMark : 0}
         settingsMark={updateMark}

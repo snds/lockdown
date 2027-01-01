@@ -17,11 +17,13 @@ const shown = (name: string | RegExp) =>
     return r.width > 0 && r.height > 0 && (typeof name === "string" ? label === name : name.test(label))
   })
 
-/** Opens Details at the foot of the item (brief I4), unless it is open. */
+/** Opens the two folds at the foot of the item (D1056), this item's settings and its details, unless they are open. */
 export const openDetails = (): Step => ({
   run: async () => {
-    const toggle = Array.from(document.querySelectorAll<HTMLElement>("button[aria-expanded]")).find((b) => /^Details/.test(b.textContent?.trim() ?? ""))
-    if (toggle && toggle.getAttribute("aria-expanded") !== "true") await runSteps([{ click: /^Details/, role: "button" }])
+    for (const fold of [/^This item's settings/, /^Details/]) {
+      const toggle = Array.from(document.querySelectorAll<HTMLElement>("button[aria-expanded]")).find((b) => fold.test(b.textContent?.trim() ?? ""))
+      if (toggle && toggle.getAttribute("aria-expanded") !== "true") await runSteps([{ click: fold, role: "button" }])
+    }
   },
 })
 
@@ -39,15 +41,23 @@ const fromMenu = (row: string | RegExp): Step => ({
   },
 })
 
+/** An action with its own button over the item; on a phone it is a row of the ⋯. */
+const fromBar = (name: string, row: string): Step => ({
+  run: async () => {
+    if (shown(name)) await runSteps([{ click: name, role: "button" }])
+    else await runSteps([fromMenu(row)])
+  },
+})
+
 const ACTIONS = {
-  // Share… is a row of the item's ⋯ (brief 3.6); it opens the two ways to share in a small layer.
-  Share: fromMenu("Share…"),
+  // Share opens the two ways to share in a small layer.
+  Share: fromBar("Share", "Share…"),
   Edit: { click: "Edit", role: "button" },
   // Moving to Recently deleted asks nothing; its toast offers UNDO (Q14).
   Trash: fromMenu("Move to Recently deleted"),
   "Delete for good": fromMenu("Delete for good"),
   "Signing in on a TV?": fromMenu("Signing in on a TV?"),
-  History: fromMenu("History"),
+  History: fromBar("History", "History"),
   "Keep as a crown jewel": fromMenu("Keep as a crown jewel"),
 } satisfies Record<string, Step>
 
@@ -196,6 +206,9 @@ export const bringIntoView = (name: string): Step => ({
     await new Promise((r) => setTimeout(r, 300))
   },
 })
+
+/** Shows a value of the open item in large type, from its row's ⋯. */
+export const largeType = (row: string): Step[] => [{ click: new RegExp(`^More actions for ${row}`) }, { see: '[role="menu"], [role="dialog"]' }, { click: /Show large type/ }]
 
 /** Presses a Details row's own action ("Change", "Move", "History") by the row's label. */
 export const detailsRowAction = (row: string, action: string): Step => ({

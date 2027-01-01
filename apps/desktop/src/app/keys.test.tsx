@@ -67,7 +67,7 @@ function Screen() {
 
 const HOTKEY: HotkeyStatus = { on: true, registered: true, label: "Ctrl+Shift+Space" }
 
-function Harness({ hotkey = HOTKEY }: { hotkey?: HotkeyStatus | null }) {
+function Harness({ hotkey = HOTKEY, onLock = () => {} }: { hotkey?: HotkeyStatus | null; onLock?: () => void }) {
   const [nav, setNav] = useState<Nav>({ area: "vault", view: "all" })
   return (
     <ClientProvider value={fakeClient({ templates: () => Promise.resolve(TEMPLATES), userTemplates: () => Promise.resolve([]) })}>
@@ -78,7 +78,7 @@ function Harness({ hotkey = HOTKEY }: { hotkey?: HotkeyStatus | null }) {
               <GateProvider>
                 <VaultsProvider value={{ vaults: VAULTS, reload: () => {} }}>
                   <output data-testid="place">{placeIdOf(nav)}</output>
-                  <AppShell nav={nav} onNavigate={setNav} rows={[ROW]} onLock={() => {}} onSaved={() => {}}>
+                  <AppShell nav={nav} onNavigate={setNav} rows={[ROW]} onLock={onLock} onSaved={() => {}}>
                     <Screen />
                   </AppShell>
                 </VaultsProvider>
@@ -116,14 +116,14 @@ describe("the keys at 1440 (brief X6)", () => {
     await user.keyboard("/")
     expect(where()).toBe("search")
     // Typed in a field, `/` is a letter.
-    await user.click(screen.getByRole("treeitem", { name: /^All items/ }))
+    await user.click(screen.getByRole("button", { name: "All items" }))
     await user.click(screen.getByRole("textbox", { name: "Filter" }))
     await user.keyboard("/")
     expect(where()).toBe("all")
     expect(screen.getByRole("textbox", { name: "Filter" })).toHaveValue("/")
     await user.keyboard("{Meta>},{/Meta}")
     expect(where()).toBe("settings")
-    await user.click(screen.getByRole("treeitem", { name: /^All items/ }))
+    await user.click(screen.getByRole("button", { name: "All items" }))
     await user.keyboard("{Control>},{/Control}")
     expect(where()).toBe("settings")
   })
@@ -147,14 +147,14 @@ describe("the keys at 1440 (brief X6)", () => {
     await user.keyboard("?")
     const dialog = await keysList()
     await waitFor(() => expect(within(dialog).getByText("Ctrl+Shift+Space")).toBeInTheDocument())
-    expect(listed(dialog)).toEqual([["Ctrl+K"], ["Ctrl+Shift+Space"], ["Ctrl+Shift+L"], ["/"], ["Ctrl+,"], ["Ctrl+\\"], ["?"], ["↑ ↓", "Enter"], ["Menu", "Shift+F10"], ["Esc"]])
+    expect(listed(dialog)).toEqual([["Ctrl+K"], ["Ctrl+Shift+Space"], ["Ctrl+Shift+L"], ["/"], ["Ctrl+,"], ["Ctrl+Shift+L"], ["Ctrl+\\"], ["?"], ["↑ ↓", "Enter"], ["Menu", "Shift+F10"], ["Esc"]])
     for (const does of ["Quick access: items, places and Lock", "The quick-access window, from any app", "Fill in the browser, with the extension", "Search", "Settings", "Collapse or show the sidebar", "This list", "Move in a list; open the row", "The row's menu, as a right click opens it", "Close the top layer. In Search, clear the field, then leave"])
       expect(within(dialog).getByText(does)).toBeInTheDocument()
   })
 
   it("on a Mac it writes the Mac's keys", () => {
     const keys = shortcuts({ mac: true, quickWindow: { label: "⌥Space" } }).map((s) => s.keys)
-    expect(keys).toEqual([["⌘K"], ["⌥Space"], ["⌘⇧L"], ["/"], ["⌘,"], ["⌘\\"], ["?"], ["↑ ↓", "↵"], ["⇧F10"], ["Esc"]])
+    expect(keys).toEqual([["⌘K"], ["⌥Space"], ["⌘⇧L"], ["/"], ["⌘,"], ["⌘⇧L"], ["⌘\\"], ["?"], ["↑ ↓", "↵"], ["⇧F10"], ["Esc"]])
   })
 
   it("never shows a Mac glyph off a Mac: the key's own words joined by + (Lockdown 12)", () => {
@@ -181,8 +181,18 @@ describe("the keys at 1440 (brief X6)", () => {
     render(<Harness hotkey={null} />)
     await user.keyboard("?")
     const dialog = await keysList()
-    await waitFor(() => expect(listed(dialog)).toHaveLength(9))
+    await waitFor(() => expect(listed(dialog)).toHaveLength(10))
     expect(within(dialog).queryByText("The quick-access window, from any app")).toBeNull()
+  })
+
+  it("⌘⇧L and Ctrl+Shift+L lock, from a field too (D1054)", async () => {
+    const onLock = vi.fn()
+    const user = userEvent.setup()
+    render(<Harness onLock={onLock} />)
+    await user.keyboard("{Meta>}{Shift>}l{/Shift}{/Meta}")
+    await user.click(screen.getByRole("textbox", { name: "Filter" }))
+    await user.keyboard("{Control>}{Shift>}L{/Shift}{/Control}")
+    expect(onLock).toHaveBeenCalledTimes(2)
   })
 
   it("? typed in a field is a letter", async () => {
@@ -196,7 +206,7 @@ describe("the keys at 1440 (brief X6)", () => {
   it("Escape closes the keys list and gives focus back", async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    const row = screen.getByRole("treeitem", { name: /^All items/ })
+    const row = screen.getByRole("button", { name: "All items" })
     act(() => row.focus())
     await user.keyboard("?")
     await keysList()

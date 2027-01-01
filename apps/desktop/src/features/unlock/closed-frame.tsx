@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react"
 
 import { AppFrame, AppFrameBottomRow, AppFrameFocus, AppLockup, Icon, useAppFrame } from "@unicron/ui"
 
+import { LockMark } from "@/components/lock-mark"
 import type { LockReason } from "@/core/types"
 import { isMac } from "@/features/palette/palette-model"
 import { countName } from "@/lib/format"
@@ -56,15 +57,6 @@ function ClosedColumn({ children, progress, aside }: { children: ReactNode; prog
         </div>
       )}
     </AppFrameFocus>
-  )
-}
-
-/** Lockdown's mark: the lock on the accent, filling whatever square holds it. */
-function LockMark() {
-  return (
-    <span className="flex size-full items-center justify-center bg-primary-fill text-primary-on-fill">
-      <Icon name="locked" size={16} />
-    </span>
   )
 }
 

@@ -4,7 +4,7 @@
  * `data-theme="lockdown"`, which index.html sets and nothing changes.
  *
  * The choice is the person's (Settings → Appearance → Theme): System
- * follows the browser, Stone and Graphite hold. It is kept in this
+ * follows the browser, Light and Dark hold. It is kept in this
  * browser's local storage, on this device only, and never in the vault's
  * settings: it says nothing about the vault, and a locked or signed-out
  * page must already be drawn on the right ground

@@ -1,6 +1,6 @@
 /*
  * The web vault's ground (docs/plan/62-unicron-1-0.md §3): System follows the
- * browser; Stone and Graphite hold, kept in this browser's local storage and
+ * browser; Light and Dark hold, kept in this browser's local storage and
  * read at the start, from the page's own bundle. The module keeps its choice
  * in memory, so each test loads it fresh, as a page load does.
  */
@@ -59,7 +59,7 @@ describe("the web vault's theme", () => {
     expect(window.localStorage.length).toBe(0)
   })
 
-  it("Graphite and Stone hold whatever the browser prefers, change the page at once, and are kept in this browser", async () => {
+  it("Dark and Light hold whatever the browser prefers, change the page at once, and are kept in this browser", async () => {
     const b = browser("light")
     const theme = await start()
     const heard = vi.fn()

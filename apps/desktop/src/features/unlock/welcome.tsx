@@ -12,7 +12,7 @@ export function PartBar({ step: [n, of] }: { step: [number, number] }) {
   return (
     <div role="img" aria-label={`Part ${n} of ${of}`} className="flex w-24 shrink-0 gap-1">
       {Array.from({ length: of }, (_, i) => (
-        <span key={i} className={`h-1 flex-1 rounded-round ${i < n ? "bg-primary-fill" : "bg-line-strong"}`} />
+        <span key={i} className={`h-1 flex-1 rounded-full ${i < n ? "bg-primary-fill" : "bg-line-strong"}`} />
       ))}
     </div>
   )

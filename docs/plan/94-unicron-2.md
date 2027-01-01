@@ -50,6 +50,13 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 
 - Its `NOTICE` still credits IBM Carbon for the icons. They are Material Symbols since 2.0.
 - `apca-w3` still brings `colorparsley` (AGPL) into every install. It runs only in `unicron-contrast` and ships in no build.
+- `NavItem` has no place for a word at a row's end, so a shared vault shows the people glyph where the board writes "Shared".
+- There is no compose glyph (`edit_square`), so New item wears the pencil.
+- `SettingsFrame` adds no gutter beside the edge-to-edge sidebar. `app-extension.css` adds it.
+- `CodeDisplay` draws time as a bar. The approved pill with the emptying ring is `components/time-pill.tsx`.
+- `FieldRow` draws plain values in mono. `app-extension.css` makes them sans; mono is for secrets and codes.
+- No part fades one line of text at the side. `components/fade-text.tsx` does it.
+- `CrownJewelSurface` is a hard-edged, inverted block, unlike the cards around it.
 
 ## 5. Decisions
 
@@ -67,5 +74,11 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 |---|---|---|
 | Unlock | One centred card: Lockdown's mark, "Welcome back" and the name, one sentence on why it is locked, the password, a full-width Unlock, "Forgot your password?" and the computer. The web vault uses the same card with its login and "Sign out of this tab". A phone draws it without the card. The board's Touch ID button waits until Touch ID can open the vault. | D1051 |
 | First run | One card for every screen before the vault, with a bar per part in place of "Step 01". Step 1 is "Make your vault", with "Where it's kept" beside it. The vault is always made on this computer; choosing a server adds one step at the end, which is the same key check and move as Settings → Server. Joining, the migration, a forgotten password and the web vault's sign-in pages use the same card. | D1052 |
+| Vault: sidebar and list | The sidebar runs edge to edge: Search, All items, Favorites, Health, Sharing, the kinds, the vaults and tags. Only Health counts; Sharing shows a mark when someone waits. The foot says how the vault is kept, who is signed in, and holds Settings. There is no Lock button: Lockdown locks by the person's rules or with ⌘⇧L (Ctrl+Shift+L). The list is 320 wide with its name and its sort on top, one flat list from A to Z, and a tile, a title and one line per row. An amber dot marks a row that needs the person, with the reason in words. Search is the sidebar's row and `/`. | D1054 |
+| Vault: the open item | A tile, the title and one line under it: kind, vault and when it was edited. Star, Share, Edit, History and ⋯ stand in the bar over it, so the ⋯ never repeats them; a phone keeps them in its ⋯. Rows sit in cards, with websites in a card of their own. A one-time code is one row: the code, a pill with a ring that empties and the seconds in two digits, and Copy. "Show large type" is in the row's ⋯ for every value, a Wi-Fi password too. Two folds close the item, each remembered on this device: "This item's settings" (what it may do) and "Details" (where it is kept, its version). One line of text that is too long fades at the side in the list. | D1056 |
 
 **First run and Touch ID (D1053, Sean, 2026-12-31).** First run doesn't ask about Touch ID or Windows Hello until one of them opens the vault. Setup has three parts, and nothing on screen is turned off. The step comes back by itself, as a fourth part, in a build where the core says it works.
+
+**Theme names (D1055, Sean's rule for every app).** Settings calls the themes System, Light and Dark, in place of Stone and Graphite. What is stored on a device keeps its old names, so nobody's choice is lost.
+
+**Plain dates (D1057).** A date is `Oct 2`, with its year only in another year: `Oct 2, 2025`. With a time it is `Oct 2, 14:00`. Recent times in rows stay `Today 09:02`, `Yesterday 18:40` and `Mon 09:02`. A date on a document always has its year. This replaces `2026.10.02` and `NOV 02` from the older briefs.

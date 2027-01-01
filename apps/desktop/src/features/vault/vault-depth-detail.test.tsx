@@ -147,8 +147,8 @@ describe("vault depth in the detail (docs/plan/21-vault-depth.md)", () => {
     const clearAway = vi.fn<Client["clearAway"]>(() => Promise.resolve(3))
     const away = [{ place: "Hotel TV", at: 100, remind_at: 200, due: true }]
     const { onChanged } = mount(fakeClient({ ...base, logAway, clearAway, show: () => Promise.resolve(item("login", [hidden("pw", "password")], { away })) }))
-    // Signed in elsewhere is in Details, shut by default (brief I4).
-    await userEvent.click(await screen.findByRole("button", { name: /^Details/ }))
+    // Signed in elsewhere is in this item's settings, shut by default (D1056).
+    await userEvent.click(await screen.findByRole("button", { name: /^This item's settings/ }))
     const block = await screen.findByRole("region", { name: "Signed in elsewhere" })
     // One Field Row per sign-in: where, when it reminds, and DUE once the reminder is due.
     const row = within(block).getByRole("group", { name: "Signed in elsewhere" })

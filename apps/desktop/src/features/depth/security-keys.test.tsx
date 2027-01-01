@@ -43,7 +43,7 @@ describe("Security keys (brief T2)", () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent("Blue key")
     expect(rows[0]).toHaveTextContent("not used yet")
-    expect(rows[0]).toHaveTextContent("added 2026.08.14")
+    expect(rows[0]).toHaveTextContent(/added Aug 14(, 2026)?/)
     expect(rows[1]).toHaveTextContent(/last used (Today|Yesterday) \d{2}:\d{2}/)
     expect(screen.getByText("A new device asks for one of these after your password.")).toBeInTheDocument()
   })

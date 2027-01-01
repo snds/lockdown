@@ -145,7 +145,7 @@ describe("the one current row (brief 3.2)", () => {
     expect(SECTIONS_BAR.map((s) => [s.id, s.label, s.icon])).toEqual([
       ["items", "Items", "password"],
       ["codes", "Codes", "timer"],
-      ["health", "Health", "checkmark--outline"],
+      ["health", "Health", "security"],
     ])
     expect(sectionOf(at("all"))).toBe("items")
     expect(sectionOf(at("deleted"))).toBe("items")

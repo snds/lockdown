@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from "react"
+import { createContext, useContext, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 
 import { AppFrameColumn, AppFrameDetail, AppFrameInset, AppFrameList, EmptyState, useAppFrame, type IconName } from "@unicron/ui"
 
@@ -8,6 +9,12 @@ import { ScreenHead } from "@/app/page-head"
 import { useShellRefresh } from "@/app/status"
 
 interface MasterDetailProps {
+  /**
+   * The list's bar beside an open detail (the approved Vault board, D1054):
+   * the title at the start, one control at the end, over a hairline. It stays
+   * put while the rows scroll under it. Left out, the list has no bar.
+   */
+  bar?: ReactNode
   /** Header for the list pane: title, search, actions. */
   header: ReactNode
   /**
@@ -57,7 +64,24 @@ export function WaitingInDetail() {
   return <NeedsYouSlot />
 }
 
-export function MasterDetail({ header, title, list, detail, onBack, emptyLabel }: MasterDetailProps) {
+/** Where an open item puts its actions beside the list: the 48 px bar over the detail. Null where the detail is pushed. */
+const DetailBarContext = createContext<HTMLElement | null>(null)
+
+/**
+ * The open item's actions, in the bar over the detail as the Vault board
+ * draws it (D1056). Draws nothing where the detail is pushed: there the item
+ * puts them by its title (`useHasDetailBar`). Draw it with no children while
+ * the item opens, and the bar already has its height.
+ */
+export function DetailBar({ children }: { children?: ReactNode }) {
+  const slot = useContext(DetailBarContext)
+  return slot ? createPortal(<div className="flex h-12 items-center justify-end gap-1 px-3 rule-b">{children}</div>, slot) : null
+}
+export function useHasDetailBar(): boolean {
+  return useContext(DetailBarContext) !== null
+}
+
+export function MasterDetail({ bar, header, title, list, detail, onBack, emptyLabel }: MasterDetailProps) {
   const frame = useAppFrame()
   // A pull down on the phone's list runs the place's refresh (brief 3.3); its plain path is "Check again".
   const refresh = useShellRefresh()
@@ -65,37 +89,45 @@ export function MasterDetail({ header, title, list, detail, onBack, emptyLabel }
   // What waits on the person (brief X3) sits at the top of the main content column: the detail beside
   // the list, or the one column that shows where the detail is pushed. A phone shows the strip instead.
   const needsYou = useNeedsYouBlock()
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const needsYouInDetail = frame.split || hasDetail
   return (
     <>
-      <AppFrameList onRefresh={refresh}>
-        {header}
-        {needsYou && !needsYouInDetail && (
-          <AppFrameInset>
-            <NeedsYouSlot />
-          </AppFrameInset>
-        )}
-        {list}
+      {/* The sidebar runs edge to edge, so the frame keeps no gutters beside it: each column holds its own. */}
+      <AppFrameList onRefresh={refresh} bleed>
+        {bar && frame.split && <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-surface-ground ps-5 pe-3 rule-b">{bar}</div>}
+        <div className={frame.phone ? undefined : frame.split ? (bar ? "px-1.5 pt-1.5" : "px-3 pt-3") : "px-6 pt-6"}>
+          {header}
+          {needsYou && !needsYouInDetail && (
+            <AppFrameInset>
+              <NeedsYouSlot />
+            </AppFrameInset>
+          )}
+          {list}
+        </div>
       </AppFrameList>
-      <AppFrameDetail open={hasDetail} onBack={onBack}>
+      <AppFrameDetail open={hasDetail} onBack={onBack} bleed>
+        {frame.split && <div ref={setBarSlot} data-detail-bar="" className="sticky top-0 z-20 bg-surface-ground empty:hidden" />}
         {/* With no detail open (a fold's far half), the block tops the column. An open item draws it
             itself, under the item's title, as Figma draws it (Lockdown 8): the title first says which
             login a request is about. */}
-        {needsYou && needsYouInDetail && !hasDetail && (
-          <AppFrameInset>
-            <NeedsYouSlot />
-          </AppFrameInset>
-        )}
-        {hasDetail ? (
-          <DetailNeedsYouContext.Provider value={needsYou}>
-            {!frame.split && <h1 className="sr-only">{title}</h1>}
-            {detail}
-          </DetailNeedsYouContext.Provider>
-        ) : (
-          <AppFrameInset>
-            <EmptyState overline={title} title="Nothing open." body={emptyLabel} />
-          </AppFrameInset>
-        )}
+        <div className={frame.phone ? undefined : "max-w-170 px-8 pt-7 pb-10"}>
+          {needsYou && needsYouInDetail && !hasDetail && (
+            <AppFrameInset>
+              <NeedsYouSlot />
+            </AppFrameInset>
+          )}
+          {hasDetail ? (
+            <DetailNeedsYouContext.Provider value={needsYou}>
+              {!frame.split && <h1 className="sr-only">{title}</h1>}
+              <DetailBarContext.Provider value={frame.split ? barSlot : null}>{detail}</DetailBarContext.Provider>
+            </DetailNeedsYouContext.Provider>
+          ) : (
+            <AppFrameInset>
+              <EmptyState overline={title} title="Nothing open." body={emptyLabel} />
+            </AppFrameInset>
+          )}
+        </div>
       </AppFrameDetail>
     </>
   )
@@ -141,14 +173,17 @@ export function PaneHeader({ title, children }: { title: string; children?: Reac
  */
 export function PageColumn({ children }: { children: ReactNode }) {
   const refresh = useShellRefresh()
+  const phone = useAppFrame().phone
   return (
     <AppFrameColumn onRefresh={refresh}>
-      {/* The column's own edge is the page's line, and the frame keeps the phone's 16: a screen adds no gutter of its own. */}
+      {/* The column holds the page's gutter beside the edge-to-edge sidebar, and the frame keeps the phone's 16: a screen adds none of its own. */}
       <AppFrameInset>
-        {/* A page's needs-you block goes under its head (brief X3): the head draws it. */}
-        <UnderPageHead>
-          <div className="[--c-page-gutter-narrow:0px] [--c-page-gutter:0px]">{children}</div>
-        </UnderPageHead>
+        <div className={phone ? undefined : "px-8"}>
+          {/* A page's needs-you block goes under its head (brief X3): the head draws it. */}
+          <UnderPageHead>
+            <div className="[--c-page-gutter-narrow:0px] [--c-page-gutter:0px]">{children}</div>
+          </UnderPageHead>
+        </div>
       </AppFrameInset>
     </AppFrameColumn>
   )

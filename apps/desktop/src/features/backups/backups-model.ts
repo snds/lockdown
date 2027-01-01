@@ -1,5 +1,5 @@
 import type { BackupStatus } from "@/core/types"
-import { rowDate } from "@/lib/format"
+import { clockTime, fullDateTime, rowDate } from "@/lib/format"
 
 export const INTERVALS: Array<[string, number]> = [
   ["Every hour", 1],
@@ -23,8 +23,6 @@ export function statusLine(s: BackupStatus): string {
   return `On: ${intervalWords(s.interval_hours)} to ${s.folder}, keeping the newest ${s.keep_last}.`
 }
 
-const two = (n: number) => String(n).padStart(2, "0")
-const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`
 
 /**
  * The LAST BACKUP row's words (brief T8; Lockdown 11, the cross-app clock
@@ -43,7 +41,7 @@ export function nextLine(s: BackupStatus, nowSecs: number = Date.now() / 1000): 
   if (s.next_due_at <= nowSecs) return `Due now, ${when}.`
   const d = new Date(s.next_due_at * 1000)
   const today = new Date(nowSecs * 1000).toDateString() === d.toDateString()
-  const at = today ? `at ${clock(d)}` : `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())} ${clock(d)}`
+  const at = today ? `at ${clockTime(s.next_due_at)}` : fullDateTime(s.next_due_at, nowSecs)
   return `Next ${at}, ${when}.`
 }
 

@@ -15,13 +15,11 @@ import {
   FieldRowAction,
   FloatButton,
   IconButton,
-  Icon,
   SectionHeader,
   Skeleton,
   Tile,
   useAppFrame,
 } from "@unicron/ui"
-import { CodeDisplay } from "@unicron/ui/security/code-display"
 import { CrownJewelMark } from "@unicron/ui/security/crown-jewel"
 import { RiskTierBadge } from "@unicron/ui/security/risk-tier-badge"
 import { SecretFieldRemoteButton, useSecretFieldRemote } from "@unicron/ui/security/secret-field"
@@ -31,11 +29,11 @@ import { useGate } from "@/app/gate"
 import { WaitingOnYou, useNeedsYouSource } from "@/app/needs-you"
 import { deletedWords, notify } from "@/app/notify"
 import { useTemplates } from "@/app/templates"
-import { WaitingInDetail, useDetailTopBar } from "@/components/master-detail"
+import { DetailBar, WaitingInDetail, useDetailTopBar, useHasDetailBar } from "@/components/master-detail"
 import { describeError, useClient } from "@/core/client"
-import type { CodeView, FieldView, ItemDetail, ItemSummary, TemplateView } from "@/core/types"
+import type { FieldView, ItemDetail, ItemSummary, TemplateView } from "@/core/types"
 import { codeKey, useCodes } from "@/features/codes/use-codes"
-import { fullDate } from "@/lib/format"
+import { countName, shortDate } from "@/lib/format"
 
 import { FillFixPanel } from "@/features/bridges/fill-fix"
 import { TIER_WORDS } from "@/features/depth/depth-client"
@@ -54,11 +52,12 @@ import { ItemSecurity } from "@/features/security/item-security"
 import { AccessNote, ItemShare, canShare } from "@/features/sharing/item-share"
 
 import { LogAwayDialog, AwayBlock } from "./away-block"
-import { ItemCodeDisplay } from "./code-display"
+import { CodeRow } from "./code-row"
 import { ItemCrownJewel } from "./crown-jewel"
-import { CODE_BLOCK_FIELDS, DEFAULT_MATCH_RULE, bottomCopyOf, bottomRowOf, cardFaceOf, filled, hostOf, overlineOf, sectionsOf } from "./detail-model"
+import { CODE_BLOCK_FIELDS, DEFAULT_MATCH_RULE, aboutLine, bottomCopyOf, bottomRowOf, cardFaceOf, filled, hostOf, sectionsOf } from "./detail-model"
 import { ItemField, type RowSize, type SecretFormat } from "./item-field"
-import { CodeLargeType } from "./large-type"
+import { ItemCard, ItemFold } from "./item-card"
+import { ItemTile } from "./item-tile"
 import { LinkedField } from "./linked-field"
 import { conflictPair } from "./list-model"
 import { useQuickCopy } from "./quick-copy"
@@ -84,39 +83,39 @@ type Resolve = "keep-this" | "keep-other"
 /** A pane narrower than this lays its Field Rows out stacked, on any device (brief 4.0). */
 const STACKED_BELOW_PX = 480
 
-/** Whether the person keeps Details open, on this device (brief I4). Never a secret. */
+/** Whether the person keeps each fold open, on this device (brief I4). Never a secret. */
 const DETAILS_OPEN_KEY = "lockdown.detail.details-open"
-function readDetailsOpen(): boolean {
+const SETTINGS_OPEN_KEY = "lockdown.detail.settings-open"
+function readOpen(key: string): boolean {
   try {
-    return globalThis.localStorage?.getItem(DETAILS_OPEN_KEY) === "1"
+    return globalThis.localStorage?.getItem(key) === "1"
   } catch {
     return false
   }
 }
-function writeDetailsOpen(open: boolean) {
+function writeOpen(key: string, open: boolean) {
   try {
-    globalThis.localStorage?.setItem(DETAILS_OPEN_KEY, open ? "1" : "0")
+    globalThis.localStorage?.setItem(key, open ? "1" : "0")
   } catch {
-    // A private window or blocked storage: Details opens closed next time, as by default.
+    // A private window or blocked storage: the fold is shut next time, as by default.
   }
 }
 
 /**
- * One item in full (brief I1): the overline (the kind, what tells this one
- * apart, its state), the title in the X6 role with its crown-jewel mark and
- * risk tier, a mono line (the first website's host and when it was edited),
- * one notice, then the Use zone (the template's fields by one rule, I2;
- * websites, passkeys and codes, I3; the note; the files), then Details,
- * shut by default (I4; the panels it holds today). A crown jewel's Use zone
- * sits in the crown-jewel surface (D98).
+ * One item in full (the approved Vault board, D1056): its mark and title
+ * with one line about it (`Login · Personal · Edited Nov 8`), one notice,
+ * then what it is used for in cards (the template's fields by one rule, I2;
+ * websites, passkeys and codes, I3), the note, the files, then one card of
+ * two folds, shut by default: this item's settings, and its details. A
+ * protected item's fields sit in the crown-jewel surface (D98).
  *
- * The actions: on a desktop at the end of the overline's line (the star,
- * EDIT, the item's ⋯ menu with only the rows its access allows); on a phone
- * in the top bar (edit, ⋯) and the bottom row, chosen by the row's quick
- * copy: a secret's eye (following the Reveal setting) and its copy, a
- * code's copy, nothing for an item with nothing to copy (Q17), Restore in
- * Recently deleted. Moving an item to Recently deleted asks nothing and
- * offers UNDO in its toast (Q14).
+ * The actions: beside the list in the bar over the detail (the star, Share,
+ * Edit, History, and ⋯ with the rest its access allows); at medium width by
+ * the title; on a phone in the top bar (edit, ⋯, which then holds all of
+ * them) and the bottom row, chosen by the row's quick copy: a secret's eye
+ * (following the Reveal setting) and its copy, a code's copy, nothing for an
+ * item with nothing to copy (Q17), Restore in Recently deleted. Moving an
+ * item to Recently deleted asks nothing and offers UNDO in its toast (Q14).
  */
 export function DetailPane(props: DetailPaneProps) {
   const client = useClient()
@@ -138,6 +137,7 @@ export function DetailPane(props: DetailPaneProps) {
   if (error) {
     return (
       <AppFrameInset>
+        <DetailBar />
         <WaitingInDetail />
         <div role="alert">
           <EmptyState
@@ -162,6 +162,7 @@ export function DetailPane(props: DetailPaneProps) {
   if (!item) {
     return (
       <AppFrameInset>
+        <DetailBar />
         <WaitingInDetail />
         <div aria-busy="true" aria-label="Opening the item" role="status" className="flex flex-col pt-2">
           {[0, 1, 2, 3, 4].map((n) => (
@@ -218,18 +219,14 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
   const fillOnly = access === "fill-only"
   const editable = canEdit && !trashed && Boolean(template?.creatable)
   const vault = vaults.find((v) => v.id === item.vault_id)
-  const passkeys = item.fields.some((f) => f.field_id.startsWith("passkey.") || f.kind === "passkey")
   const firstCode = codes.codes?.find((c) => c.item_id === id) ?? null
 
-  const overline = overlineOf(item, template, {
-    passkeys,
-    codes: hasCodes,
+  const about = aboutLine(item, template, {
+    vault: vault?.name,
     code: item.kind === "code" && firstCode ? { variant: firstCode.variant, digits: firstCode.digits } : null,
     conflict: summary?.conflict_copy,
   })
   const site = item.fields.find((f) => f.kind === "url" && f.value)?.value
-  // A note's overline already says when it was edited: the line then holds only a site, if any (a state is said once).
-  const mono = [site ? hostOf(site) : null, item.kind === "note" ? null : `edited ${fullDate(item.edited_at)}`].filter(Boolean).join(" · ")
 
   const fail = (e: unknown) => setActionError(describeError(e))
 
@@ -304,7 +301,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
           id: `conflict:${id}`,
           priority: 5,
           title: "Conflict · 2 copies",
-          line: `Two devices changed this item at the same time. The other copy: edited ${fullDate(other.edited_at)}.`,
+          line: `Two devices changed this item at the same time. The other copy: edited ${shortDate(other.edited_at)}.`,
           action: { label: "Keep this copy", onClick: () => setResolving("keep-this") },
           textAction: { label: "Keep other copy", onClick: () => setResolving("keep-other") },
           shows: { item: id },
@@ -331,7 +328,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
   useDetailBottomRow({ start: bottomStart, end: bottomEnd })
 
   // --- the ⋯ menu and the phone's top bar ------------------------------------------------------
-  const menu = useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplaced, onError: fail, onTrash: () => void trash(), onRestore: () => void restore(), onPurge: () => setPurging(true), onNotice })
+  const menu = useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplaced, onError: fail, onTrash: () => void trash(), onRestore: () => void restore(), onPurge: () => setPurging(true), onNotice, whole: frame.phone })
   const topBar =
     menu.rows || editable ? (
       <>
@@ -365,13 +362,13 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
         onNotice={onNotice}
         format={format ?? (t?.grouped ? "groups-of-4" : undefined)}
         largeType={big}
-        largeTypeAction={item.kind === "wi-fi" && Boolean(big)}
         fillOnly={fillOnly}
         size={size}
         remote={f.field_id === remoteField ? remote : undefined}
       />
     )
   }
+  const many = item.fields.filter((f) => f.kind === "totp").length > 1
   const codeRows = item.fields
     .filter((f) => f.kind === "totp")
     .map((f) => {
@@ -383,14 +380,15 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
         )
       }
       const view = codes.codes?.find((c) => c.field_id === f.field_id)
+      const label = many ? (view?.issuer ?? "One-time code") : "One-time code"
       if (!view) {
-        return codes.error ? (
-          <CodeDisplay key={f.field_id} layout="field" label="One-time code" error={codes.error} />
-        ) : (
-          <CodeDisplay key={f.field_id} layout="field" label="One-time code" loading aria-label="Computing the code…" />
+        return (
+          <FieldRow key={f.field_id} size={size} label={label}>
+            {codes.error ? <span role="alert" className="text-critical-text">{`Can't make a code: ${codes.error}`}</span> : <span role="status">Working it out…</span>}
+          </FieldRow>
         )
       }
-      return <CodeOnItem key={f.field_id} view={view} now={codes.now} expiresAt={codes.expiresAt[codeKey(view)] ?? null} itemTitle={title} showAction={item.kind === "code"} />
+      return <CodeRow key={f.field_id} view={view} now={codes.now} expiresAt={codes.expiresAt[codeKey(view)] ?? null} label={label} itemTitle={title} size={size} />
     })
   const passkeyRows = <PasskeysBlock itemId={item.id} title={title} fields={item.fields} onChanged={onChanged} canEdit={!trashed && canEdit} size={size} />
   const use = drawUse(item, template, field, codeRows, passkeyRows, {
@@ -413,73 +411,76 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
     ),
   })
 
-  // --- the title, in the role X6 names ----------------------------------------------------------
-  const titleRef = useRef<HTMLSpanElement | null>(null)
-  const [titleFallback, setTitleFallback] = useState(false)
-  const art = item.kind === "card"
-  useLayoutEffect(() => {
-    // On a phone the title is one line of display-compact; a title that will not fit takes the
-    // title role on up to two lines instead.
-    const el = titleRef.current
-    if (!el || art || !frame.phone) return setTitleFallback(false)
-    setTitleFallback(el.scrollWidth > el.clientWidth + 1)
-  }, [art, frame.phone, title])
-  const oneLine = frame.phone && !art && !titleFallback
-  const titleClass = `min-w-0 text-foreground ${!(art || titleFallback) && frame.phone ? "type-large-title" : "type-title"}`
-  // The type roles balance their lines (text-wrap), so the cut sits on an inner span that sets its own wrap.
-  const titleLines = oneLine ? "block truncate" : "line-clamp-2 break-words"
-
-  // --- Details (brief I4): shut by default; its one line names where it is and who can get its values ---
-  const [detailsOpen, setDetailsOpen] = useState(readDetailsOpen)
+  // --- the two folds under the item, shut by default: each says in one line what it holds ---
+  const [detailsOpen, setDetailsOpen] = useState(() => readOpen(DETAILS_OPEN_KEY))
+  const [settingsOpen, setSettingsOpen] = useState(() => readOpen(SETTINGS_OPEN_KEY))
   const folder = vault?.folders.find((f) => f.id === item.organization?.folder)
   const guarded = !trashed && !fillOnly
-  const [exposure, setExposure] = useExposure(item.id, guarded && canEdit)
-  const detailsSummary =
-    [vault?.name, folder?.path, guarded && canEdit && exposure ? TIER_WORDS[exposure.tier].name : null].filter(Boolean).join(" · ") || `Version ${item.version}`
   const live = canEdit && !trashed
+  const [exposure, setExposure] = useExposure(item.id, guarded && canEdit)
+  const signedIn = item.away?.length ?? 0
+  const settingsSummary = [
+    guarded && canEdit && exposure ? TIER_WORDS[exposure.tier].name : null,
+    signedIn > 0 ? `Signed in on ${signedIn} other ${signedIn === 1 ? "device" : "devices"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  const detailsSummary = [vault?.name, folder?.path ?? "No folder", countName(item.version, "version")].filter(Boolean).join(" · ")
+  const hasSettings = guarded || item.kind === "card"
+
+  // --- the item's actions beside the list: a bar over the detail; where the detail is pushed, by its title ---
+  const inBar = useHasDetailBar()
+  const actions = !frame.phone && (
+    <>
+      {live && summary && (
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          icon={summary.favourite ? "star--filled" : "star"}
+          label={summary.favourite ? "Remove from favorites" : "Add to favorites"}
+          aria-pressed={Boolean(summary.favourite)}
+          onClick={() => menu.toggleFavorite()}
+        />
+      )}
+      {live && canShare(item) && (
+        <Button variant="ghost" size="sm" onClick={() => menu.share()}>
+          Share
+        </Button>
+      )}
+      {editable && (
+        <Button variant="secondary" size="sm" onClick={() => onEdit(item)}>
+          Edit
+        </Button>
+      )}
+      {canEdit && <IconButton variant="ghost" size="icon-sm" icon="recently-viewed" label="History" onClick={() => menu.openHistory()} />}
+      {menu.rows && (
+        <AdaptiveMenu title={`More for ${title}`} align="end" trigger={<IconButton variant="ghost" size="icon-sm" icon="overflow-menu--horizontal" label="More for this item" />}>
+          {menu.rows}
+        </AdaptiveMenu>
+      )}
+    </>
+  )
 
   return (
     <article ref={paneRef} aria-label={title} className="flex flex-col pb-12">
       <AppFrameInset>
-        <header className="flex flex-col gap-1 pb-6">
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <p className="type-overline truncate text-muted-foreground">{overline}</p>
-            {!inTopBar && (
-              <div className="flex shrink-0 items-center gap-1">
-                {!trashed && canEdit && summary && (
-                  <IconButton
-                    variant="ghost"
-                    size="icon-sm"
-                    icon={summary.favourite ? "star--filled" : "star"}
-                    label={summary.favourite ? "Remove from favorites" : "Add to favorites"}
-                    aria-pressed={Boolean(summary.favourite)}
-                    onClick={() => menu.toggleFavorite()}
-                  />
-                )}
-                {editable && (
-                  <Button variant="ghost" size="sm" onClick={() => onEdit(item)}>
-                    <Icon name="edit" data-icon="inline-start" />
-                    Edit
-                  </Button>
-                )}
-                {menu.rows && (
-                  <AdaptiveMenu title={`More for ${title}`} align="end" trigger={<IconButton variant="ghost" size="icon-sm" icon="overflow-menu--horizontal" label="More for this item" />}>
-                    {menu.rows}
-                  </AdaptiveMenu>
-                )}
+        {inBar && <DetailBar>{actions}</DetailBar>}
+        <header className="flex flex-col gap-2 pb-6">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <ItemTile row={{ kind: item.kind, title, site: site ?? "" }} size="lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <h2 className="min-w-0 type-title text-foreground" title={title}>
+                  {/* The type roles balance their lines (text-wrap), so the cut sits on an inner span that sets its own wrap. */}
+                  <span className="line-clamp-2 break-words">{title}</span>
+                </h2>
+                {item.crown_jewel && <CrownJewelMark size="md" />}
+                {item.tier && <RiskTierBadge tier={item.tier} verified={item.tier_verified} size="md" explain />}
               </div>
-            )}
+              <p className="type-caption text-muted-foreground">{about}</p>
+            </div>
+            {!inBar && !inTopBar && <div className="flex shrink-0 items-center gap-1 self-start">{actions}</div>}
           </div>
-          <div className="flex min-w-0 items-center gap-3">
-            <h2 className={titleClass} title={title}>
-              <span ref={titleRef} className={titleLines}>
-                {title}
-              </span>
-            </h2>
-            {item.crown_jewel && <CrownJewelMark size="md" />}
-            {item.tier && <RiskTierBadge tier={item.tier} verified={item.tier_verified} size="md" explain />}
-          </div>
-          {mono && <p className="type-meta truncate text-muted-foreground">{mono}</p>}
           {actionError && (
             <p role="alert" className="type-caption text-critical-text">
               {actionError}
@@ -490,7 +491,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
         {/* One notice (brief I8): what changes what the person should do, before the fields. At most one Banner; a
             conflict is the needs-you block under the item's title (row 5), or a WAITING ON YOU row when more waits.
             Whatever waits on the person shows here, under the title, as Figma draws it (Lockdown 8). */}
-        <div className="flex flex-col gap-4 empty:hidden">
+        <div className="flex flex-col gap-4 pb-2 empty:hidden">
           <WaitingInDetail />
           {trashed && (
             <Banner
@@ -539,29 +540,21 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
           </div>
         )}
 
-        {/* Details (brief I1 #6, I4): shut by default; the app remembers on this device. vault-6 makes its rows. */}
-        <div className="pt-8">
-          <SectionHeader
-            title="Details"
-            collapsible
-            summary={detailsSummary}
-            open={detailsOpen}
-            onOpenChange={(o) => {
-              setDetailsOpen(o)
-              writeDetailsOpen(o)
-            }}
-          >
-            <div className="flex flex-col pt-2">
-              {access && (
-                <div className="pb-3">
-                  <AccessNote access={access} />
-                </div>
-              )}
-              {/* One list of Field Rows; each shows only when it applies and the person may change it. */}
-              <PlacePanel item={item} title={title} rows={rows} size={size} canEdit={canEdit} onChanged={onChanged} onReplaced={(newId, notice) => (onReplaced ? onReplaced(newId, notice) : onChanged(notice))} onError={setActionError} />
+        {/* What it may do, then where it is kept: two folds of one card, each remembered on this device (D1056). */}
+        <div className="mt-6 flex flex-col rounded-xl rule-box">
+          {hasSettings && (
+            <ItemFold
+              title="This item's settings"
+              summary={settingsSummary}
+              open={settingsOpen}
+              onOpenChange={(o) => {
+                setSettingsOpen(o)
+                writeOpen(SETTINGS_OPEN_KEY, o)
+              }}
+            >
               {guarded && <ItemProtection itemId={item.id} itemTitle={title} size={size} canEdit={canEdit} exposure={exposure} onExposure={setExposure} />}
               {item.kind === "login" && guarded && <FillFixPanel key={item.id} itemId={item.id} crownJewel={item.crown_jewel} canEdit={canEdit} host={site ? hostOf(site) : null} size={size} />}
-              {guarded && (item.kind === "login" || (item.away?.length ?? 0) > 0) && <AwayBlock itemId={item.id} title={title} away={item.away ?? []} canEdit={canEdit} onChanged={onChanged} size={size} />}
+              {guarded && (item.kind === "login" || signedIn > 0) && <AwayBlock itemId={item.id} title={title} away={item.away ?? []} canEdit={canEdit} onChanged={onChanged} size={size} />}
               {live && (
                 <FieldRow
                   size={size}
@@ -577,13 +570,30 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
                   {item.reprompt ? "Yes" : "No"}
                 </FieldRow>
               )}
-              <FieldRow size={size} label="Version" action={canEdit ? <FieldRowAction onClick={() => menu.openHistory()}>History</FieldRowAction> : undefined}>
-                {`${item.version} · edited ${fullDate(item.edited_at)}`}
-              </FieldRow>
               {item.crown_jewel && live && <EmergencyAccess itemId={item.id} canEdit={canEdit} />}
-              {item.crown_jewel && !trashed && canEdit && <ExportOptIn item={item} onChanged={setItem} />}
-            </div>
-          </SectionHeader>
+              {item.crown_jewel && live && <ExportOptIn item={item} onChanged={setItem} />}
+            </ItemFold>
+          )}
+          <ItemFold
+            title="Details"
+            summary={detailsSummary}
+            open={detailsOpen}
+            onOpenChange={(o) => {
+              setDetailsOpen(o)
+              writeOpen(DETAILS_OPEN_KEY, o)
+            }}
+          >
+            {access && (
+              <div className="pb-3">
+                <AccessNote access={access} />
+              </div>
+            )}
+            {/* Each row shows only when it applies and the person may change it. */}
+            <PlacePanel item={item} title={title} rows={rows} size={size} canEdit={canEdit} onChanged={onChanged} onReplaced={(newId, notice) => (onReplaced ? onReplaced(newId, notice) : onChanged(notice))} onError={setActionError} />
+            <FieldRow size={size} label="Version" action={canEdit ? <FieldRowAction onClick={() => menu.openHistory()}>History</FieldRowAction> : undefined}>
+              {`${item.version} · edited ${shortDate(item.edited_at)}`}
+            </FieldRow>
+          </ItemFold>
         </div>
       </AppFrameInset>
 
@@ -622,19 +632,13 @@ const isMethod = (f: FieldView) => f.field_id === "pw" || isPasskey(f) || f.kind
 const isNoteBody = (f: FieldView) => ["body", "notes", "note", "text"].includes(f.field_id)
 
 /** One run of rows: a list, each row a list item (design review R7); the first section has no header. */
-function Rows({ name, header = true, count, action, children }: { name: string; header?: boolean; count?: number; action?: ReactNode; children: ReactNode[] }) {
+function Rows({ name, header = true, labels = true, count, action, children }: { name: string; header?: boolean; labels?: boolean; count?: number; action?: ReactNode; children: ReactNode[] }) {
   const kids = children.filter(Boolean)
   if (kids.length === 0) return null
   return (
-    <section aria-label={name} className="flex flex-col pt-6 first:pt-0">
+    <section aria-label={name} className="flex flex-col not-first:pt-6">
       {header && <SectionHeader title={name} count={count} action={action} level={3} />}
-      <div role="list" className="flex flex-col">
-        {kids.map((k, i) => (
-          <div role="listitem" key={i}>
-            {k}
-          </div>
-        ))}
-      </div>
+      <ItemCard labels={labels}>{kids}</ItemCard>
     </section>
   )
 }
@@ -642,12 +646,13 @@ function Rows({ name, header = true, count, action, children }: { name: string; 
 /** Websites past three show three, then SHOW ALL n (brief I3, X6). */
 const SITES_SHOWN = 3
 
-function Websites({ urls, field, size }: { urls: FieldView[]; field: FieldRenderer; size: RowSize }) {
+function Websites({ urls, field }: { urls: FieldView[]; field: FieldRenderer }) {
   const [all, setAll] = useState(false)
   const shown = all ? urls : urls.slice(0, SITES_SHOWN)
   return (
     <Rows
       name="Websites"
+      labels={false}
       count={urls.length > 1 ? urls.length : undefined}
       action={
         urls.length > SITES_SHOWN && !all ? (
@@ -661,7 +666,7 @@ function Websites({ urls, field, size }: { urls: FieldView[]; field: FieldRender
         u.match_rule && u.match_rule !== DEFAULT_MATCH_RULE ? (
           <div key={u.field_id} className="flex flex-col">
             {field(u)}
-            <p className={`type-caption pb-3 text-support-foreground ${size === "stacked" ? "" : "pl-39"}`}>{matchRuleWords(u.match_rule)}</p>
+            <p className="-mt-2 pb-3 type-caption text-support-foreground">{matchRuleWords(u.match_rule)}</p>
           </div>
         ) : (
           field(u)
@@ -686,7 +691,7 @@ function drawUse(item: ItemDetail, template: TemplateView | null, field: FieldRe
       const notes = s.fields.filter((f) => !f.hidden && isNoteBody(f))
       const rows = s.fields.filter((f) => !notes.includes(f))
       return (
-        <div key={s.name} className="flex flex-col">
+        <div key={s.name} className="flex flex-col gap-4 not-first:pt-6">
           <Rows name={s.name} header={firstHeader || i > 0}>
             {rows.map((f) => field(f))}
           </Rows>
@@ -716,7 +721,7 @@ function drawUse(item: ItemDetail, template: TemplateView | null, field: FieldRe
             ]}
           </Rows>
           {!password && <p className="type-caption pt-2 text-support-foreground">No password; this login uses other methods.</p>}
-          {urls.length > 0 && <Websites urls={urls} field={field} size={parts.size} />}
+          {urls.length > 0 && <Websites urls={urls} field={field} />}
           {rest.length > 0 && sections(rest, true)}
         </>
       )
@@ -822,46 +827,6 @@ function drawUse(item: ItemDetail, template: TemplateView | null, field: FieldRe
   }
 }
 
-// --- a code on an item ----------------------------------------------------------------------------
-
-/**
- * A code on an item (brief I3): unicron's CodeDisplay in the field layout
- * (the label, the code, the seconds, the 30-segment rule), its trailing ⋯
- * holding "Show large type". A one-time code item also keeps the visible
- * SHOW LARGE TYPE text action.
- */
-function CodeOnItem({ view, now, expiresAt, itemTitle, showAction }: { view: CodeView; now: number; expiresAt: number | null; itemTitle: string; showAction: boolean }) {
-  const [big, setBig] = useState(false)
-  const { asking } = useGate()
-  const named = [view.issuer, view.account].filter(Boolean).join(" · ") || itemTitle
-  return (
-    <div className="flex flex-col">
-      <ItemCodeDisplay
-        code={view}
-        now={now}
-        expiresAt={expiresAt}
-        layout="field"
-        label={view.issuer ?? "One-time code"}
-        menu={
-          <AdaptiveMenuItem icon="text--scale" disabled={asking} onSelect={() => setBig(true)}>
-            Show large type
-          </AdaptiveMenuItem>
-        }
-      />
-      {/* Large type follows the live code with its countdown (Lockdown 28). */}
-      <CodeLargeType open={big} onOpenChange={setBig} current={view.current} named={named} now={now} expiresAt={expiresAt} />
-      {showAction && (
-        <div>
-          <Button variant="ghost" size="sm" disabled={asking} onClick={() => setBig(true)}>
-            <Icon name="text--scale" data-icon="inline-start" />
-            Show large type
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // --- the item's ⋯ menu (brief I1) -------------------------------------------------------------
 
 interface MenuArgs {
@@ -877,6 +842,8 @@ interface MenuArgs {
   onRestore: () => void
   onPurge: () => void
   onNotice: (text: string) => void
+  /** The menu is the only way to every action (a phone). Elsewhere the star, Share and History have buttons, and a menu never repeats one. */
+  whole: boolean
 }
 
 type Ask = "jewel-on" | "jewel-off" | null
@@ -889,7 +856,7 @@ type Ask = "jewel-on" | "jewel-off" | null
  * deleted last, in critical words. In Recently deleted: Restore and Delete
  * for good. A view-only share has no menu.
  */
-function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplaced, onError, onTrash, onRestore, onPurge, onNotice }: MenuArgs) {
+function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplaced, onError, onTrash, onRestore, onPurge, onNotice, whole }: MenuArgs) {
   const client = useClient()
   const gate = useGate()
   const { vaults } = useVaults()
@@ -938,9 +905,11 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
         <AdaptiveMenuItem icon="undo" onSelect={onRestore}>
           Restore
         </AdaptiveMenuItem>
-        <AdaptiveMenuItem icon="recently-viewed" onSelect={() => setHistory(true)}>
-          History
-        </AdaptiveMenuItem>
+        {whole && (
+          <AdaptiveMenuItem icon="recently-viewed" onSelect={() => setHistory(true)}>
+            History
+          </AdaptiveMenuItem>
+        )}
         <AdaptiveMenuSeparator />
         <AdaptiveMenuItem icon="trash-can" variant="destructive" onSelect={onPurge}>
           Delete for good
@@ -950,15 +919,17 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
   } else if (canEdit) {
     menuRows = (
       <>
-        <AdaptiveMenuItem icon={favourite ? "star--filled" : "star"} onSelect={toggleFavorite}>
-          {favourite ? "Remove from favorites" : "Add to favorites"}
-        </AdaptiveMenuItem>
+        {whole && (
+          <AdaptiveMenuItem icon={favourite ? "star--filled" : "star"} onSelect={toggleFavorite}>
+            {favourite ? "Remove from favorites" : "Add to favorites"}
+          </AdaptiveMenuItem>
+        )}
         {!archived && (
           <AdaptiveMenuItem icon="tag" onSelect={() => setOrganizing({ id: item.id, title, vaultId: item.vault_id ?? "", organization: { folder: org.folder, tags: org.tags, favourite } })}>
             Folder and tags…
           </AdaptiveMenuItem>
         )}
-        {canShare(item) && (
+        {whole && canShare(item) && (
           <AdaptiveMenuItem icon="share" onSelect={() => setSharing(true)}>
             Share…
           </AdaptiveMenuItem>
@@ -975,9 +946,11 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
         <AdaptiveMenuItem icon={archived ? "reset" : "archive"} onSelect={archive}>
           {archived ? "Unarchive" : "Archive"}
         </AdaptiveMenuItem>
-        <AdaptiveMenuItem icon="recently-viewed" onSelect={() => setHistory(true)}>
-          History
-        </AdaptiveMenuItem>
+        {whole && (
+          <AdaptiveMenuItem icon="recently-viewed" onSelect={() => setHistory(true)}>
+            History
+          </AdaptiveMenuItem>
+        )}
         {item.kind === "login" && (
           <AdaptiveMenuItem icon="launch" onSelect={() => setAway(true)}>
             Signing in on a TV?
@@ -1047,6 +1020,7 @@ function useItemMenu({ item, title, rows, summary, canEdit, onChanged, onReplace
     toggleFavorite,
     archive,
     openHistory: () => setHistory(true),
+    share: () => setSharing(true),
     /** Details' CROWN JEWEL row asks the menu's own Question (brief I4): today's words, one dialog. */
     askJewel: (on: boolean) => setAsk(on ? "jewel-on" : "jewel-off"),
   }

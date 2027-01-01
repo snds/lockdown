@@ -1,13 +1,15 @@
-import { Highlight, Icon, ListRow, SwipeRow } from "@unicron/ui"
-import { CrownJewelMark } from "@unicron/ui/security/crown-jewel"
+import { Highlight, Icon, ListRow, SwipeRow, cn, useAppFrame } from "@unicron/ui"
 
+import { FadeText } from "@/components/fade-text"
 import { useCallback, useRef, type ReactNode } from "react"
 
 import { useSettings } from "@/app/settings"
 import type { ItemSummary } from "@/core/types"
 import { useRowSwipe, type RowSwipeHandlers } from "@/features/organization/row-menu"
 
-import { monoLine, rowWords } from "./list-model"
+import { hostOf } from "./detail-model"
+import { ItemTile } from "./item-tile"
+import { rowLine } from "./list-model"
 
 interface ItemRowProps {
   row: ItemSummary
@@ -21,8 +23,10 @@ interface ItemRowProps {
   onCopy?: (row: ItemSummary) => void
   /** The row's menu: `DropdownMenuItem`s, behind its ⋯ named "More for {title}", the Menu key, Shift+F10 and a right click. */
   actions?: ReactNode
-  /** The right-hand words (`rowWords`); the row's own methods or kind when left out. */
-  words?: string
+  /** The line under the title (`rowLine`); the row's own, in any view, when left out. */
+  line?: string
+  /** Why the row needs the person (`rowNeeds`): the amber dot at its end, said with the row. */
+  needs?: string | null
   /** For a list that draws only the rows in view (brief X6): where this row sits in the whole list. */
   position?: { index: number; of: number }
   /**
@@ -33,22 +37,22 @@ interface ItemRowProps {
   swipe?: RowSwipeHandlers | null
   /**
    * Search's words (brief X4): marked with unicron's Highlight in the title
-   * and the mono line. A crown jewel has no mono line, so only its title is.
+   * and the line under it. Where only the site matched, the line is the site.
+   * A protected item says nothing under its title, so only its title is marked.
    */
   highlight?: string
 }
 
 /**
- * One row of an item list (brief V1): unicron's `ListRow`, inline, with
- * plain meta (92 px; 56 at the compact density). The title as written,
- * then its marks: the crown-jewel mark, a filled star for a favorite. Under
- * it the mono line (`monoLine`); at the right the methods or the kind, then
- * the state words after `//`. No kind glyph, no method glyphs and no copy
- * button. The title is the row's one button: it opens the item; the ⋯
- * beside it is a separate control.
+ * One row of an item list (the approved Vault board, D1054): the item's
+ * tile, its title with a star for a favorite, and one line of plain facts
+ * under it. At the end, only the amber dot of an item that needs the
+ * person. The title is the row's one button: it opens the item; the ⋯ that
+ * shows over the row's end is a separate control.
  */
-export function ItemRow({ row, selected, onSelect, actions, words, position, swipe = null, highlight }: ItemRowProps) {
+export function ItemRow({ row, selected, onSelect, actions, line, needs = null, position, swipe = null, highlight }: ItemRowProps) {
   const { settings } = useSettings()
+  const phone = useAppFrame().phone
   const item = useRef<HTMLLIElement>(null)
   // MORE opens the row's own menu, as its right click does. After the tap's own events, when the row has closed.
   const openMenu = useCallback(() => {
@@ -58,28 +62,43 @@ export function ItemRow({ row, selected, onSelect, actions, words, position, swi
   }, [])
   const swipes = useRowSwipe(row, swipe, openMenu)
   const title = row.title || row.site || row.id
-  const marks =
-    row.crown_jewel || row.favourite ? (
-      <>
-        {row.crown_jewel && <CrownJewelMark size="sm" />}
-        {row.favourite && <Icon name="star--filled" label="Favorite" />}
-      </>
-    ) : undefined
-  const line = monoLine(row)
   const mark = highlight?.trim() || undefined
+  const own = line ?? rowLine(row, { view: "all" })
+  // The row was found by its site, which its line doesn't show: say the site, so the match is on screen.
+  const host = row.site ? hostOf(row.site) : ""
+  const has = (words: string) => mark !== undefined && words.toLowerCase().includes(mark.toLowerCase())
+  const words = !row.crown_jewel && !has(title) && !has(own) && has(host) ? host : own
   const posinset = position ? position.index + 1 : undefined
   const listRow = (
     <ListRow
       layout="inline"
       metaStyle="plain"
-      size={settings.density === "compact" ? "compact" : "default"}
+      size="compact"
+      // 56 as the board draws it, 48 at the compact density; a phone's rows stay a finger tall.
+      className={cn("rounded-lg", settings.density === "compact" && !phone && "min-h-12 py-1")}
       render={swipes ? <div /> : <li aria-posinset={posinset} aria-setsize={position?.of} />}
       selected={selected}
       onClick={() => onSelect(row.id)}
-      title={mark ? <Highlight text={title} query={mark} /> : title}
-      marks={marks}
-      meta={line ? mark ? <Highlight text={line} query={mark} /> : line : undefined}
-      status={words ?? rowWords(row, { view: "all" })}
+      title={
+        <FadeText>
+          <span className="font-medium">{mark ? <Highlight text={title} query={mark} /> : title}</span>
+        </FadeText>
+      }
+      leading={<ItemTile row={row} />}
+      marks={row.favourite ? <Icon name="star--filled" size="sm" label="Favorite" /> : undefined}
+      meta={
+        row.crown_jewel ? (
+          <span className="inline-flex items-center gap-1">
+            <Icon name="locked" size={12} />
+            {words}
+          </span>
+        ) : mark ? (
+          <Highlight text={words} query={mark} />
+        ) : (
+          words
+        )
+      }
+      status={needs ? <NeedsDot why={needs} /> : undefined}
       menu={actions}
       menuLabel="More for"
     />
@@ -92,5 +111,15 @@ export function ItemRow({ row, selected, onSelect, actions, words, position, swi
         {listRow}
       </SwipeRow>
     </li>
+  )
+}
+
+/** The amber dot of a row that needs the person, with the reason in words for a screen reader and on hover. */
+function NeedsDot({ why }: { why: string }) {
+  return (
+    <span className="flex h-5 items-center self-center" title={`Needs you: ${why}`}>
+      <span aria-hidden="true" className="size-2 rounded-full bg-needs-you-fill" />
+      <span className="sr-only">Needs you: {why}</span>
+    </span>
   )
 }

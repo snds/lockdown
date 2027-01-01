@@ -41,18 +41,18 @@ describe("dates in rows (brief 4.0 Data)", () => {
   })
 
   it("names the day within a week", () => {
-    expect(rowDate(at(2026, 11, 9, 9, 2), now)).toBe("MON 09:02")
-    expect(rowDate(at(2026, 11, 8, 23, 59), now)).toBe("SUN 23:59")
+    expect(rowDate(at(2026, 11, 9, 9, 2), now)).toBe("Mon 09:02")
+    expect(rowDate(at(2026, 11, 8, 23, 59), now)).toBe("Sun 23:59")
   })
 
-  it("is the month and day earlier this year, and the full date before that", () => {
-    expect(rowDate(at(2026, 11, 7, 9, 2), now)).toBe("NOV 07")
-    expect(rowDate(at(2026, 1, 2), now)).toBe("JAN 02")
-    expect(rowDate(at(2025, 12, 31), now)).toBe("2025.12.31")
+  it("is the month and day earlier this year, and has the year before that", () => {
+    expect(rowDate(at(2026, 11, 7, 9, 2), now)).toBe("Nov 7")
+    expect(rowDate(at(2026, 1, 2), now)).toBe("Jan 2")
+    expect(rowDate(at(2025, 12, 31), now)).toBe("Dec 31, 2025")
   })
 
-  it("writes a date ahead of now in full", () => {
-    expect(rowDate(at(2026, 11, 20), now)).toBe("2026.11.20")
-    expect(fullDate(at(2026, 10, 2))).toBe("2026.10.02")
+  it("writes a date ahead of now as its date, and names another year", () => {
+    expect(rowDate(at(2026, 11, 20), now)).toBe("Nov 20")
+    expect(fullDate(at(2026, 10, 2), now)).toBe("Oct 2")
   })
 })

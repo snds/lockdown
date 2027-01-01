@@ -31,11 +31,11 @@ export function kitValue(recovery: string, lastDrilled: number | null | undefine
  * Settings → Recovery (brief T3, doc 81): make sure the person can get back
  * in. Rows, top to bottom:
  *
- * - RECOVERY KIT: "None yet", "Made, not tested" or "Tested 2026.10.01".
+ * - RECOVERY KIT: "None yet", "Made, not tested" or "Tested Oct 1".
  *   NEW KIT. When a kit exists it asks first ("Your old kit page stops
  *   working.", a Question with the default yes, X5); then, with an
  *   account, the master password; then the kit page, shown once.
- * - RECOVERY DRILL: "Passed 2026.10.01" or "Not run yet". RUN DRILL opens
+ * - RECOVERY DRILL: "Passed Oct 1" or "Not run yet". RUN DRILL opens
  *   the drill form; a pass is a toast in the core's words.
  * - MASTER PASSWORD REMINDER (only where unlocking does not ask for it).
  * - EMERGENCY SHEET: OPEN, the print page.

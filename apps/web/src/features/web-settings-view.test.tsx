@@ -48,11 +48,11 @@ describe("the web vault's Theme row", () => {
     followColorScheme()
   })
 
-  it("shows System, Stone and Graphite, with System on until the person chooses", async () => {
+  it("shows System, Light and Dark, with System on until the person chooses", async () => {
     mount()
     const row = await screen.findByRole("group", { name: "Theme" })
     const chips = within(row).getAllByRole("radio")
-    expect(chips.map((c) => c.textContent)).toEqual(["System", "Stone", "Graphite"])
+    expect(chips.map((c) => c.textContent)).toEqual(["System", "Light", "Dark"])
     expect(within(row).getByRole("radio", { name: "System" })).toHaveAttribute("aria-checked", "true")
     expect(document.documentElement).not.toHaveClass("dark")
   })
@@ -60,8 +60,8 @@ describe("the web vault's Theme row", () => {
   it("a chip changes the whole page at once and keeps the choice in this browser, with nothing to save", async () => {
     mount()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("radio", { name: "Graphite" }))
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Graphite" })).toHaveAttribute("aria-checked", "true"))
+    await user.click(await screen.findByRole("radio", { name: "Dark" }))
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true"))
     expect(document.documentElement).toHaveClass("dark")
     expect(window.localStorage.getItem(THEME_KEY)).toBe("graphite")
     // No toast and no error line: the choice is not a setting of the vault, so nothing was sent to be saved.

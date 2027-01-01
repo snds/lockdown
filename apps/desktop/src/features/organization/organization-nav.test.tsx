@@ -102,8 +102,8 @@ describe("vaults, folders and tags in the sidebar", () => {
     expect(onNavigate).toHaveBeenLastCalledWith({ area: "vault", view: "all", scope: { folder: "f-clients" } })
     // Tags is one more row with the tag tree inside.
     await user.click(within(tree).getByRole("treeitem", { name: "Tags" }))
-    expect(within(tree).getAllByRole("treeitem", { name: /^(work|clients|family),/ })).toHaveLength(3)
-    await user.click(within(tree).getByRole("treeitem", { name: /^clients,/ }))
+    expect(within(tree).getAllByRole("treeitem", { name: /^(work|clients|family)$/ })).toHaveLength(3)
+    await user.click(within(tree).getByRole("treeitem", { name: /^clients$/ }))
     expect(onNavigate).toHaveBeenLastCalledWith({ area: "vault", view: "all", scope: { tag: "work/clients" } })
     // Every row keeps its menu, by the same name. In the tree the ⋯ is for a pointer: a tree owns
     // only its items, so the button is out of the tab order and hidden from assistive tech (the
@@ -113,9 +113,8 @@ describe("vaults, folders and tags in the sidebar", () => {
       expect(options).toHaveAttribute("aria-hidden", "true")
       expect(options).toHaveAttribute("tabindex", "-1")
     }
-    // Sharing is the group's last row.
-    await user.click(within(tree).getByRole("treeitem", { name: "Sharing" }))
-    expect(onNavigate).toHaveBeenLastCalledWith({ area: "sharing", view: "all" })
+    // Sharing is a place of its own at the top of the sidebar, not a row here (D1054).
+    expect(within(tree).queryByRole("treeitem", { name: "Sharing" })).toBeNull()
   })
 
   it("makes a vault with the name given", async () => {

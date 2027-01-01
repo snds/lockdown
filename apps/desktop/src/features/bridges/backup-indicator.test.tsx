@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, SettingsProvider } from "@/app/settings"
 import { ClientProvider, type Client } from "@/core/client"
 import type { BackupStatus } from "@/core/types"
 import { fakeClient } from "@/test/fake-client"
-import { useBackupTrouble } from "./backup-indicator"
+import { keptWords, useBackups } from "./backup-indicator"
 import { BridgesProvider, type BridgesClient } from "./bridges-client"
 import { agoWords, backupLine, siteHost } from "./bridges-model"
 
@@ -45,7 +45,7 @@ describe("the bridges views", () => {
       backups: [],
     }
     function Trouble() {
-      const error = useBackupTrouble(true)
+      const { trouble: error } = useBackups(true)
       return <output>{error ?? "fine"}</output>
     }
     const told = async (backup: BackupStatus | Error) => {
@@ -66,7 +66,7 @@ describe("the bridges views", () => {
     // Closed (locked), it says nothing and asks nothing.
     const asked = vi.fn(() => Promise.resolve({ ...status, last_error: "x" }))
     function Closed() {
-      return <output>{useBackupTrouble(false) ?? "fine"}</output>
+      return <output>{useBackups(false).trouble ?? "fine"}</output>
     }
     mount(<Closed />, null, { backupStatus: asked })
     await act(async () => {})
@@ -77,5 +77,14 @@ describe("the bridges views", () => {
     expect(agoWords(30)).toBe("just now")
     expect(siteHost("shop.example/x")).toBe("shop.example")
     expect(siteHost("")).toBe("")
+  })
+
+  it("says in the sidebar's foot how the vault is kept (D1054)", () => {
+    const synced = { last_sync_at: NOW - 300 }
+    expect(keptWords({ trouble: null, last: NOW - 3600 }, synced, NOW)).toBe("Backed up 1 hour ago")
+    expect(keptWords({ trouble: null, last: null }, synced, NOW)).toBe("Synced 5 minutes ago")
+    expect(keptWords({ trouble: null, last: null }, { ...synced, local: true }, NOW)).toBeNull()
+    // The Banner says a failed backup; the foot doesn't claim the vault is kept.
+    expect(keptWords({ trouble: "The backup folder isn't there.", last: NOW - 3600 }, synced, NOW)).toBeNull()
   })
 })

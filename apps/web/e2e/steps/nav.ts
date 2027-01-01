@@ -54,7 +54,7 @@ async function treeRow(page: Page, name: RegExp) {
 }
 
 async function sharing(page: Page, tab: string) {
-  if ((await shell(page)) === "sidebar") await sidebar(page).getByRole("treeitem", { name: starts("Sharing") }).click()
+  if ((await shell(page)) === "sidebar") await sideRow(page, starts("Sharing")).click()
   else await (await switcher(page)).getByRole("button", { name: starts("Sharing") }).click()
   await page.getByRole("tab", { name: tab, exact: true }).click()
 }
@@ -109,13 +109,13 @@ export async function go(page: Page, place: Place) {
 /** The vault is open: its list has drawn ("All items" beside the sidebar, "Items" where the page head is the switcher). Wait on it after a sign-in, an unlock or a join. */
 export const vaultOpen = (page: Page): Locator => page.getByRole("heading", { name: /^(All items|Items)$/ })
 
-/** Locks the vault from the shell: beside Settings in the sidebar and its rail, in Settings' top bar on a phone. */
+/** Locks the vault from the shell: its key where there is a sidebar (no button, D1054), in Settings' top bar on a phone. */
 export async function lock(page: Page) {
   // Which shell is drawn is read once: once the vault locks no sidebar is drawn, which would read as a phone.
   if ((await shell(page)) === "phone") {
     await settings(page)
     await page.getByRole("button", { name: "Lock", exact: true }).click()
-  } else await sidebar(page).getByRole("button", { name: "Lock", exact: true }).click()
+  } else await page.keyboard.press("Control+Shift+L")
 }
 
 /** The error a page, a form or a dialog shows. */
