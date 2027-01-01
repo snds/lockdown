@@ -3,7 +3,7 @@ import { useState } from "react"
 import { FieldRow, FieldRowAction, FieldRowValue } from "@unicron/ui"
 
 import { ExportDialog } from "@/features/export/export-dialog"
-import { useRowSize } from "@/features/settings/setting-rows"
+import { SettingsCard, useRowSize } from "@/features/settings/setting-rows"
 
 import { ImportWizard } from "./import-wizard"
 
@@ -23,13 +23,15 @@ export function ImportExportSection({ onChanged, onNotice, onFindDuplicates }: I
   const size = useRowSize()
   const [open, setOpen] = useState<"import" | "export" | null>(null)
   return (
-    <div className="flex flex-col">
+    <>
+      <SettingsCard>
       <FieldRow size={size} label="Import" action={<FieldRowAction onClick={() => setOpen("import")}>Import…</FieldRowAction>}>
         <FieldRowValue truncate="wrap">From another app or a backup</FieldRowValue>
       </FieldRow>
-      <FieldRow size={size} label="Export" rule="both" action={<FieldRowAction onClick={() => setOpen("export")}>Export…</FieldRowAction>}>
+      <FieldRow size={size} label="Export" action={<FieldRowAction onClick={() => setOpen("export")}>Export…</FieldRowAction>}>
         <FieldRowValue truncate="wrap">One file of your vault</FieldRowValue>
       </FieldRow>
+      </SettingsCard>
       <ImportWizard
         open={open === "import"}
         onClose={() => setOpen(null)}
@@ -40,6 +42,6 @@ export function ImportExportSection({ onChanged, onNotice, onFindDuplicates }: I
         onFindDuplicates={onFindDuplicates}
       />
       <ExportDialog open={open === "export"} onClose={() => setOpen(null)} onNotice={onNotice} />
-    </div>
+    </>
   )
 }

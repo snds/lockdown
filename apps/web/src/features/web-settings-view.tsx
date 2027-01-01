@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { Button, FieldRow, SectionHeader, toast } from "@unicron/ui"
+import { Button, FieldRow, toast } from "@unicron/ui"
 
 import { usePlaces } from "@/app/places"
 import { Embedded } from "@/components/master-detail"
@@ -8,10 +8,10 @@ import type { LockState, Status } from "@/core/types"
 import { DevicesView } from "@/features/devices/devices-view"
 import { ServerChecks } from "@/features/server/server-checks"
 import { DensitySetting } from "@/features/settings/density-setting"
-import { SaveError, useRowSize, useSettingSave } from "@/features/settings/setting-rows"
+import { SaveError, SettingsCard, useRowSize, useSettingSave } from "@/features/settings/setting-rows"
 import { SettingsPlaces } from "@/features/settings/settings-places"
 import { ThemeSetting } from "@/features/settings/theme-setting"
-import { SecurityRows } from "@/features/settings/this-device"
+import { LockSettings } from "@/features/settings/lock-settings"
 
 import { setThemeChoice, subscribeTheme, themeChoice } from "../theme"
 
@@ -39,12 +39,13 @@ function hostOf(address: string): string {
 function ThisWebVault({ server, login, onSignOut }: { server: string; login: string; onSignOut: () => void }) {
   const size = useRowSize()
   return (
-    <div className="flex flex-col">
-      <SectionHeader level={3} title="This web vault" />
-      <FieldRow size={size} label="Signed in as" description={hostOf(server)}>
-        {login}
-      </FieldRow>
-      <div className="flex flex-col gap-4 pt-3">
+    <div className="flex flex-col gap-4">
+      <SettingsCard>
+        <FieldRow size={size} label="Signed in as" description={hostOf(server)}>
+          {login}
+        </FieldRow>
+      </SettingsCard>
+      <div className="flex flex-col gap-4">
         <p className="type-caption text-text-secondary">
           The page's code comes from that server too, so it can only be as trustworthy as the server that sends it; the desktop app's code comes signed
           from Lockdown. For crown jewels and recovery, prefer the desktop app. This tab is one of your devices: signing out forgets its key, and another
@@ -61,8 +62,8 @@ function ThisWebVault({ server, login, onSignOut }: { server: string; login: str
 }
 
 /**
- * The web vault's settings, in four sections (brief T0, T1 and W1: This
- * browser, Appearance, Devices, Server): the lock timers (the core's, as on
+ * The web vault's settings, in five sections (brief T0, T1 and W1,
+ * D1062: General, Appearance, Lock and unlock, Devices, Server): the lock timers (the core's, as on
  * the desktop), the clipboard timer and the reveal gesture, then this tab's
  * place: where it signed in and how to sign out. They hold for this tab; a
  * new sign-in starts from the defaults. Auto-lock has no Never here: a
@@ -74,23 +75,18 @@ export function WebSettingsView({ status, onChanged, onNotice, server, login, on
   // The ground is a choice kept in this browser (src/theme.ts), not a setting of the vault (doc 62 §3).
   const theme = useSyncExternalStore(subscribeTheme, themeChoice)
 
-  const thisBrowser = (
-    <div className="flex flex-col gap-8">
-      <SecurityRows surface="web" onLock={onLock} />
-      <ThisWebVault server={server} login={login} onSignOut={onSignOut} />
-    </div>
-  )
   return (
-    <SettingsPlaces overview={thisBrowser}>
+    <SettingsPlaces>
       {(shown) => (
         <>
-          {shown === "this-device" && thisBrowser}
+          {shown === "general" && <ThisWebVault server={server} login={login} onSignOut={onSignOut} />}
+          {shown === "lock" && <LockSettings surface="web" onLock={onLock} />}
           {shown === "appearance" && (
-            <div className="flex flex-col">
+            <SettingsCard>
               <ThemeSetting value={theme} onChange={setThemeChoice} />
               <DensitySetting value={settings.density} onChange={(density) => void save("density", { density })} busy={busy === "density"} />
               <SaveError text={errorOf("density")} />
-            </div>
+            </SettingsCard>
           )}
           {shown === "devices" && (
             <Embedded>

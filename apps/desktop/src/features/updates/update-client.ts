@@ -3,7 +3,7 @@ import { createContext, useContext } from "react"
 import type { UpdateStatus } from "@unicron/ui"
 
 /**
- * Where an update stands, and what Settings → About, the sidebar and the
+ * Where an update stands, and what Settings → Updates, the sidebar and the
  * menu show (`updater::UpdateState` and `updater::UpdateStatus`,
  * apps/desktop/src-tauri/src/updater.rs; docs/plan/60-auto-update.md): the
  * update kit's status, typed once in unicron for every app. Plain data and

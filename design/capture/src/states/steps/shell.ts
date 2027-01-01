@@ -156,18 +156,6 @@ const settings: Step = by({
 /** A Settings section, by the name its row carries. */
 const settingsSection = (label: string | RegExp): Step[] => [settings, { see: SECTIONS }, { click: typeof label === "string" ? starts(label) : label, within: SECTIONS }]
 
-/** The device's own section: the first one beside the list; the rows above the list where a section is pushed. */
-const thisDevice: Step[] = [
-  settings,
-  { see: SECTIONS },
-  {
-    run: async () => {
-      const row = Array.from(document.querySelectorAll<HTMLElement>(`${SECTIONS} [aria-label]`)).find((el) => /^This (Mac|PC|browser)$/.test(el.getAttribute("aria-label") ?? ""))
-      if (row) await runSteps([{ click: /^This (Mac|PC|browser)$/, within: SECTIONS }])
-    },
-  },
-]
-
 /** A Health list: Health, then its row. */
 const healthList = (label: string): Step[] => [section("Health"), { click: starts(label), role: "listitem" }]
 
@@ -206,9 +194,9 @@ const PLACES = {
   links: sharing("Links"),
   people: sharing("People"),
   settings: [settings],
-  "settings-this-device": thisDevice,
+  "settings-general": settingsSection("General"),
+  "settings-lock": settingsSection("Lock and unlock"),
   "settings-browsers": settingsSection("Browsers"),
-  "settings-quick-access": settingsSection("Quick access"),
   "settings-appearance": settingsSection("Appearance"),
   devices: settingsSection("Devices"),
   recovery: settingsSection("Recovery"),
@@ -216,9 +204,8 @@ const PLACES = {
   "settings-server": settingsSection("Server"),
   "settings-import-export": settingsSection("Import and export"),
   "settings-backups": settingsSection("Backups"),
-  "settings-aliases": settingsSection("Email aliases"),
-  "settings-codes": settingsSection("Codes"),
   "settings-security-checks": settingsSection("Security checks"),
+  "settings-updates": settingsSection("Updates"),
   "settings-about": settingsSection("About"),
   "vault-family": tree("Family"),
   "folder-finance": tree("Personal", "Finance"),

@@ -83,7 +83,7 @@ describe("a ready update, on the way into Settings", () => {
     u.push({ ...BASE, state: "ready", offered: NEXT })
     expect(await screen.findByRole("button", { name: `Settings, update ${NEXT} ready` })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: `Profile, update ${NEXT} ready` })).toBeInTheDocument()
-    // Restart to update lives in Settings → About (D755): nothing here restarts.
+    // Restart to update lives in Settings → Updates (D755): nothing here restarts.
     expect(screen.queryByRole("button", { name: /restart/i })).toBeNull()
     expect(u.calls).toEqual([])
     u.push({ ...BASE, state: "idle" })
@@ -92,6 +92,6 @@ describe("a ready update, on the way into Settings", () => {
 
   it("says nothing where the host has no updater (the web vault)", () => {
     expect(updateMark(null)).toBeUndefined()
-    expect(updateMark({ ...BASE, state: "ready", offered: null })).toEqual({ square: true, label: "update ready" })
+    expect(updateMark({ ...BASE, state: "ready", offered: null })).toEqual({ state: "unread", label: "update ready" })
   })
 })

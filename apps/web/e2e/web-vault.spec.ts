@@ -154,7 +154,7 @@ test("sign in as a new device, find, create, edit, find, lock, unlock and sign o
   await expect(theme(page, "Dark")).toBeChecked()
 
   // Sign out: the edit reaches the server first, then the tab forgets it all.
-  await go(page, "this-browser")
+  await go(page, "general")
   await signOut(page)
   await expect(signInTab(page)).toBeVisible()
   const listed = lockdown(["sync"]) && lockdown(["list"])

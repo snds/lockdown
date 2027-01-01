@@ -4,7 +4,7 @@ import { useUpdateClient } from "./update-client"
 
 /**
  * A check someone asked for (the macOS menu's "Check for Updates…") while
- * Settings → About isn't showing: About opens, where the update rows say
+ * Settings → Updates isn't showing: it opens, where the update rows say
  * how it went. An update is never a toast or a status-line button
  * (cross-app decisions §3, D755); the automatic check opens nothing.
  * `onAsked` runs once per asked check, as it starts.
@@ -19,7 +19,7 @@ export function useUpdateNotices(show: boolean, onAsked: () => void) {
     if (!client) return
     let live = true
     let off: (() => void) | null = null
-    // An asked check starts as `checking` with `asked`: open About there, once per check.
+    // An asked check starts as `checking` with `asked`: open Updates there, once per check.
     let before: string | null = null
     void client
       .onStatus((s) => {

@@ -213,8 +213,8 @@ function Root() {
     if (to) setNav(to)
   }, [])
   // A check someone asked for from the macOS menu: About opens, where the update rows say how it went (D755).
-  const showAbout = useCallback(() => go("settings-about"), [go])
-  useUpdateNotices(nav.area !== "settings" || nav.section !== "about", showAbout)
+  const showUpdates = useCallback(() => go("settings-updates"), [go])
+  useUpdateNotices(nav.area !== "settings" || nav.section !== "updates", showUpdates)
   const updateMark = useUpdateMark()
   const health = useMemo(() => readHealth(report, rows ?? []), [report, rows])
   // What waits on the person in Sharing (brief X3): read at unlock and every minute while unlocked, and

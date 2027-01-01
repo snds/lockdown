@@ -4,6 +4,7 @@ import { Banner, Button, ToggleRow } from "@unicron/ui"
 
 import { useSettings } from "@/app/settings"
 import { describeError, useClient } from "@/core/client"
+import { SaveError } from "@/features/settings/setting-rows"
 
 import { useBridges, type ClockView } from "./bridges-client"
 
@@ -71,7 +72,7 @@ export function ClockSkew() {
   )
 }
 
-/** Settings → Codes: whether codes follow the server's time. */
+/** Settings → General: whether codes follow the server's time. */
 export function ClockSetting() {
   const bridges = useBridges()
   const { settings, update } = useSettings()
@@ -79,7 +80,7 @@ export function ClockSetting() {
   if (!bridges) return null
   // A Toggle Row (brief T6): the row is the switch's target and names it. The Settings frame's own head names the section.
   return (
-    <div className="flex flex-col">
+    <div>
       <ToggleRow
         id="clock-correct"
         label="Correct for a wrong clock"
@@ -87,7 +88,7 @@ export function ClockSetting() {
         checked={settings.code_clock_correction ?? true}
         onCheckedChange={(on) => void update({ code_clock_correction: on }).catch((e) => setError(describeError(e)))}
       />
-      {error && <Banner size="compact" title={error} />}
+      <SaveError text={error} />
     </div>
   )
 }

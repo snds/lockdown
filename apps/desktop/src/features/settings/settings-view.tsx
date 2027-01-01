@@ -21,15 +21,15 @@ import { QuickSettings } from "@/features/quick/quick-settings"
 import { ServerChecks } from "@/features/server/server-checks"
 import { ServerSettings } from "@/features/server/server-settings"
 import { useFirstRunClient } from "@/features/unlock/first-run-client"
-import { AboutSection } from "@/features/updates/about-section"
+import { AboutSection, UpdatesSection } from "@/features/updates/about-section"
 import { updateMark } from "@/features/updates/restart-row"
 import { useUpdates } from "@/features/updates/use-updates"
 
 import { DensitySetting } from "./density-setting"
-import { SaveError, useSettingSave } from "./setting-rows"
+import { LockSettings, NameSetting, PasskeySetting } from "./lock-settings"
+import { SaveError, SettingsCard, useSettingSave } from "./setting-rows"
 import { SettingsPlaces } from "./settings-places"
 import { ThemeSetting, type ThemeChoice } from "./theme-setting"
-import { ThisDevice } from "./this-device"
 
 /** The Theme row's words for next-themes' own: Light and Dark are its light and dark. */
 const THEME_OF: Record<ThemeChoice, string> = { system: "system", stone: "light", graphite: "dark" }
@@ -45,9 +45,9 @@ interface SettingsViewProps {
 }
 
 /**
- * Settings (brief T0, doc 79): the `SettingsFrame` of every section. This
- * Mac is built here (T1); the other sections keep their own components and
- * props, and their slices restyle them. Everything here is written to
+ * Settings (brief T0, doc 79, D1062): every section's content. General and
+ * Lock and unlock are built here; the other sections keep their own
+ * components. Everything here is written to
  * `settings.cbor` through the core (D100), which also applies the lock
  * timers; this screen only edits them. Saves are silent; a failed one puts
  * the old value back with one critical line.
@@ -63,8 +63,6 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
   // The status line's end on Settings: the version that runs (Desktop / 12's "Lockdown 1.8").
   useStatusItem(updates ? { text: `Lockdown · ${updates.version}` } : null)
 
-  const thisDevice = <ThisDevice status={status} onLock={onLock} onChanged={onChanged} onNotice={onNotice} />
-
   const saveServer = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const value = String(new FormData(e.currentTarget).get("server") ?? "").trim()
@@ -74,23 +72,36 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
   return (
     <>
       <SettingsPlaces
-        overview={thisDevice}
         marks={{
           recovery: status.recovery === "drilled" ? undefined : { square: true, label: status.recovery === "none" ? "no recovery kit yet" : "kit not tested" },
-          about: updateMark(updates),
+          updates: updateMark(updates),
         }}
       >
         {(shown) => (
           <>
-            {shown === "this-device" && thisDevice}
-            {shown === "browsers" && <BrowsersSection onNotice={onNotice} />}
-            {shown === "quick-access" && <QuickSettings onNotice={onNotice} />}
+            {shown === "general" && (
+              <>
+                <SettingsCard>
+                  <NameSetting />
+                  <QuickSettings />
+                  <ClockSetting />
+                </SettingsCard>
+                <AliasSettings onNotice={onNotice} onChanged={onChanged} />
+              </>
+            )}
+            {shown === "lock" && <LockSettings surface="desktop" onLock={onLock} />}
+            {shown === "browsers" && (
+              <>
+                <BrowsersSection onNotice={onNotice} />
+                <PasskeySetting />
+              </>
+            )}
             {shown === "appearance" && (
-              <div className="flex flex-col">
+              <SettingsCard>
                 <ThemeSetting value={theme === "light" ? "stone" : theme === "dark" ? "graphite" : "system"} onChange={(choice) => setTheme(THEME_OF[choice])} />
                 <DensitySetting value={settings.density} onChange={(density) => void save("density", { density })} busy={busy === "density"} />
                 <SaveError text={errorOf("density")} />
-              </div>
+              </SettingsCard>
             )}
             {shown === "devices" && (
               <Embedded>
@@ -131,9 +142,8 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
             )}
             {shown === "import-export" && <ImportExportSection onChanged={onChanged} onNotice={onNotice} onFindDuplicates={() => go("health")} />}
             {shown === "backups" && <BackupsSection onChanged={onChanged} onNotice={onNotice} />}
-            {shown === "aliases" && <AliasSettings onNotice={onNotice} onChanged={onChanged} />}
-            {shown === "codes" && <ClockSetting />}
             {shown === "security-checks" && <SecuritySettings onSaved={onChanged} />}
+            {shown === "updates" && <UpdatesSection />}
             {shown === "about" && <AboutSection status={status} />}
           </>
         )}

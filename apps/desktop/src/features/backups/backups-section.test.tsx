@@ -139,7 +139,7 @@ describe("Backups in Settings", () => {
       </ClientProvider>,
     )
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Turn off backups" }))
+    await user.click(await screen.findByRole("switch", { name: "Locked backups" }))
     const ask = await screen.findByRole("dialog", { name: "Turn off backups?" })
     // ConfirmDialog moves focus to Cancel a frame after it opens, as in gate.test.tsx.
     await waitFor(() => expect(within(ask).getByRole("button", { name: "Cancel" })).toHaveFocus())

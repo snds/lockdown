@@ -6,7 +6,8 @@ import { ClientProvider } from "@/core/client"
 import type { Status } from "@/core/types"
 import { fakeClient } from "@/test/fake-client"
 
-import { AboutSection } from "./about-section"
+import { AboutSection, UpdatesSection } from "./about-section"
+import { UpdateBanner } from "./update-banner"
 import { UpdateClientProvider, type UpdateClient, type UpdateStatus } from "./update-client"
 
 const BASE: UpdateStatus = {
@@ -62,13 +63,13 @@ function mount(update: UpdateClient | null, opened: string[] = []) {
   return render(
     <ClientProvider value={fakeClient({ openSite: (url) => (opened.push(url), Promise.resolve()) })}>
       <UpdateClientProvider value={update}>
-        <AboutSection />
+        <UpdatesSection />
       </UpdateClientProvider>
     </ClientProvider>,
   )
 }
 
-describe("Settings → About", () => {
+describe("Settings → Updates", () => {
   it("isn't shown where the host has no updater (the web vault)", () => {
     const { container } = mount(null)
     expect(container).toBeEmptyDOMElement()
@@ -158,8 +159,10 @@ describe("Settings → About", () => {
     expect(screen.getByRole("button", { name: "Check for updates" })).toBeDisabled()
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
   })
+})
 
-  it("holds two groups, This app and Server, and Server's row opens Settings → Server (cross-app decisions §3)", async () => {
+describe("Settings → About", () => {
+  it("names the version and the server, and Server's row opens Settings → Server (cross-app decisions §3)", async () => {
     const went: string[] = []
     const status = { account: { server: "https://vault.rivera.example", local: false } } as unknown as Status
     render(
@@ -171,14 +174,13 @@ describe("Settings → About", () => {
         </PlacesProvider>
       </ClientProvider>,
     )
-    expect(await screen.findByRole("heading", { name: "This app" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Server" })).toBeInTheDocument()
+    expect(await screen.findByRole("group", { name: "Version" })).toHaveTextContent(BASE.version)
     expect(screen.getByRole("group", { name: "Server" })).toHaveTextContent("vault.rivera.example")
     await userEvent.click(screen.getByRole("button", { name: "Open" }))
     expect(went).toEqual(["settings-server"])
   })
 
-  it("has no Server group for a vault kept on this computer", async () => {
+  it("has no Server row for a vault kept on this computer", async () => {
     const status = { account: { server: "local", local: true } } as unknown as Status
     render(
       <ClientProvider value={fakeClient({})}>
@@ -187,7 +189,47 @@ describe("Settings → About", () => {
         </UpdateClientProvider>
       </ClientProvider>,
     )
-    expect(await screen.findByRole("heading", { name: "This app" })).toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: "Server" })).not.toBeInTheDocument()
+    expect(await screen.findByRole("group", { name: "Version" })).toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Server" })).not.toBeInTheDocument()
+  })
+})
+
+describe("the update banner at the top of Settings (D1062)", () => {
+  function banner(first: UpdateStatus, opened: string[] = []) {
+    const u = updateClient(first)
+    const view = render(
+      <ClientProvider value={fakeClient({ openSite: (url) => (opened.push(url), Promise.resolve()) })}>
+        <UpdateClientProvider value={u.client}>
+          <UpdateBanner />
+        </UpdateClientProvider>
+      </ClientProvider>,
+    )
+    return { ...u, ...view }
+  }
+
+  it("restarts into a ready update, and says so when the restart fails", async () => {
+    const u = banner({ ...BASE, state: "ready", offered: NEXT })
+    expect(await screen.findByRole("region", { name: "Update" })).toHaveTextContent("A new version is readyRestarting locks Lockdown. If you wait, it updates when you quit.")
+    await userEvent.click(screen.getByRole("button", { name: "Restart to update" }))
+    expect(u.calls).toEqual(["restart"])
+    u.client.restart = () => Promise.reject(new Error("The vault couldn't lock."))
+    await userEvent.click(screen.getByRole("button", { name: "Restart to update" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("The vault couldn't lock.")
+  })
+
+  it("opens the release page where this copy can't update itself", async () => {
+    const opened: string[] = []
+    const link = "https://github.com/snds/lockdown/releases/tag/main-build"
+    banner({ ...BASE, state: "available", offered: "0.2.0", link }, opened)
+    expect(await screen.findByText("Version 0.2.0 is out")).toBeInTheDocument()
+    expect(screen.getByText("This install needs a password or your package manager to update.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Get it from GitHub" }))
+    expect(opened).toEqual([link])
+  })
+
+  it("draws nothing otherwise", async () => {
+    const u = banner({ ...BASE, state: "downloading", offered: NEXT, percent: 4 })
+    await act(async () => {})
+    expect(u.container).toBeEmptyDOMElement()
   })
 })

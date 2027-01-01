@@ -66,7 +66,7 @@ export function KeysDialog({ open, onOpenChange }: KeysDialogProps) {
 
 /** What stands between the system-wide shortcut and working, if anything. */
 function hotkeyProblem(s: HotkeyStatus): string | undefined {
-  if (!s.on) return "Off. Turn it on in Settings, Quick access."
+  if (!s.on) return "Off. Turn it on in Settings, General."
   if (!s.registered) return s.problem ?? "This computer didn't give Lockdown the shortcut."
   return undefined
 }

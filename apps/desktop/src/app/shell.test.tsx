@@ -89,7 +89,7 @@ function Screen() {
     const title = nav.area === "search" ? "Search" : VIEW_LABELS[nav.view]
     return <MasterDetail header={<PaneHeader title={title} />} title={title} list={<p>rows</p>} detail={null} onBack={() => {}} emptyLabel="Pick an item." />
   }
-  if (nav.area === "settings") return <SettingsPlaces overview={<p>this device's rows</p>}>{(section) => <p>section {section}</p>}</SettingsPlaces>
+  if (nav.area === "settings") return <SettingsPlaces>{(section) => <p>section {section}</p>}</SettingsPlaces>
   if (nav.area === "sharing")
     return (
       <PageColumn>
@@ -358,22 +358,22 @@ describe.each(SIZES)("every place, by keyboard, at the %s width (%i px)", (width
 
     await go.settings()
     expect(where()).toBe("settings")
-    expectCurrent(width === "compact" ? null : /^Settings$/)
+    expectCurrent(width === "compact" ? null : width === "expanded" ? /^General$/ : /^Settings$/)
     const sections = within(screen.getByRole("navigation", { name: "Settings sections" }))
     for (const p of settingsSections("desktop")) {
-      const label = p.nav.section === "this-device" ? /^This (Mac|PC)$/ : starts(p.label)
-      if (p.nav.section === "this-device" && width !== "expanded") {
-        // Narrower than two columns the device's rows lead the list itself.
-        expect(screen.getByText("this device's rows")).toBeInTheDocument()
-        continue
-      }
       if (width !== "expanded" && where() !== "settings") await press(user, screen.getByRole("button", { name: "Back" }))
-      await press(user, sections.getByRole("button", { name: label }))
+      await press(user, sections.getByRole("button", { name: starts(p.label) }))
       expect(where()).toBe(p.id)
       expect(screen.getByText(`section ${p.nav.section}`)).toBeInTheDocument()
-      expectCurrent(width === "compact" ? null : /^Settings$/)
+      expectCurrent(width === "compact" ? null : width === "expanded" ? starts(p.label) : /^Settings$/)
       // A pushed section names itself in the screen's one h1: the phone's top bar, an unseen heading at medium (brief 4.0).
       if (width !== "expanded") expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([p.label])
+    }
+    // Beside the whole sidebar Settings has it to itself: back to the place before first (D1062).
+    if (width === "expanded") {
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("About")
+      await press(user, screen.getByRole("button", { name: "Back to Lockdown" }))
+      expect(where()).toBe("attention")
     }
     // ⌘, opens Settings from anywhere.
     await go.items()
@@ -473,7 +473,7 @@ describe("the sidebar (brief 3.2)", () => {
     render(<Harness surface="web" />)
     await press(user, within(sidebar()).getByRole("button", { name: starts("Settings") }))
     const sections = within(screen.getByRole("navigation", { name: "Settings sections" }))
-    expect(sections.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["This browser", "Appearance", "Devices", "Server"])
+    expect(sections.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["General", "Appearance", "Lock and unlock", "Devices", "Server"])
   })
 })
 
