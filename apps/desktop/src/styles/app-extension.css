@@ -113,6 +113,19 @@
   --c-app-frame-list-compact: calc(var(--spacing) * 80);
 }
 
+/* Mono is for secrets and codes (Sean, the approved canvas): a Field Row's
+   plain value is set like any other text. unicron sets it in mono (a gap
+   noted in docs/plan/94); a code in a row asks for mono itself. */
+[data-slot="field-row-value-line"] {
+  font-family: var(--type-ui-family);
+  font-size: var(--type-ui-size);
+}
+
+/* An open item's bar runs edge to edge, so its column keeps no gutter: what is under the bar holds its own. */
+[data-slot="app-frame-detail"]:has(> [data-detail-bar]) {
+  padding-inline-start: 0;
+}
+
 /* The edge-to-edge sidebar leaves the frame no gutter, and unicron's
    SettingsFrame adds none for it (a gap noted in docs/plan/94). */
 [data-flush] [data-slot="settings-frame"] > [data-slot="app-frame-list"] {

@@ -14,7 +14,7 @@ import { malformedLists } from "@/test/a11y"
 import { fakeDepth } from "@/test/fake-depth"
 import { TEMPLATES } from "@/test/templates-fixture"
 
-import { bottomCopyOf, bottomRowOf, overlineOf } from "./detail-model"
+import { bottomCopyOf, bottomRowOf, aboutLine } from "./detail-model"
 import { DetailPane } from "./detail-pane"
 
 vi.mock("@/app/notify", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/app/notify")>()), notify: vi.fn(() => 1) }))
@@ -46,23 +46,23 @@ beforeEach(() => {
 })
 
 describe("the detail frame (brief I1)", () => {
-  it("the overline names the kind, then what tells it apart; the title; the mono line names the site and the edit, never 'added' (W3)", async () => {
+  it("one line under the title names the kind and the edit, never 'added' (W3)", async () => {
     const edited = Date.UTC(2026, 10, 8, 12) / 1000
     mount(shows(item("login", [plain("user", "username", "sam"), hidden("pw", "password", "password"), plain("url.0", "website", "https://store.example.test/", "url")], { edited_at: edited })))
     expect(await screen.findByRole("heading", { name: "Thing" })).toBeInTheDocument()
-    expect(screen.getByText("Login")).toBeInTheDocument()
-    expect(screen.getByText(/^store\.example\.test · edited 2026\.11\.0[78]$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Login · .*Edited Nov [78](, 2026)?$/)).toBeInTheDocument()
     expect(screen.queryByText(/added/)).not.toBeInTheDocument()
   })
 
-  it("says the methods, a variant, a brand and the state in the overline", () => {
-    const facts = { passkeys: true, codes: true }
-    expect(overlineOf(item("login", [hidden("pw", "p")]), null, facts)).toBe("Login · passkey + code")
-    expect(overlineOf(item("login", []), null, facts)).toBe("Login · passkey + code · no password")
-    expect(overlineOf(item("card", [plain("card.type", "Brand", "Visa")]), null, { passkeys: false, codes: false })).toBe("Card · Visa")
-    expect(overlineOf(item("identity", [], { access: "view" }), TEMPLATES.kinds.find((k) => k.variant === "passport")!, { passkeys: false, codes: false })).toMatch(/^Identity · passport · shared with you · view$/)
-    expect(overlineOf(item("login", [], { state: "trashed" }), null, { passkeys: false, codes: false })).toBe("Login · recently deleted")
-    expect(overlineOf(item("code", []), null, { passkeys: false, codes: true, code: { variant: "steam", digits: 5 } })).toBe("Code · Steam")
+  it("says the vault, a variant, a brand and the state in the line, never the methods", () => {
+    const edited_at = Date.UTC(2026, 10, 8, 12) / 1000
+    const now = Date.UTC(2026, 11, 1, 12) / 1000
+    const about = (detail: ItemDetail, template: Parameters<typeof aboutLine>[1] = null, facts: Partial<Parameters<typeof aboutLine>[2]> = {}) => aboutLine({ ...detail, edited_at }, template, { now, ...facts })
+    expect(about(item("login", [hidden("pw", "p")]), null, { vault: "Personal" })).toBe("Login · Personal · Edited Nov 8")
+    expect(about(item("card", [plain("card.type", "Brand", "Visa")]))).toBe("Card · Visa · Edited Nov 8")
+    expect(about(item("identity", [], { access: "view" }), TEMPLATES.kinds.find((k) => k.variant === "passport")!)).toBe("Identity · passport · shared with you · view · Edited Nov 8")
+    expect(about(item("login", [], { state: "trashed" }))).toBe("Login · recently deleted · Edited Nov 8")
+    expect(about(item("code", []), null, { code: { variant: "steam", digits: 5 } })).toBe("Code · Steam · Edited Nov 8")
   })
 
   it("loading draws skeleton rows; a failed open is a critical Empty State with the core's words, the id and Try again", async () => {
@@ -96,24 +96,27 @@ describe("the detail frame (brief I1)", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false")
     await userEvent.setup().click(toggle)
     expect(toggle).toHaveAttribute("aria-expanded", "true")
-    expect(screen.getByRole("button", { name: /^History/ })).toBeInTheDocument()
+    expect(within(screen.getByRole("group", { name: "Version" })).getByRole("button", { name: "History" })).toBeInTheDocument()
     expect(localStorage.getItem("lockdown.detail.details-open")).toBe("1")
   })
 })
 
-describe("Details: one list of rows, only those that apply (brief I4)", () => {
-  const ROWS = ["Folder", "Tags", "Signed in elsewhere", "Crown jewel", "Ask before the security code", "Version"] as const
+describe("the two folds: this item's settings and its details, only the rows that apply (D1056)", () => {
+  const ROWS = ["Signed in elsewhere", "Crown jewel", "Ask before the security code", "Folder", "Tags", "Version"] as const
   const shown = () => ROWS.filter((name) => screen.queryByRole("group", { name }))
-  // Details remembers on this device that it was opened, so a second item opens with it open.
+  // Each fold remembers on this device that it was opened, so a second item opens with it open.
   const openDetails = async () => {
-    const toggle = await screen.findByRole("button", { name: /^Details/ })
-    if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.setup().click(toggle)
+    await screen.findByRole("button", { name: /^Details/ })
+    for (const name of [/^This item's settings/, /^Details/]) {
+      const toggle = screen.queryByRole("button", { name })
+      if (toggle && toggle.getAttribute("aria-expanded") !== "true") await userEvent.setup().click(toggle)
+    }
   }
 
   it("a login of one's own: where it is, signed in elsewhere, crown jewel and version; no card row", async () => {
     mount(shows(item("login", [plain("user", "username", "sam")])))
     await openDetails()
-    expect(shown()).toEqual(["Folder", "Tags", "Signed in elsewhere", "Crown jewel", "Version"])
+    expect(shown()).toEqual(["Signed in elsewhere", "Crown jewel", "Folder", "Tags", "Version"])
     expect(screen.getByRole("group", { name: "Signed in elsewhere" })).toHaveTextContent("Nowhere")
     expect(screen.getByRole("group", { name: "Crown jewel" })).toHaveTextContent("No")
     expect(screen.queryByRole("switch", { name: "Include in exports and backups" })).not.toBeInTheDocument()
@@ -122,11 +125,11 @@ describe("Details: one list of rows, only those that apply (brief I4)", () => {
   it("a note has no sign-in rows; a card says whether it asks before its security code", async () => {
     const { unmount } = mount(shows(item("note", [plain("body", "Note", "Gate code 4411")])))
     await openDetails()
-    expect(shown()).toEqual(["Folder", "Tags", "Crown jewel", "Version"])
+    expect(shown()).toEqual(["Crown jewel", "Folder", "Tags", "Version"])
     unmount()
     mount(shows(item("card", [plain("card.type", "Brand", "Visa")], { reprompt: true })))
     await openDetails()
-    expect(shown()).toEqual(["Folder", "Tags", "Crown jewel", "Ask before the security code", "Version"])
+    expect(shown()).toEqual(["Crown jewel", "Ask before the security code", "Folder", "Tags", "Version"])
     expect(screen.getByRole("group", { name: "Ask before the security code" })).toHaveTextContent("Yes")
   })
 
@@ -183,10 +186,11 @@ describe("the item's ⋯ menu (brief I1)", () => {
     return (await screen.findAllByRole("menuitem")).map((m) => m.textContent?.trim())
   }
 
-  it("the person's own item: every row, Move to Recently deleted last", async () => {
+  it("the person's own item: what has no button beside it, Move to Recently deleted last", async () => {
     mount(shows(login()), { rows: [summary()] })
     const rows = await rowsOf()
-    expect(rows).toEqual(["Add to favorites", "Folder and tags…", "Share…", "Archive", "History", "Signing in on a TV?", "Keep as a crown jewel", "Move to Recently deleted"])
+    expect(rows).toEqual(["Folder and tags…", "Archive", "Signing in on a TV?", "Keep as a crown jewel", "Move to Recently deleted"])
+    for (const name of ["Add to favorites", "Share", "Edit", "History"]) expect(screen.getByRole("button", { name, hidden: true })).toBeInTheDocument()
   })
 
   it("a share with edit keeps the menu; a view-only share and a fill-only share have none", async () => {
@@ -204,7 +208,7 @@ describe("the item's ⋯ menu (brief I1)", () => {
 
   it("in Recently deleted: Restore and Delete for good", async () => {
     mount(shows(item("login", [plain("user", "username", "sam")], { state: "trashed" })))
-    expect(await rowsOf()).toEqual(["Restore", "History", "Delete for good"])
+    expect(await rowsOf()).toEqual(["Restore", "Delete for good"])
     expect(screen.getByText(/In Recently deleted\. Deleted for good after 30 days\./)).toBeInTheDocument()
   })
 
@@ -262,13 +266,13 @@ describe("the phone's bottom row follows the row's quick copy (brief I1)", () =>
 })
 
 describe("one rule for every kind (brief I2)", () => {
-  it("a Wi-Fi network: its section, the template's labels, yes or no, and large type on the password as a text action", async () => {
+  it("a Wi-Fi network: its section, the template's labels, yes or no, and large type in the password's ⋯", async () => {
     mount(shows(item("wi-fi", [plain("wifi.ssid", "Network name", "home-net"), hidden("wifi.passphrase", "password"), plain("wifi.hidden", "hidden", "true", "boolean")])))
     const network = await screen.findByRole("region", { name: "Network" })
     expect(network).toHaveTextContent("home-net")
     expect(within(network).getByText("Hidden network")).toBeInTheDocument()
     expect(network).toHaveTextContent("Yes")
-    expect(within(network).getByRole("button", { name: "Show large type" })).toBeInTheDocument()
+    expect(within(network).getByRole("button", { name: "More actions for Password" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Guest card" })).toBeInTheDocument()
   })
@@ -293,7 +297,7 @@ describe("one rule for every kind (brief I2)", () => {
     mount(shows(item("passkey", [plain("passkey.0.rp_id", "relying party", "example.com"), hidden("passkey.0.key", "private key", "passkey")])))
     expect(await screen.findByText(/made by a site and used from the browser/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument()
-    expect(screen.getByText("Passkey · no password")).toBeInTheDocument()
+    expect(screen.getByText(/^Passkey · /)).toBeInTheDocument()
   })
 
   it("a note: its body in Prose from the Markdown", async () => {
@@ -413,10 +417,10 @@ describe("one Security box (design review R2)", () => {
         </DepthClientProvider>
       </ClientProvider>
     )
-    localStorage.setItem("lockdown.detail.details-open", "1")
+    localStorage.setItem("lockdown.detail.settings-open", "1")
     const { rerender } = render(tree(false))
     await screen.findByRole("region", { name: "Security" })
-    // Who can get its values is one row of Details now (brief I4), drawn once however often the pane redraws.
+    // Who can get its values is one row of this item's settings (D1056), drawn once however often the pane redraws.
     await screen.findByRole("group", { name: "Who can get its values" })
     for (let poll = 0; poll < 3; poll += 1) {
       rerender(tree(false))

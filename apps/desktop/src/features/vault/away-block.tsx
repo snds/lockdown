@@ -143,7 +143,7 @@ export function AwayBlock({ itemId, title, away, canEdit, onChanged, size = "def
 
   if (!away.length && !canEdit) return null
   return (
-    <section aria-label="Signed in elsewhere" className="flex flex-col">
+    <section aria-label="Signed in elsewhere" className="flex flex-col not-first:rule-t">
       {away.length === 0 ? (
         <FieldRow size={size} label="Signed in elsewhere" action={<FieldRowAction onClick={() => setLogging(true)}>Add</FieldRowAction>}>
           Nowhere

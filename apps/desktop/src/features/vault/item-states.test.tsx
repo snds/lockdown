@@ -57,7 +57,7 @@ describe("a conflict on the open item (brief I8, X3 row 5)", () => {
     expect(block.getAttribute("data-needs-you-row")).toBe("5")
     expect(block).toHaveTextContent("Conflict · 2 copies")
     expect(block).toHaveTextContent("Two devices changed this item at the same time.")
-    expect(block).toHaveTextContent(/The other copy: edited 2026\.11\.0[23]/)
+    expect(block).toHaveTextContent(/The other copy: edited Nov [23](, 2026)?\./)
     // Not twice: the notice slot draws no second yellow shape and no warning Banner for it.
     expect(screen.queryByRole("region", { name: "Waiting on you" })).toBeNull()
     expect(screen.getAllByRole("button", { name: "Keep this copy" })).toHaveLength(1)
@@ -154,12 +154,5 @@ describe("Show large type on every hidden field (brief I9, D242)", () => {
     await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1))
     await user.keyboard("{Escape}")
     await waitFor(() => expect(viewer).not.toBeInTheDocument())
-  })
-
-  it("is a visible action on a Wi-Fi password, next to the guest card", async () => {
-    mount(shows(item("wi-fi", [plain("wifi.ssid", "Network name", "home-net"), hidden("wifi.passphrase", "password")])))
-    await screen.findByRole("heading", { name: "Tern Airlines" })
-    expect(await screen.findByRole("button", { name: "Show large type" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Guest card" })).toBeInTheDocument()
   })
 })

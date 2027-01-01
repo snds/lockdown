@@ -5,7 +5,7 @@ import { AdaptiveDialog, Badge, ConfirmDialog, FieldRow, FieldRowAction } from "
 import { useGate } from "@/app/gate"
 import { describeError } from "@/core/client"
 import type { FieldView } from "@/core/types"
-import { fullDate, whenLocal } from "@/lib/format"
+import { fullDate, shortDate, whenLocal } from "@/lib/format"
 
 import { usePasskeyClient, type PasskeyView } from "./passkey-client"
 import { upgradeLine } from "./use-passkey-upgrades"
@@ -25,8 +25,8 @@ function fromFields(fields: FieldView[]): { rp: string; user: string }[] {
   return [...groups.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([, g]) => g)
 }
 
-/** The row's value, as Mobile / 02 draws it: who made it, then when ("Lockdown // 2026.10.02"). */
-const madeWords = (p: PasskeyView) => (p.created ? `${p.provider} · ${fullDate(p.created)}` : p.provider)
+/** The line under the account (the Vault board): when it was made and whether it syncs (`Made Oct 2 · Syncs`). */
+const madeWords = (p: PasskeyView) => [p.created ? `Made ${shortDate(p.created)}` : null, p.backed_up ? "Syncs" : "This device only"].filter(Boolean).join(" · ")
 
 /** "With your vault" when it syncs (BS), otherwise "This device only" (brief I3; no device names, W9). */
 const syncWords = (p: PasskeyView) => (p.backed_up ? "With your vault" : "This device only")
@@ -124,9 +124,9 @@ export function PasskeysBlock({
           ))
         : views.map((p) => {
             const added = p.upgrade ?? noticed[p.credential_id]
-            const description = p.hidden ? `${p.hidden.reason} (${whenLocal(p.hidden.at)}). Lockdown hid it rather than deleting it, in case the site was wrong.` : added ? upgradeLine(added) : nameOf(p)
+            const description = p.hidden ? `${p.hidden.reason} (${whenLocal(p.hidden.at)}). Lockdown hid it rather than deleting it, in case the site was wrong.` : added ? upgradeLine(added) : madeWords(p)
             return (
-              <div key={p.credential_id} role="listitem" aria-label={`Passkey for ${p.rp_id}`}>
+              <div key={p.credential_id} role="listitem" className="not-first:rule-t" aria-label={`Passkey for ${p.rp_id}`}>
                 <FieldRow
                   size={size}
                   label="Passkey"
@@ -145,7 +145,7 @@ export function PasskeysBlock({
                     </>
                   }
                 >
-                  {madeWords(p)}
+                  {nameOf(p)}
                 </FieldRow>
               </div>
             )

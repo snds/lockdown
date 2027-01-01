@@ -34,25 +34,18 @@ const LAYOUT_OF: Record<CodeDisplayDensity, CodeDisplayLayout> = { detail: "fiel
 const digitsOf = (n: number): 5 | 6 | 8 | undefined => (n === 5 || n === 6 || n === 8 ? n : undefined)
 
 /**
- * unicron's CodeDisplay fed by the `codes` command: current, next, the
- * period and the end of the current code on the host's clock. Copy goes
- * through `copy_code` on the Rust clipboard path (the component says
- * which of the two it means; in a code's last seconds that is the next
- * one), and the clear at the countdown's end names the shell's number for
- * that copy, so it runs only while that copy is still the shell's last
- * write (`clipboard_clear`; D105, D115). An HOTP code's "Next code" asks
- * the core to move the counter on (`advance_code`, a new item version, so
- * it syncs; a crown jewel's asks first) and shows the code it answers
- * with until the next `codes` read carries it. "Fix clock" opens the OS
- * date settings where a URL for them exists, else says where to look.
- * There is no haptic on desktop, so `onHaptic` is left out. The core does
- * not measure clock skew yet, so the skew notice stays dormant.
+ * What a code can do on this host, for every way one is drawn. Copy goes
+ * through `copy_code` on the Rust clipboard path, by id, and the clear at
+ * the countdown's end names the shell's number for that copy, so it runs
+ * only while that copy is still the shell's last write (`clipboard_clear`;
+ * D105, D115). `advance` moves an HOTP counter on (`advance_code`, a new
+ * item version, so it syncs; a protected item's asks first) and `advanced`
+ * is the code it answered with, until the next `codes` read carries it.
  */
-export function ItemCodeDisplay({ code, now, expiresAt, density = "detail", layout, label, rule, menu }: ItemCodeDisplayProps) {
+export function useCodeActions(code: CodeView) {
   const client = useClient()
   const gate = useGate()
   const { settings } = useSettings()
-  const timed = code.variant !== "hotp"
   const lastCopy = useRef<number | null>(null)
   // The step the core answered with, for the code view it moved on from; a newer view replaces it.
   const base = `${code.current}/${code.counter ?? ""}`
@@ -96,6 +89,27 @@ export function ItemCodeDisplay({ code, now, expiresAt, density = "detail", layo
       .catch((e) => toast.error(describeError(e)))
   }
 
+  return { copy, clear, advance, advanced, fixClock, clearSecs: settings.clipboard_clear_secs }
+}
+
+/**
+ * unicron's CodeDisplay fed by the `codes` command: current, next, the
+ * period and the end of the current code on the host's clock. Copy goes
+ * through `copy_code` on the Rust clipboard path (the component says
+ * which of the two it means; in a code's last seconds that is the next
+ * one), and the clear at the countdown's end names the shell's number for
+ * that copy, so it runs only while that copy is still the shell's last
+ * write (`clipboard_clear`; D105, D115). An HOTP code's "Next code" asks
+ * the core to move the counter on (`advance_code`, a new item version, so
+ * it syncs; a crown jewel's asks first) and shows the code it answers
+ * with until the next `codes` read carries it. "Fix clock" opens the OS
+ * date settings where a URL for them exists, else says where to look.
+ * There is no haptic on desktop, so `onHaptic` is left out. The core does
+ * not measure clock skew yet, so the skew notice stays dormant.
+ */
+export function ItemCodeDisplay({ code, now, expiresAt, density = "detail", layout, label, rule, menu }: ItemCodeDisplayProps) {
+  const timed = code.variant !== "hotp"
+  const { copy, clear, advance, advanced, fixClock, clearSecs } = useCodeActions(code)
   return (
     <CodeDisplay
       variant={code.variant}
@@ -112,7 +126,7 @@ export function ItemCodeDisplay({ code, now, expiresAt, density = "detail", layo
       issuer={code.issuer ?? undefined}
       account={code.account ?? (code.issuer ? undefined : code.title)}
       warnings={code.warnings.filter((w): w is CodeDisplayWarning => (KNOWN_WARNINGS as readonly string[]).includes(w))}
-      clipboardTimer={settings.clipboard_clear_secs}
+      clipboardTimer={clearSecs}
       onCopy={copy}
       onAdvance={timed ? undefined : advance}
       counter={timed ? undefined : (advanced?.counter ?? code.counter ?? undefined)}

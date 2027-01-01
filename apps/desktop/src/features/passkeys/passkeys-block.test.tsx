@@ -50,10 +50,10 @@ const details = async (user: ReturnType<typeof userEvent.setup>, rp = "example.c
 }
 
 describe("the passkeys on an item", () => {
-  it("a row as the frames draw it (who made it, when, its account); the details name the provider and its ID, the backup flag, the dates, and never a key", async () => {
+  it("a row as the board draws it (its account, when it was made, whether it syncs); the details name the provider and its ID, the backup flag, the dates, and never a key", async () => {
     mount(fake({ list: () => Promise.resolve([view()]) }))
     const row = await screen.findByRole("listitem", { name: "Passkey for example.com" })
-    expect(row).toHaveTextContent(`Lockdown · ${fullDate(1_760_000_000)}`)
+    expect(row).toHaveTextContent(/Made Oct \d+(, 2025)? · Syncs/)
     expect(row).toHaveTextContent("sean@example.com (Sean)")
     const dialog = await details(userEvent.setup())
     expect(dialog).toHaveTextContent("Lockdown")

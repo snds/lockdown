@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from "react"
+import { createContext, useContext, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 
 import { AppFrameColumn, AppFrameDetail, AppFrameInset, AppFrameList, EmptyState, useAppFrame, type IconName } from "@unicron/ui"
 
@@ -63,6 +64,23 @@ export function WaitingInDetail() {
   return <NeedsYouSlot />
 }
 
+/** Where an open item puts its actions beside the list: the 48 px bar over the detail. Null where the detail is pushed. */
+const DetailBarContext = createContext<HTMLElement | null>(null)
+
+/**
+ * The open item's actions, in the bar over the detail as the Vault board
+ * draws it (D1056). Draws nothing where the detail is pushed: there the item
+ * puts them by its title (`useHasDetailBar`). Draw it with no children while
+ * the item opens, and the bar already has its height.
+ */
+export function DetailBar({ children }: { children?: ReactNode }) {
+  const slot = useContext(DetailBarContext)
+  return slot ? createPortal(<div className="flex h-12 items-center justify-end gap-1 px-3 rule-b">{children}</div>, slot) : null
+}
+export function useHasDetailBar(): boolean {
+  return useContext(DetailBarContext) !== null
+}
+
 export function MasterDetail({ bar, header, title, list, detail, onBack, emptyLabel }: MasterDetailProps) {
   const frame = useAppFrame()
   // A pull down on the phone's list runs the place's refresh (brief 3.3); its plain path is "Check again".
@@ -71,6 +89,7 @@ export function MasterDetail({ bar, header, title, list, detail, onBack, emptyLa
   // What waits on the person (brief X3) sits at the top of the main content column: the detail beside
   // the list, or the one column that shows where the detail is pushed. A phone shows the strip instead.
   const needsYou = useNeedsYouBlock()
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const needsYouInDetail = frame.split || hasDetail
   return (
     <>
@@ -88,6 +107,7 @@ export function MasterDetail({ bar, header, title, list, detail, onBack, emptyLa
         </div>
       </AppFrameList>
       <AppFrameDetail open={hasDetail} onBack={onBack} bleed>
+        {frame.split && <div ref={setBarSlot} data-detail-bar="" className="sticky top-0 z-20 bg-surface-ground empty:hidden" />}
         {/* With no detail open (a fold's far half), the block tops the column. An open item draws it
             itself, under the item's title, as Figma draws it (Lockdown 8): the title first says which
             login a request is about. */}
@@ -100,7 +120,7 @@ export function MasterDetail({ bar, header, title, list, detail, onBack, emptyLa
           {hasDetail ? (
             <DetailNeedsYouContext.Provider value={needsYou}>
               {!frame.split && <h1 className="sr-only">{title}</h1>}
-              {detail}
+              <DetailBarContext.Provider value={frame.split ? barSlot : null}>{detail}</DetailBarContext.Provider>
             </DetailNeedsYouContext.Provider>
           ) : (
             <AppFrameInset>

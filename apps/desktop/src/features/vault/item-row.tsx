@@ -1,5 +1,6 @@
 import { Highlight, Icon, ListRow, SwipeRow, cn, useAppFrame } from "@unicron/ui"
 
+import { FadeText } from "@/components/fade-text"
 import { useCallback, useRef, type ReactNode } from "react"
 
 import { useSettings } from "@/app/settings"
@@ -78,7 +79,11 @@ export function ItemRow({ row, selected, onSelect, actions, line, needs = null, 
       render={swipes ? <div /> : <li aria-posinset={posinset} aria-setsize={position?.of} />}
       selected={selected}
       onClick={() => onSelect(row.id)}
-      title={<span className="font-medium">{mark ? <Highlight text={title} query={mark} /> : title}</span>}
+      title={
+        <FadeText>
+          <span className="font-medium">{mark ? <Highlight text={title} query={mark} /> : title}</span>
+        </FadeText>
+      }
       leading={<ItemTile row={row} />}
       marks={row.favourite ? <Icon name="star--filled" size="sm" label="Favorite" /> : undefined}
       meta={

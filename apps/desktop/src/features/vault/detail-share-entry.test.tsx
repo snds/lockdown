@@ -92,14 +92,11 @@ describe("an item by the person's right in it", () => {
     expect(rows).not.toContain("Share…")
   })
 
-  it("the person's own item offers Share… in its ⋯ menu (brief 3.6): with someone, or as a link", async () => {
+  it("the person's own item offers Share beside Edit (D1056): with someone, or as a link", async () => {
     mount(login())
     const user = userEvent.setup({ pointerEventsCheck: 0 })
-    // Not a button of its own beside Edit: one strong control in the head.
-    expect(await screen.findByRole("button", { name: "More for this item" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument()
-    expect(await menuRows()).toContain("Share…")
-    await user.click(screen.getByRole("menuitem", { name: "Share…" }))
+    // Its own button, so the ⋯ doesn't repeat it.
+    await user.click(await screen.findByRole("button", { name: "Share" }))
     const ways = await screen.findByRole("list", { name: /^Ways to share/ })
     expect(within(ways).getByText("With someone…")).toBeInTheDocument()
     expect(within(ways).getByText("As a link…")).toBeInTheDocument()

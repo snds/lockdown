@@ -13,7 +13,7 @@ import type { Control, FieldView } from "@/core/types"
 import { protectFor, useCaptureProtect, useHygieneClient } from "@/features/hygiene/hygiene-client"
 
 import { dateWords, siteWords } from "./detail-model"
-import { LARGE_TYPE_LIFETIME_S, ShowFieldLargeType } from "./large-type"
+import { LARGE_TYPE_LIFETIME_S } from "./large-type"
 
 export type { SecretFormat }
 
@@ -29,11 +29,9 @@ interface ItemFieldProps {
   format?: SecretFormat
   /**
    * "Show large type" for this hidden field, named so ("Wi-Fi password · Home"). It is the first row
-   * of the field's ⋯ (D242, brief I9), unless `largeTypeAction` puts it on the row as a text action.
+   * of the field's ⋯ (D242, D1056).
    */
   largeType?: string
-  /** A Wi-Fi password keeps SHOW LARGE TYPE as a visible text action (brief I9). */
-  largeTypeAction?: boolean
   /** The template's control, when the field is in one: how a plain value is drawn (yes / no, dates, paragraphs). */
   control?: Control
   /**
@@ -92,7 +90,7 @@ const COPIED_MS = 2000
  * and the component makes the reveal a tap with the crown-jewel lifetime
  * on its own (a hold cannot outlive the gate's dialog or the OS prompt).
  */
-export function ItemField({ itemId, field, onNotice: _onNotice, format = "plain", largeType, largeTypeAction = false, control, fillOnly = false, size = "default", remote }: ItemFieldProps) {
+export function ItemField({ itemId, field, onNotice: _onNotice, format = "plain", largeType, control, fillOnly = false, size = "default", remote }: ItemFieldProps) {
   const client = useClient()
   const gate = useGate()
   const { settings } = useSettings()
@@ -153,7 +151,6 @@ export function ItemField({ itemId, field, onNotice: _onNotice, format = "plain"
     return <SecretField fillOnly label={field.label} size={size} remote={remote} />
   }
   if (field.hidden) {
-    const inMenu = largeType && !largeTypeAction
     return (
       <>
         <SecretField
@@ -168,16 +165,14 @@ export function ItemField({ itemId, field, onNotice: _onNotice, format = "plain"
           errorText={coreWords}
           remote={remote}
           menu={
-            inMenu ? (
+            largeType ? (
               <AdaptiveMenuItem icon="text--scale" disabled={gate.asking} onSelect={() => setBig(true)}>
                 Show large type
               </AdaptiveMenuItem>
             ) : undefined
           }
-        >
-          {largeType && largeTypeAction && <ShowFieldLargeType itemId={itemId} fieldId={fieldId} title={largeType} />}
-        </SecretField>
-        {inMenu && <LargeTypeView open={bigOpen} onOpenChange={setBig} getSecret={getLarge} title={largeType} groupSize={3} lifetime={LARGE_TYPE_LIFETIME_S} />}
+        />
+        {largeType && <LargeTypeView open={bigOpen} onOpenChange={setBig} getSecret={getLarge} title={largeType} groupSize={3} lifetime={LARGE_TYPE_LIFETIME_S} />}
       </>
     )
   }

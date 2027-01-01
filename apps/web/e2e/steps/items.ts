@@ -10,12 +10,14 @@ export const row = (page: Page, title: RegExp): Locator => rows(page, title).fir
 /** An item's title anywhere it is drawn. */
 export const titled = (page: Page, title: string): Locator => page.getByText(title)
 
-/** Opens an item from the list, with its Details (shut by default, brief I4) open too, so every part of it can be read. */
+/** Opens an item from the list, with its two folds (shut by default, D1056) open too, so every part of it can be read. */
 export async function openItem(page: Page, title: RegExp) {
   await row(page, title).click()
-  const details = page.locator("button[aria-expanded]").filter({ hasText: /^Details/ })
-  await details.waitFor()
-  if ((await details.getAttribute("aria-expanded")) !== "true") await details.click()
+  await page.locator("button[aria-expanded]").filter({ hasText: /^Details/ }).waitFor()
+  for (const fold of [/^This item's settings/, /^Details/]) {
+    const toggle = page.locator("button[aria-expanded]").filter({ hasText: fold })
+    if ((await toggle.count()) && (await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
+  }
 }
 
 /** Presses one of the open item's own actions. */
