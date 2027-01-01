@@ -1,21 +1,18 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react"
 
-import { EmptyState, useAppFrame } from "@unicron/ui"
+import { Button, Icon, useAppFrame } from "@unicron/ui"
+
+import { usePageHead } from "@/app/page-head"
 
 /**
- * One Sharing tab's list and detail inside the page's one column (brief
- * S1): side by side at the expanded width, the list a column of the
- * frame's list width and the detail after a rule; narrower, the list is
- * the tab and a chosen row pushes its detail over the whole page. A pushed
- * detail tells the frame so, the way unicron's detail column does
- * (`setDetailOpen`, `setBack`): the phone's top bar and the status line's
- * leading slot at medium width then carry the way back to the list.
- *
- * App.tsx mounts Sharing in one `PageColumn`, so the frame's own list and
- * detail columns are not available here (doc 90 §5, gap 1).
+ * One Sharing tab in the page's one column (the approved Sharing board,
+ * D1061): its list, or what was opened from it. An open one takes the page.
+ * The way back is the phone's top bar, or the status line's leading slot at
+ * medium width, as for every pushed detail (`setDetailOpen`, `setBack`);
+ * beside the whole sidebar there is no line, so the page draws it.
  */
-export function SharingPanes({ name, list, detail, onBack, backLabel, emptyBody }: {
-  /** The tab's name: the list's region name and the overline of "Nothing open." */
+export function SharingPanes({ name, list, detail, onBack, backLabel }: {
+  /** The tab's name: the list's region name. */
   name: string
   list: ReactNode
   /** What is open, or null. */
@@ -23,38 +20,55 @@ export function SharingPanes({ name, list, detail, onBack, backLabel, emptyBody 
   onBack: () => void
   /** Where Back goes, in words ("People"). */
   backLabel: string
-  /** "Pick a person to see them here." */
-  emptyBody: string
 }) {
   const frame = useAppFrame()
   const open = detail !== null
   usePushedDetail(!frame.split && open, onBack, backLabel)
-  if (!frame.split)
-    return open ? (
-      <section aria-label={`${name}: open`} className="flex min-w-0 flex-col gap-6">
-        {detail}
-      </section>
-    ) : (
-      <section aria-label={name} className="flex min-w-0 flex-col gap-6">
-        {list}
-      </section>
-    )
-  return (
-    <div className="grid grid-cols-[var(--c-app-frame-list)_minmax(0,1fr)] items-start gap-x-(--c-app-frame-split-gap)">
-      <section aria-label={name} className="flex min-w-0 flex-col gap-6">
-        {list}
-      </section>
-      <section aria-label={`${name}: open`} className="rule-l flex min-w-0 flex-col gap-6 pl-6">
-        {detail ?? <EmptyState overline={name} title="Nothing open." body={emptyBody} />}
-      </section>
-    </div>
+  return open ? (
+    <section aria-label={`${name}: open`} className="flex min-w-0 flex-col gap-6">
+      {frame.split && (
+        <div className="-ms-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+            <Icon name="chevron--left" data-icon="inline-start" />
+            {backLabel}
+          </Button>
+        </div>
+      )}
+      {detail}
+    </section>
+  ) : (
+    <section aria-label={name} className="flex min-w-0 flex-col gap-6">
+      {list}
+    </section>
   )
 }
 
-/** Whether a detail is pushed over the page now (a phone, or medium width): the page head steps aside. */
-export function useSharingPushed(open: boolean): boolean {
-  const frame = useAppFrame()
-  return !frame.split && open
+/** Sharing's name and one line, with the page's controls at the end (the approved board). */
+export function SharingHead({ children }: { children?: ReactNode }) {
+  const { phone } = useAppFrame()
+  // What the shell adds to a page: Check again.
+  const { actions } = usePageHead({ title: "Sharing" })
+  return (
+    <header className={`flex gap-x-4 gap-y-3 ${phone ? "flex-col" : "items-start justify-between"}`}>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className={phone ? "type-large-title" : "type-title"}>Sharing</h1>
+        <p className="type-ui text-text-secondary">Who can open what you share, and what's shared with you.</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
+        {children}
+      </div>
+    </header>
+  )
+}
+
+/** The card a tab's rows sit in: each edge to edge, a hairline between. */
+export function ShareList({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="list" aria-label={label} className="flex flex-col overflow-hidden rounded-xl rule-box *:rounded-none *:px-4 *:not-first:rule-t">
+      {children}
+    </div>
+  )
 }
 
 /** Says to the frame that a detail is pushed, and how to go back, for as long as it is. */
@@ -76,11 +90,11 @@ function usePushedDetail(pushed: boolean, onBack: () => void, label: string) {
   }, [pushed, label, setDetailOpen, setBack])
 }
 
-/** The head of an open detail: its overline and its title, a level under the page's own. */
+/** The head of an open detail: its title, a level under the page's own, with a line over and under it where there is one. */
 export function paneHeading(overline: ReactNode, title: ReactNode, caption?: ReactNode) {
   return (
     <header className="flex flex-col gap-1">
-      <p className="type-overline text-text-label">{overline}</p>
+      {overline && <p className="type-overline text-text-label">{overline}</p>}
       <h2 className="type-title text-text-body break-words">{title}</h2>
       {caption && <p className="type-body text-text-secondary">{caption}</p>}
     </header>

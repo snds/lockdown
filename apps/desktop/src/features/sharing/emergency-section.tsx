@@ -45,7 +45,7 @@ import {
 import { OFFLINE_REASON } from "./people-section"
 import { ShareLayer } from "./share-layer"
 import { useSharingClient, type ContactView, type EmergencyView } from "./sharing-client"
-import { SharingPanes, paneHeading } from "./sharing-panes"
+import { ShareList, SharingPanes, paneHeading } from "./sharing-panes"
 
 const WAITS = [1, 2, 3, 7, 14, 30]
 
@@ -111,17 +111,17 @@ export function EmergencyTab({ grants, contacts, vaults, online, offline = !onli
       {mine.length > 0 && (
         <section aria-label="Your emergency contacts" className="flex flex-col">
           <SectionHeader title="Your emergency contacts" count={mine.length} />
-          <div role="list" aria-label="Your emergency contacts">
+          <ShareList label="Your emergency contacts">
             {mine.map(row)}
-          </div>
+          </ShareList>
         </section>
       )}
       {theirs.length > 0 && (
         <section aria-label="People who trust you" className="flex flex-col">
           <SectionHeader title="People who trust you" count={theirs.length} />
-          <div role="list" aria-label="People who trust you">
+          <ShareList label="People who trust you">
             {theirs.map(row)}
-          </div>
+          </ShareList>
         </section>
       )}
     </>
@@ -132,7 +132,6 @@ export function EmergencyTab({ grants, contacts, vaults, online, offline = !onli
         name="Emergency"
         backLabel="Emergency"
         onBack={() => onSelect(null)}
-        emptyBody="Pick a contact to see where it stands."
         list={list}
         detail={open ? <GrantDetail key={open.grant_id} grant={open} vaults={vaults} online={online} reason={reason} onGrants={onGrants} onChanged={onChanged} onNotice={onNotice} /> : null}
       />

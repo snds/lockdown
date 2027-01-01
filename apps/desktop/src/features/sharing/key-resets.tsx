@@ -4,7 +4,7 @@ import { useGate } from "@/app/gate"
 import { useNeedsYouSource, type NeedsYouEntry } from "@/app/needs-you"
 import { describeError } from "@/core/client"
 
-import { RESET_TITLE, letBackInNotice } from "./key-resets-words"
+import { RESET_HINT, RESET_TITLE, letBackInNotice } from "./key-resets-words"
 import { useSharingClient, type KeyResetView } from "./sharing-client"
 
 interface KeyResetsProps {
@@ -61,6 +61,7 @@ function KeyReset({ reset, onChanged, onNotice, onError, onLater }: { reset: Key
       priority: 6,
       title: RESET_TITLE,
       line: reset.words,
+      hint: RESET_HINT,
       action: { label: "Let them back in", onClick: () => void yes(), busy },
       textAction: { label: "Not now", onClick: onLater },
       shows: "sharing",

@@ -29,7 +29,7 @@ import { count, countName, fullDate, rowDate } from "@/lib/format"
 import { StopSharing } from "./item-share"
 import { OFFLINE_REASON } from "./people-section"
 import { RIGHT_NAMES, RIGHT_WORDS, useSharingClient, type ContactView, type MemberView, type SharingOverview, type VaultSharingView } from "./sharing-client"
-import { SharingPanes, paneHeading } from "./sharing-panes"
+import { ShareList, SharingPanes, paneHeading } from "./sharing-panes"
 
 const RIGHTS: Access[] = ["fill-only", "view", "edit", "manage"]
 
@@ -109,7 +109,7 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
             ) : undefined
           }
         />
-        <div role="list" aria-label="Vaults">
+        <ShareList label="Vaults">
           {shown.map((v) => (
             <ListRow
               key={v.id}
@@ -122,12 +122,12 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
               onClick={() => onSelect(v.id)}
             />
           ))}
-        </div>
+        </ShareList>
       </section>
       {items > 0 && (
         <section aria-label="Items shared one by one" className="flex flex-col">
           <SectionHeader title="Items shared one by one" count={items} />
-          <div role="list" aria-label="Items shared one by one">
+          <ShareList label="Items shared one by one">
             {overview.sent.map((s) => (
               <ListRow
                 key={s.share_id}
@@ -157,7 +157,7 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
                 }
               />
             ))}
-          </div>
+          </ShareList>
         </section>
       )}
       <StopSharing share={stopping} title={stopping ? titleOf(stopping.item_id) : ""} onClose={() => setStopping(null)} onStop={unshare} />
@@ -178,7 +178,6 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
       name="Vaults"
       backLabel="Vaults"
       onBack={() => onSelect(null)}
-      emptyBody="Pick a vault to see who has it."
       list={list}
       detail={open ? <VaultMembers key={open.id} vault={open} contacts={overview.contacts} online={online} onChanged={onChanged} onNotice={onNotice} onOpenPeople={onOpenPeople} /> : null}
     />
@@ -332,7 +331,7 @@ export function VaultMembers({ vault, contacts, online, onChanged, onNotice, onO
       {view && shared && (
         <section aria-label="Members" className="flex flex-col">
           <SectionHeader title="Members" count={members.length} />
-          <div role="list" aria-label="Members">
+          <ShareList label="Members">
             {members.map((m) => {
               const controls = manages && view.can_manage && !m.owner && !m.you
               return (
@@ -377,7 +376,7 @@ export function VaultMembers({ vault, contacts, online, onChanged, onNotice, onO
                 />
               )
             })}
-          </div>
+          </ShareList>
         </section>
       )}
       {view && !shared && !view.blocked && <p className="type-body text-text-secondary">Only you.</p>}

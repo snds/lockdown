@@ -13,7 +13,7 @@ import { OpenedPanel } from "./opened-panel"
 import { OFFLINE_REASON } from "./people-section"
 import { ShareLayer } from "./share-layer"
 import { useSharingClient, utf8, type OpenedView, type RequestView, type SendView } from "./sharing-client"
-import { SharingPanes } from "./sharing-panes"
+import { ShareList, SharingPanes } from "./sharing-panes"
 
 interface LinksTabProps {
   /** The server can be reached. */
@@ -23,8 +23,6 @@ interface LinksTabProps {
   onShareLink?: (link: string) => void
   /** KEEP IN MY VAULT on what a link held (not in the web vault, whose worker has no call for it). */
   canKeep?: boolean
-  /** Tells the page how many links and requests there are, for the tab's count. */
-  onCount?: (n: number) => void
   /** Tells the page whether a detail is open, so a pushed one can take the page (narrower than expanded). */
   onDetail?: (open: boolean) => void
 }
@@ -64,7 +62,7 @@ type Deleting = { kind: "send"; send: SendView } | { kind: "request"; request: R
  * asks first. The lists do not say what a link was called: the list calls
  * return no title (wish W8).
  */
-export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCount, onDetail }: LinksTabProps) {
+export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onDetail }: LinksTabProps) {
   const sharing = useSharingClient()
   const [sends, setSends] = useState<SendView[] | null>(null)
   const [requests, setRequests] = useState<RequestView[] | null>(null)
@@ -81,10 +79,9 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
       .then(([s, r]) => {
         setSends(s)
         setRequests(r)
-        onCount?.(s.length + r.length)
       })
       .catch((e) => setError(describeError(e)))
-  }, [online, sharing, onCount])
+  }, [online, sharing])
   useEffect(load, [load])
   const isOpen = opened !== null
   useEffect(() => onDetail?.(isOpen), [isOpen, onDetail])
@@ -138,7 +135,7 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
       {sends !== null && sends.length > 0 && (
         <section aria-label="Share links" className="flex flex-col">
           <SectionHeader title="Share links" count={sends.length} />
-          <div role="list" aria-label="Share links">
+          <ShareList label="Share links">
             {sends.map((s) => (
               <ListRow
                 key={s.send_id}
@@ -153,13 +150,13 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
                 }
               />
             ))}
-          </div>
+          </ShareList>
         </section>
       )}
       {requests !== null && requests.length > 0 && (
         <section aria-label="Requests" className="flex flex-col">
           <SectionHeader title="Requests" count={requests.length} />
-          <div role="list" aria-label="Requests">
+          <ShareList label="Requests">
             {requests.map((r) => (
               <ListRow
                 key={r.request_id}
@@ -182,7 +179,7 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
                 }
               />
             ))}
-          </div>
+          </ShareList>
         </section>
       )}
     </>
@@ -194,7 +191,6 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
         name="Links"
         backLabel="Links"
         onBack={() => setOpened(null)}
-        emptyBody="Open a link or an answer to see what it holds here."
         list={list}
         detail={opened ? <OpenedPanel key={opened.key} opened={opened.view} onNotice={onNotice} canKeep={canKeep} /> : null}
       />

@@ -18,6 +18,7 @@ import { describeError, isSignInNeeded, useClient } from "@/core/client"
 import type { ItemSummary, LockReason, LockState, Status, VaultView as VaultEntry } from "@/core/types"
 import { CodesView } from "@/features/codes/codes-view"
 import { useExpiryReminder } from "@/features/organization/expiry"
+import { SharingHead } from "@/features/sharing/sharing-panes"
 import { useAwayReminder } from "@/features/vault/use-away-reminder"
 import { VaultsProvider } from "@/features/organization/vaults-context"
 import { QuickPalette } from "@/features/palette/quick-palette"
@@ -390,16 +391,19 @@ function WebRoot({ session, server, link, clipboard }: WebRootProps) {
           )}
           {nav.area === "sharing" && (
             <PageColumn>
-              <Tabs value={nav.tab === "links" ? "links" : "people"} onValueChange={(tab) => go(`sharing-${tab}`)}>
-                <TabsList variant="line" aria-label="Sharing">
-                  {WEB_TABS.map((tab) => (
-                    <TabsTrigger key={tab} value={tab}>
-                      {TAB_LABELS[tab]}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              {nav.tab === "links" ? <LinksView link={link} clipboard={clipboard} /> : <PeopleView link={link} onNotice={notice} />}
+              <div className="mx-auto flex w-full max-w-190 flex-col gap-6 pt-8 pb-12">
+                <SharingHead />
+                <Tabs value={nav.tab === "links" ? "links" : "people"} onValueChange={(tab) => go(`sharing-${tab}`)}>
+                  <TabsList variant="line" aria-label="Sharing">
+                    {WEB_TABS.map((tab) => (
+                      <TabsTrigger key={tab} value={tab}>
+                        {TAB_LABELS[tab]}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+                {nav.tab === "links" ? <LinksView link={link} clipboard={clipboard} /> : <PeopleView link={link} vaults={vaults} onNotice={notice} />}
+              </div>
             </PageColumn>
           )}
           {nav.area === "security" && (

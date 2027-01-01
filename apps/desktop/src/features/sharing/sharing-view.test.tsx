@@ -6,7 +6,7 @@ import { vi } from "vitest"
 import { AppFrame, spellDigitGroups, splitDigitGroups } from "@unicron/ui"
 
 import { GateProvider } from "@/app/gate"
-import { NeedsYouSlot, WaitingHost } from "@/app/needs-you"
+import { UnderPageHead, WaitingHost } from "@/app/needs-you"
 import { SettingsProvider } from "@/app/settings"
 import { ClientProvider } from "@/core/client"
 import type { VaultView } from "@/core/types"
@@ -69,8 +69,9 @@ function Screen({ sharing, vaults = [personal], onNotice = () => {}, children }:
             <WaitingHost place={{ sharing: true, item: null }}>
               <VaultsProvider value={{ vaults, reload: () => {} }}>
                 <SharingClientProvider value={sharing}>
-                  <NeedsYouSlot />
-                  <SharingView rows={[]} onOpenItem={() => {}} onChanged={() => {}} onNotice={onNotice} />
+                  <UnderPageHead>
+                    <SharingView rows={[]} onOpenItem={() => {}} onChanged={() => {}} onNotice={onNotice} />
+                  </UnderPageHead>
                   {children}
                 </SharingClientProvider>
               </VaultsProvider>
@@ -110,35 +111,42 @@ async function openVault(user: ReturnType<typeof userEvent.setup>, name: string)
 }
 
 describe("the Sharing screen", () => {
-  it("shows your fingerprint in groups and the people pinned here, with whether each was compared", async () => {
-    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
-    expect(await screen.findByText(heard("Your fingerprint", MY_FINGERPRINT))).toBeInTheDocument()
-    expect(screen.getByLabelText("Your code to paste")).toHaveTextContent("lockdown:contact:v1:me:00")
-    const people = screen.getByRole("list", { name: "People" })
-    expect(within(people).getByText("bob@example.com")).toBeInTheDocument()
-    expect(within(people).getByRole("listitem")).toHaveTextContent("Fingerprint not compared")
+  it("one column: the name, one line, Invite someone, and a row a person with what they can open (D1061)", async () => {
+    const family: VaultSharingView = {
+      vault_id: "v1",
+      shared: true,
+      kind: "shared",
+      right: "manage",
+      can_manage: true,
+      members: [{ account_id: "acc-bob", login: "bob@example.com", right: "edit", right_words: "Edit", owner: false, you: false, verified: false }],
+      history: [],
+      blocked: null,
+    }
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ vaults: [family], emergency: [grant({ state: "accepted" })] })) }))
+    const people = await screen.findByRole("list", { name: "People" })
+    expect(within(people).getByRole("listitem")).toHaveTextContent("Personal, can edit · Emergency contact")
     expect(screen.getByRole("heading", { level: 1, name: "Sharing" })).toBeInTheDocument()
-    expect(screen.getByText("Sharing · 1 person · 0 shared vaults")).toBeInTheDocument()
+    expect(screen.getByText("Who can open what you share, and what's shared with you.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Invite someone" })).toBeInTheDocument()
     expect(screen.queryByText("You're offline.")).not.toBeInTheDocument()
   })
 
-  it("four tabs, People first; the detail says nothing is open until a person is picked", async () => {
+  it("four tabs, People first; a person takes the page, and People goes back", async () => {
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
     const tabs = await screen.findAllByRole("tab")
-    // Each count is in its tab's name, so a screen reader hears what is seen (Lockdown 30); none is hidden.
-    expect(tabs[0]).toHaveAccessibleName("People, 1")
-    expect(tabs[1]).toHaveAccessibleName("Vaults, 1")
-    expect(tabs[2]).toHaveAccessibleName("Links")
-    // Seen after the label (unicron's mark).
-    expect(tabs[0]).toHaveTextContent(/^People1/)
-    expect(screen.getByRole("tab", { name: /^People/ })).toHaveAttribute("aria-selected", "true")
-    expect(within(screen.getByRole("region", { name: "People: open" })).getByText("Nothing open.")).toBeInTheDocument()
+    expect(tabs.map((t) => t.textContent)).toEqual(["People", "Vaults", "Links", "Emergency"])
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true")
+    const user = userEvent.setup()
+    await openPerson(user, "bob@example.com")
+    expect(screen.queryByRole("list", { name: "People" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "People" }))
+    expect(await screen.findByRole("list", { name: "People" })).toBeInTheDocument()
   })
 
-  it("shows the code to compare as a QR code behind Show code", async () => {
+  it("Your code shows your fingerprint as a QR code and in groups", async () => {
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: /^Show code/ }))
+    await user.click(await screen.findByRole("button", { name: "Your code" }))
     const dialog = await screen.findByRole("dialog", { name: "Your code" })
     expect(within(dialog).getByRole("img", { name: /QR code of your fingerprint/ })).toBeInTheDocument()
     expect(within(dialog).getByText(heard("Your fingerprint", MY_FINGERPRINT))).toBeInTheDocument()
@@ -152,7 +160,8 @@ describe("the Sharing screen", () => {
     expect(alert.closest("[role=alert]")).toHaveTextContent(PAUSED_TITLE)
     expect(alert).toHaveTextContent("name an emergency contact")
     expect(within(alert.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "See status" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Look up" })).toBeDisabled()
+    await userEvent.setup().click(screen.getByRole("button", { name: "Invite someone" }))
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Look up" })).toBeDisabled()
   })
 
   it("someone who reset their account is the needs-you on Sharing, never a dialog, until it is answered", async () => {
@@ -165,14 +174,15 @@ describe("the Sharing screen", () => {
     await waitFor(() => expect(blocks()).toHaveLength(1))
     const block = blocks()[0] as HTMLElement
     expect(block).toHaveAttribute("data-needs-you-row", "6")
-    expect(block).toHaveTextContent(RESET_TITLE)
+    expect(block).toHaveAccessibleName(RESET_TITLE)
+    expect(block).toHaveTextContent(RESET_HINT)
     expect(block).toHaveTextContent("bob@example.com reset their account. Let them back in?")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     // Their detail says what yes means, so nobody says it by reflex.
     const detail = await openPerson(user, "bob@example.com")
     expect(within(detail).getByText(RESET_HINT)).toBeInTheDocument()
     // Not now: it goes from this screen, and nothing is answered.
-    await user.click(within(block).getByRole("button", { name: "Not now" }))
+    await user.click(within(blocks()[0] as HTMLElement).getByRole("button", { name: "Not now" }))
     await waitFor(() => expect(blocks()).toHaveLength(0))
     expect(letBackIn).not.toHaveBeenCalled()
     // Opened again, it asks again; yes goes through the gate.
@@ -184,28 +194,36 @@ describe("the Sharing screen", () => {
     await waitFor(() => expect(notices).toContain(letBackInNotice("bob@example.com")))
   })
 
-  it("two resets: one needs-you with · +1, the other as an ordinary row under Waiting on you", async () => {
+  it("two resets: one at a time, with which of how many, and both under View all (D1061)", async () => {
     const one = { account_id: "acc-bob", login: "bob@example.com", words: "bob@example.com reset their account. Let them back in?", seen_at: 0 }
     const two = { account_id: "acc-ann", login: "ann@example.com", words: "ann@example.com reset their account. Let them back in?", seen_at: 0 }
-    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ resets: [one, two] })) }))
+    const letBackIn = vi.fn(() => Promise.resolve("ann@example.com"))
+    mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ resets: [one, two] })), letBackIn }))
     await waitFor(() => expect(blocks()).toHaveLength(1))
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const block = () => within(blocks()[0] as HTMLElement)
+    await waitFor(() => expect(block().getByText("1 of 2 need you")).toBeInTheDocument())
     expect(blocks()[0]).toHaveTextContent("bob@example.com reset their account")
-    const rows = await screen.findByRole("list", { name: "Waiting on you" })
-    expect(within(rows).getAllByRole("listitem")).toHaveLength(1)
-    expect(rows).toHaveTextContent("ann@example.com reset their account")
-    expect(within(rows).getByRole("button", { name: "Let them back in" })).toBeInTheDocument()
+    await user.click(block().getByRole("button", { name: "Next" }))
+    expect(blocks()[0]).toHaveTextContent("ann@example.com reset their account")
+    expect(block().getByText("2 of 2 need you")).toBeInTheDocument()
+    await user.click(block().getByRole("button", { name: "View all" }))
+    const all = within(await screen.findByRole("dialog", { name: "Needs you · 2" })).getAllByRole("listitem")
+    expect(all).toHaveLength(2)
+    await user.click(within(all[1]!).getByRole("button", { name: "Let them back in" }))
+    await waitFor(() => expect(letBackIn).toHaveBeenCalledWith("acc-ann", {}))
   })
 
   it("nobody waiting: no needs-you", async () => {
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
-    expect(await screen.findByText(heard("Your fingerprint", MY_FINGERPRINT))).toBeInTheDocument()
+    expect(await screen.findByRole("list", { name: "People" })).toBeInTheDocument()
     expect(blocks()).toHaveLength(0)
     expect(screen.queryByRole("list", { name: "Waiting on you" })).not.toBeInTheDocument()
   })
 
   it("no split: no pause banner", async () => {
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ paused: null })) }))
-    expect(await screen.findByText(heard("Your fingerprint", MY_FINGERPRINT))).toBeInTheDocument()
+    expect(await screen.findByRole("list", { name: "People" })).toBeInTheDocument()
     expect(screen.queryByText(/Sharing is paused/)).not.toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
@@ -217,13 +235,15 @@ describe("the Sharing screen", () => {
     expect(screen.getByText("Sharing needs the server.")).toBeInTheDocument()
     // The list stays.
     expect(within(screen.getByRole("list", { name: "People" })).getByText("bob@example.com")).toBeInTheDocument()
-    // Look up: off, with its reason tied to the field.
-    expect(screen.getByRole("button", { name: "Look up" })).toBeDisabled()
-    const field = screen.getByLabelText("Look someone up by their sign-in")
-    expect(field).toHaveAccessibleDescription(expect.stringContaining(OFFLINE_REASON))
     // A yes that needs the server would fail: no needs-you while offline.
     expect(blocks()).toHaveLength(0)
     const user = userEvent.setup()
+    // Look up: off, with its reason tied to the field.
+    await user.click(screen.getByRole("button", { name: "Invite someone" }))
+    const invite = await screen.findByRole("dialog", { name: "Invite someone" })
+    expect(within(invite).getByRole("button", { name: "Look up" })).toBeDisabled()
+    expect(within(invite).getByLabelText("Their sign-in")).toHaveAccessibleDescription(expect.stringContaining(OFFLINE_REASON))
+    await user.click(within(invite).getByRole("button", { name: "Cancel" }))
     await openTab(user, "Links")
     // Off, and still reachable, each with its reason (#37).
     for (const name of ["Share text", "Ask for secret", "Open"]) {
@@ -258,33 +278,39 @@ describe("the Sharing screen", () => {
     }
   })
 
-  it("looks someone up, opens them, then compares fingerprints with what they read out", async () => {
+  it("invites someone, opens them, and compares fingerprints only when asked", async () => {
     const lookup = vi.fn((_login: string) => Promise.resolve(bob))
     const verify = vi.fn(() => Promise.resolve({ ...bob, verified: true }))
     let contacts: ContactView[] = []
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview({ contacts })), lookup: (l) => ((contacts = [bob]), lookup(l)), verify }))
     const user = userEvent.setup()
     expect(await screen.findByText("Nobody yet.")).toBeInTheDocument()
-    await user.type(screen.getByLabelText("Look someone up by their sign-in"), "bob@example.com")
-    await user.click(screen.getByRole("button", { name: "Look up" }))
+    await user.click(screen.getAllByRole("button", { name: "Invite someone" })[0]!)
+    const invite = await screen.findByRole("dialog", { name: "Invite someone" })
+    await user.type(within(invite).getByLabelText("Their sign-in"), "bob@example.com")
+    await user.click(within(invite).getByRole("button", { name: "Look up" }))
     expect(lookup).toHaveBeenCalledWith("bob@example.com")
+    const person = await screen.findByRole("region", { name: "People: open" })
+    expect(screen.queryByRole("dialog", { name: /Compare fingerprints/ })).toBeNull()
+    await user.click(within(person).getByRole("button", { name: "Compare fingerprints" }))
     const dialog = await screen.findByRole("dialog", { name: /Compare fingerprints with bob@example.com/ })
     await user.type(within(dialog).getByLabelText("What they read out"), "123456789012345678901234567890")
     await user.click(within(dialog).getByRole("button", { name: "They match" }))
     expect(verify).toHaveBeenCalledWith("acc-bob", "123456789012345678901234567890")
   })
 
-  it("a person's detail: Compare fingerprints is the one primary while they are not compared", async () => {
+  it("a person's detail: Share a vault is the one primary, and comparing stands beside it", async () => {
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()) }))
     const user = userEvent.setup()
     const detail = await openPerson(user, "bob@example.com")
-    expect(within(detail).getByText("Person · not compared")).toBeInTheDocument()
+    expect(within(detail).getByText("Not compared")).toBeInTheDocument()
     expect(within(detail).getByRole("heading", { name: "bob@example.com" })).toBeInTheDocument()
     expect(within(detail).getByText(heard("bob@example.com's fingerprint", bob.fingerprint))).toBeInTheDocument()
     const solid = within(detail)
       .getAllByRole("button")
       .filter((b) => b.getAttribute("data-variant") === "default")
-    expect(solid.map((b) => b.textContent)).toEqual(["Compare fingerprints"])
+    expect(solid.map((b) => b.textContent)).toEqual(["Share a vault"])
+    expect(within(detail).getByRole("button", { name: "Compare fingerprints" })).toBeInTheDocument()
     expect(within(detail).getByRole("button", { name: "Check with a phrase" })).toBeInTheDocument()
     expect(within(detail).getByRole("button", { name: "Forget" })).toBeInTheDocument()
   })

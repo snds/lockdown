@@ -77,18 +77,18 @@ describe("a conflict on the open item (brief I8, X3 row 5)", () => {
     await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith("i1", "i2"))
   })
 
-  it("is a WAITING ON YOU row when a request outranks it, never a second block", async () => {
+  it("waits behind a request that outranks it, in the same card", async () => {
     const drop = addNeedsYou({ id: "req", priority: 1, title: "Sign-in request", line: "A browser asks to sign in.", action: { label: "Review", onClick: () => {} }, shows: "every" })
     try {
       mount(shows(item("login", [plain("user", "username", "sam")])), CONFLICT)
       await screen.findByRole("heading", { name: "Tern Airlines" })
-      const waiting = await screen.findByRole("region", { name: "Waiting on you" })
+      await waitFor(() => expect(blocks()[0]).toHaveTextContent("1 of 2 need you"))
       expect(blocks()).toHaveLength(1)
       expect((blocks()[0] as HTMLElement).getAttribute("data-needs-you-row")).toBe("1")
-      expect(blocks()[0]).toHaveTextContent("· +1")
-      expect(within(waiting).getByText("Conflict · 2 copies")).toBeInTheDocument()
-      expect(within(waiting).getByRole("button", { name: "Keep this copy" })).toBeInTheDocument()
-      expect(within(waiting).getByRole("button", { name: "Keep other copy" })).toBeInTheDocument()
+      await userEvent.setup().click(within(blocks()[0] as HTMLElement).getByRole("button", { name: "Next" }))
+      const card = within(blocks()[0] as HTMLElement)
+      expect(card.getByRole("button", { name: "Keep this copy" })).toBeInTheDocument()
+      expect(card.getByRole("button", { name: "Keep other copy" })).toBeInTheDocument()
     } finally {
       drop()
     }

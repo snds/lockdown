@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
-import { Accessory, AdaptiveDialog, AppFrameAccessory, Button, ListRow, NeedsYou, SectionHeader, useAppFrame, useNeedsYouCompactShowing } from "@unicron/ui"
+import { Accessory, AdaptiveDialog, AppFrameAccessory, Button, IconButton, ListRow, NeedsYou, SectionHeader, useAppFrame, useNeedsYouCompactShowing } from "@unicron/ui"
 
 import { notify } from "./notify"
 
@@ -11,7 +11,7 @@ import { notify } from "./notify"
  * `useNeedsYouSource(entry)`; the shell draws the first true entry by the X3
  * priority table, in one place per screen:
  *
- *   desktop, medium   one NeedsYou block at the top of the main content column:
+ *   desktop, medium   one card at the top of the main content column (D1061):
  *                     the top of the detail pane beside a list, under the page
  *                     head on a page, the top of the section in Settings
  *   phone             the status strip in the needs-you tone (an Accessory),
@@ -25,9 +25,9 @@ import { notify } from "./notify"
  *   6 a reset account waiting to be let back in, on Sharing      (edges-7)
  *   7 kit not tested    8 master password   9 recovery drill     (the reminders)
  *
- * One per screen and one yellow shape for one thing. A second one that waits
- * adds `// +1` to the title; a screen's own lower item (rows 5 and 6) is an
- * ordinary row under WAITING ON YOU NN (`useWaitingRows`, `WaitingOnYou`).
+ * One per screen. When more wait, the card pages through them and lists them
+ * under "View all". The phone's strip adds `· +1` instead, and a screen's own
+ * lower item (rows 5 and 6) is an ordinary row there (`WaitingOnYou`).
  * No close control, never swiped away: it leaves when it is answered, when it
  * runs out, or when the person picks its text action.
  */
@@ -59,6 +59,8 @@ export interface NeedsYouEntry {
   title: string
   /** One sentence on what it is ("Test your recovery kit."). */
   line: string
+  /** What saying yes means, so nobody says it by reflex. Left out, the title stands there. */
+  hint?: string
   /** The one solid action. */
   action: NeedsYouAction
   /** The text action, if there is one. */
@@ -120,12 +122,12 @@ export function matches(e: NeedsYouEntry, place: NeedsYouPlace): boolean {
 }
 
 /** What shows, by the X3 rules: the first true entry, how many more wait, and the screen's own lower ones. */
-export function pick(entries: readonly NeedsYouEntry[], place: NeedsYouPlace, now: number): { top: NeedsYouEntry | null; more: number; waiting: NeedsYouEntry[] } {
+export function pick(entries: readonly NeedsYouEntry[], place: NeedsYouPlace, now: number): { top: NeedsYouEntry | null; more: number; here: NeedsYouEntry[]; waiting: NeedsYouEntry[] } {
   const here = entries.filter((e) => matches(e, place) && (e.expiresAt === undefined || e.expiresAt > now))
   // A stable sort: two of one row keep the order they arrived in.
   const sorted = here.map((e, i) => [e, i] as const).sort((a, b) => a[0].priority - b[0].priority || a[1] - b[1]).map(([e]) => e)
   const top = sorted[0] ?? null
-  return { top, more: Math.max(0, sorted.length - 1), waiting: sorted.slice(1).filter((e) => e.shows !== "every") }
+  return { top, more: Math.max(0, sorted.length - 1), here: sorted, waiting: sorted.slice(1).filter((e) => e.shows !== "every") }
 }
 
 interface NeedsYouValue {
@@ -134,6 +136,8 @@ interface NeedsYouValue {
   press: (id: string, which: "action" | "text") => void
   top: NeedsYouEntry | null
   more: number
+  /** Everything that shows here, most urgent first: the card's pages and "View all". */
+  here: NeedsYouEntry[]
   waiting: NeedsYouEntry[]
   /** How many entries that can wait (`shows: "home"`) wait, wherever the person is: the nav's count. */
   later: number
@@ -236,9 +240,9 @@ export function WaitingHost({ place, children }: { place: NeedsYouPlace; childre
     }
   }, [all, now])
 
-  const { top, more, waiting } = useMemo(() => pick(all, place, now), [all, place, now])
+  const { top, more, here, waiting } = useMemo(() => pick(all, place, now), [all, place, now])
   const later = useMemo(() => all.filter((e) => e.shows === "home").length, [all])
-  const value = useMemo<NeedsYouValue>(() => ({ register, press, top, more, waiting, later, now }), [register, press, top, more, waiting, later, now])
+  const value = useMemo<NeedsYouValue>(() => ({ register, press, top, more, here, waiting, later, now }), [register, press, top, more, here, waiting, later, now])
   return (
     <NeedsYouContext.Provider value={value}>
       {children}
@@ -330,29 +334,117 @@ function Announce({ text }: { text: string }) {
   return <span ref={ref} role="status" data-needs-you-announce="" className="sr-only" />
 }
 
+/** The entries that show here, with their actions wired to the newest callback each source gave. */
+function useNeedsYouHere(): NeedsYouEntry[] {
+  const ctx = useContext(NeedsYouContext)
+  const here = ctx?.here
+  const press = ctx?.press
+  return useMemo(
+    () =>
+      (here ?? []).map((e) =>
+        press ? { ...e, action: { ...e.action, onClick: () => press(e.id, "action") }, textAction: e.textAction ? { ...e.textAction, onClick: () => press(e.id, "text") } : undefined } : e,
+      ),
+    [here, press],
+  )
+}
+
+/** One thing that waits: a dot, what it asks, what yes means, and its two answers. */
+function NeedsYouRow({ entry: e, now, children }: { entry: NeedsYouEntry; now: number; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-3.5">
+      <div className="flex min-w-60 flex-1 items-start gap-3">
+        {children}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="type-body font-medium break-words text-text-body">{e.line}</p>
+          {e.hint && <p className="type-ui text-text-secondary">{e.hint}</p>}
+          {(!e.hint || e.expiresAt !== undefined) && <p className="type-ui text-text-secondary tabular-nums">{titleOf(e, now)}</p>}
+        </div>
+      </div>
+      <div className="ms-auto flex shrink-0 items-center gap-1">
+        {e.textAction && (
+          <Button type="button" variant="ghost" loading={e.textAction.busy} onClick={e.textAction.onClick}>
+            {e.textAction.label}
+          </Button>
+        )}
+        <Button type="button" loading={e.action.busy} onClick={e.action.onClick}>
+          {e.action.label}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+const NeedsDot = () => <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-needs-you-fill" />
+
 /**
- * The desktop block (and medium width's): the NeedsYou at the top of the
- * column it is put in. Nothing on a phone (the strip says it there) and
+ * What waits, at the top of the column it is put in (the approved Sharing
+ * board, D1061): a card with one thing at a time, the most urgent first. With
+ * more than one, its foot says which of how many, pages through them, and
+ * "View all" lists them. Nothing on a phone (the strip says it there) and
  * nothing when nothing waits.
  */
 export function NeedsYouSlot() {
   const frame = useAppFrame()
-  const { top, more, now } = useNeedsYouTop()
+  const { top, now } = useNeedsYouTop()
+  const here = useNeedsYouHere()
+  const [at, setAt] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  // The compact line over a layer says it meanwhile; the card behind the scrim steps aside.
+  const covered = useNeedsYouCompactShowing()
+  // Something more urgent takes the card back to the first.
+  const first = top?.id
+  useEffect(() => setAt(null), [first])
   if (!top || frame.phone) return null
+  const index = Math.max(0, here.findIndex((e) => e.id === at))
+  const shown = here[index] ?? top
+  const total = here.length
+  const go = (to: number) => setAt(here[to]?.id ?? null)
   return (
     <>
-      <NeedsYou
-        title={titleOf(top, now)}
-        more={more || undefined}
-        body={top.line}
-        announce={false}
-        data-needs-you-row={top.priority}
-        action={actionNode(top.action, true)}
-        secondaryAction={top.textAction ? actionNode(top.textAction, false) : undefined}
-      />
+      <section aria-label={titleOf(shown, now)} data-slot="needs-you" data-covered={covered ? "" : undefined} data-needs-you-row={shown.priority} className="flex flex-col rounded-xl bg-surface-raised rule-box">
+        <NeedsYouRow entry={shown} now={now}>
+          <NeedsDot />
+        </NeedsYouRow>
+        {total > 1 && (
+          <div className="flex items-center gap-1 py-1 ps-4 pe-2 type-ui text-text-secondary rule-t">
+            <span className="flex-1">
+              {index + 1} of {total} need you
+            </span>
+            <IconButton label="Previous" icon="chevron--left" variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => go(index - 1)} />
+            <IconButton label="Next" icon="chevron--right" variant="ghost" size="icon-sm" disabled={index === total - 1} onClick={() => go(index + 1)} />
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
+              View all
+            </Button>
+          </div>
+        )}
+      </section>
+      <AdaptiveDialog open={all && total > 0} onOpenChange={setAll} size="form" title={`Needs you · ${total}`}>
+        <ul aria-label="Needs you" className="-mx-4 flex flex-col *:not-first:rule-t">
+          {here.map((e) => (
+            <li key={e.id}>
+              {/* A thing with a screen of its own opens there, so the list steps aside; an answer given here stays. */}
+              <NeedsYouRow entry={e.priority <= 4 || e.priority >= 7 ? closing(e, () => setAll(false)) : e} now={now}>
+                <NeedsDot />
+              </NeedsYouRow>
+            </li>
+          ))}
+        </ul>
+      </AdaptiveDialog>
       <Announce text={announceOf(top, now)} />
     </>
   )
+}
+
+/** The entry with both answers closing the list they stand in first. */
+function closing(e: NeedsYouEntry, close: () => void): NeedsYouEntry {
+  const first = (a: NeedsYouAction): NeedsYouAction => ({
+    ...a,
+    onClick: () => {
+      close()
+      a.onClick()
+    },
+  })
+  return { ...e, action: first(e.action), textAction: e.textAction && first(e.textAction) }
 }
 
 const UnderHeadContext = createContext(false)
@@ -442,11 +534,13 @@ function NeedsYouSheet({ entry, now, onClose }: { entry: NeedsYouEntry | null; n
 /**
  * The screen's own lower entries as ordinary rows (brief X3 rule 2): a
  * Section Header WAITING ON YOU NN, then a row each with its actions as
- * secondary buttons. Nothing when none waits.
+ * secondary buttons. On a phone only: the card pages through them wider
+ * (D1061). Nothing when none waits.
  */
 export function WaitingOnYou() {
   const rows = useWaitingRows()
-  if (!rows.length) return null
+  const phone = useAppFrame().phone
+  if (!rows.length || !phone) return null
   return (
     <section aria-label="Waiting on you" className="flex flex-col">
       <SectionHeader title="Waiting on you" count={rows.length} />

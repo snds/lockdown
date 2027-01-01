@@ -54,13 +54,19 @@ export async function showAnswer(answer: Locator) {
 
 // --- people -----------------------------------------------------------------------
 
-/** The code a person reads out to be checked. */
-export const yourCode = (page: Page): Locator => page.getByLabel("Your code to paste")
+/** Opens Your code and hands back the code a person reads out to be checked. */
+export async function yourCode(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Your code" }).click()
+  return page.getByLabel("Your code to paste")
+}
 
-/** Looks someone up by their sign-in and hands back the compare dialog. */
+/** Looks someone up by their sign-in, which opens them, and hands back the compare dialog. */
 export async function lookUp(page: Page, login: string): Promise<Locator> {
-  await page.getByLabel("Look someone up by their sign-in").fill(login)
-  await page.getByRole("button", { name: "Look up" }).click()
+  await page.getByRole("button", { name: "Invite someone" }).first().click()
+  const invite = page.getByRole("dialog", { name: "Invite someone" })
+  await invite.getByLabel("Their sign-in").fill(login)
+  await invite.getByRole("button", { name: "Look up" }).click()
+  await page.getByRole("button", { name: "Compare fingerprints" }).click({ timeout: 60_000 })
   return page.getByRole("dialog", { name: new RegExp(`Compare fingerprints with ${login}`) })
 }
 
@@ -70,5 +76,5 @@ export async function theyMatch(compare: Locator, code: string) {
   await compare.getByRole("button", { name: "They match" }).click()
 }
 
-/** The list of people. */
-export const people = (page: Page): Locator => page.getByRole("list", { name: "People" })
+/** The person open. */
+export const person = (page: Page): Locator => page.getByRole("region", { name: "People: open" })
