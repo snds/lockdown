@@ -57,6 +57,8 @@ pub const MAX_OFFERS: usize = 8;
 /// (D85, D119) is what stands behind it.
 pub trait CopySink: Send + Sync {
     fn copy(&self, value: Revealed) -> Result<u64, String>;
+    /// The vault is locking: what the clipboard path remembers goes too.
+    fn forget(&self) {}
 }
 
 /// A sign-in the person may save, held in memory until they answer.
@@ -137,6 +139,8 @@ pub struct Shared {
     /// Open Lockdown, docs/plan/37-cli-popup.md §2), and when it last did.
     window: std::sync::OnceLock<ShowWindow>,
     shown_at: Mutex<Option<Instant>>,
+    /// The shell's way to open the window on an empty login (the popup's New login).
+    new_login: std::sync::OnceLock<ShowWindow>,
 }
 
 /// Brings the app's main window forward: shown, restored, focused.
@@ -157,6 +161,7 @@ impl Shared {
             approvals: passkeys::Approvals::default(),
             window: std::sync::OnceLock::new(),
             shown_at: Mutex::new(None),
+            new_login: std::sync::OnceLock::new(),
         })
     }
 
@@ -175,6 +180,14 @@ impl Shared {
         show()?;
         *at = Some(Instant::now());
         Ok(())
+    }
+
+    /// Brings the window forward on an empty login, for the popup's New
+    /// login. The person fills it in and saves it in the app.
+    pub fn new_login(&self) -> Result<(), String> {
+        self.new_login
+            .get()
+            .ok_or("this Lockdown has no window to bring forward")?()
     }
 
     /// The pairings, locked for one use.
@@ -602,6 +615,12 @@ impl Endpoint {
     /// first one given wins.
     pub fn on_show(&self, show: ShowWindow) {
         let _ = self.shared.window.set(show);
+    }
+
+    /// Gives the endpoint the shell's way to open the window on an empty
+    /// login (the popup's New login); the first one given wins.
+    pub fn on_new_login(&self, open: ShowWindow) {
+        let _ = self.shared.new_login.set(open);
     }
 
     /// Requests waiting for the person.

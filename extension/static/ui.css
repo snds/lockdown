@@ -87,8 +87,8 @@ button[data-arming]::after {
 .mark {
   display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px;
   border-radius: var(--radius); background: var(--primary-fill); color: var(--primary-on-fill);
-  font-family: var(--type-overline-family); font-weight: 700; font-size: var(--type-overline-size); line-height: 1;
 }
+.mark svg { width: 10px; height: 10px; }
 .brand {
   margin: 0; flex: none;
   font-family: var(--type-control-strong-family); font-weight: var(--type-control-strong-weight);
@@ -137,27 +137,58 @@ button[data-arming]::after {
 .actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; padding: 0 12px 6px; }
 
 /* --- the list: 48 px rows, each a button ---------------------------------- */
-.list { overflow-y: auto; max-height: calc(100vh - 34px); }
+/* The choices take the frame less its foot (or its header), so the foot is always in sight. */
+#app:has(> .foot) { display: flex; flex-direction: column; height: calc(100vh - 2 * var(--stroke-rule)); }
+.list { overflow-y: auto; max-height: calc(100vh - 34px); padding: 6px; }
+#app:has(> .foot) > .list { flex: 1; min-height: 0; max-height: none; }
 .item {
-  display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 2px;
-  width: 100%; height: 48px; padding: 0 12px; text-align: left; letter-spacing: 0;
-  border-radius: 0; border-bottom: var(--stroke-rule) solid var(--line-rule);
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; height: 48px; padding: 0 8px; text-align: left; letter-spacing: 0;
+  border-radius: var(--radius-lg);
 }
-.item::after { left: 12px; right: 12px; }
+.item::after { left: 8px; right: 8px; }
 /* A full-width row draws its focus ring inside its box, where the frame can't clip it. */
-.item:focus-visible { outline-offset: calc(-1 * var(--stroke-emphasis)); }
+.item:focus-visible { outline-offset: calc(-1 * var(--stroke-emphasis)); background: var(--state-hover); }
+.words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .title {
   display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden;
   font-family: var(--type-ui-emphasis-family); font-weight: var(--type-ui-emphasis-weight);
-  font-size: var(--type-ui-emphasis-size); letter-spacing: var(--type-ui-emphasis-tracking); line-height: 20px; color: var(--text-body);
+  font-size: var(--type-ui-emphasis-size); letter-spacing: var(--type-ui-emphasis-tracking); line-height: 18px; color: var(--text-body);
 }
-.title-text { overflow: hidden; text-overflow: ellipsis; }
-/* One quiet word after the title: Passkey, Related site, Same site. */
+/* A line too long for the row fades at its end: no ellipsis. */
+.title-text, .item .sub { overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, black calc(100% - 16px), transparent); padding-right: 16px; }
+/* One quiet word after the title: Related site, Same site. */
 .badge {
   flex: none;
   font-family: var(--type-meta-family); font-weight: var(--type-meta-weight);
   font-size: var(--type-meta-size); letter-spacing: var(--type-meta-tracking); color: var(--text-label);
 }
-.item .sub { line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .sub { line-height: 16px; }
+/* The letter tile: the app's own letter and tint (src/shared/tile.ts). */
+.tile {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: var(--radius-lg); background: var(--state-hover); color: var(--text-label);
+  font-family: var(--type-ui-emphasis-family); font-weight: var(--type-ui-emphasis-weight); font-size: var(--type-caption-size); line-height: 1;
+}
+.tile[data-letter]::before { content: attr(data-letter); }
+.tile svg { width: 16px; height: 16px; }
+.tile[data-tint] { background: color-mix(in oklab, var(--tint) 16%, var(--surface-raised)); color: color-mix(in oklab, var(--tint) 70%, var(--text-body)); }
+.tile[data-tint="0"] { --tint: var(--swatch-07); }
+.tile[data-tint="1"] { --tint: var(--swatch-08); }
+.tile[data-tint="2"] { --tint: var(--swatch-09); }
+.tile[data-tint="3"] { --tint: var(--swatch-10); }
+.tile[data-tint="4"] { --tint: var(--swatch-11); }
+.tile[data-tint="5"] { --tint: var(--swatch-12); }
+/* Enter picks the row that has the focus, so only that row says so. */
+.enter { flex: none; display: none; color: var(--text-label); }
+.enter svg { display: block; width: 16px; height: 16px; }
+.item:focus-visible .enter { display: block; }
+
+/* --- the foot: whose menu this is, and Fix this page ---------------------- */
+.foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 4px 0 14px; border-top: var(--stroke-rule) solid var(--line-rule); }
+.foot .brand { font-family: var(--type-caption-family); font-weight: var(--type-caption-weight); font-size: var(--type-caption-size); letter-spacing: var(--type-caption-tracking); color: var(--text-label); }
+.foot .link { font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); }
 /* "Use another device or security key", under the list. */
-.list > button.link, .msg + button.link, .actions + button.link { margin: 4px 0; }
+/* Its words start where the rows' words do. */
+.list > button.link { margin: 4px 0 4px 38px; }
+.msg + button.link, .actions + button.link { margin: 4px 0; }

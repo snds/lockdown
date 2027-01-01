@@ -157,7 +157,8 @@ test("a fill fix set in the popup names the field the page gets wrong, and is ke
   expect(menuFrame(p)).toBeUndefined();
 
   const pop = await popupFor(p);
-  await pop.getByRole("button", { name: "Fix this page" }).click();
+  await pop.getByRole("button", { name: "More", exact: true }).click();
+  await pop.getByRole("menuitem", { name: "Fix this page" }).click();
   const fields = pop.getByRole("list", { name: "Fields on this page" });
   await expect(fields.getByRole("listitem")).toHaveCount(2);
   await expect(fields).toContainText("Member number");
@@ -184,7 +185,8 @@ test("never fill here holds in the menu, the popup and the core", async () => {
   const p = await ctx.newPage();
   await p.goto(at("fixsite.test", "/ext/fix.html"));
   const pop = await popupFor(p);
-  await pop.getByRole("button", { name: "Fix this page" }).click();
+  await pop.getByRole("button", { name: "More", exact: true }).click();
+  await pop.getByRole("menuitem", { name: "Fix this page" }).click();
   await pop.getByRole("switch", { name: "Never fill on fixsite.test" }).check();
   await pop.getByRole("button", { name: "Save fix" }).click();
   await expect(pop.getByRole("status")).toContainText("Kept the fix");

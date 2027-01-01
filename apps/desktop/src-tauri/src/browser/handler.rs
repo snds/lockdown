@@ -117,6 +117,10 @@ struct Search {
 #[derive(Deserialize)]
 struct ItemRef {
     item_id: String,
+    /// The one-time code a copy or a show is for, where the item holds more
+    /// than one thing to copy (a login's own code). Left out, the item's
+    /// quick copy.
+    field_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -193,8 +197,23 @@ pub fn handle(shared: &Shared, conn: &mut Conn, frame: &[u8]) -> Zeroizing<Vec<u
         "fill" => return fill(shared, &head.id, frame),
         "basic_auth" => return basic_auth(shared, &head.id, frame),
         "search" => args::<Search>(frame).and_then(|a| search(&shared.app, &a.query, a.limit)),
-        "copy" => args::<ItemRef>(frame).and_then(|a| copy(shared, &a.item_id)),
-        "code_show" => args::<ItemRef>(frame).and_then(|a| code_show(shared, &a.item_id)),
+        "copy" => args::<ItemRef>(frame).and_then(|a| copy(shared, &a)),
+        "code_show" => args::<ItemRef>(frame).and_then(|a| code_show(shared, &a)),
+        // The popup's Lock Lockdown: it only takes access away, so it asks nothing.
+        "lock" => {
+            shared.copy.forget();
+            shared
+                .app
+                .lock()
+                .map(|()| json!({ "locked": true }))
+                .map_err(Refusal::from)
+        }
+        // The popup's New login: the window comes forward on an empty login.
+        // Nothing of the page is sent, and nothing is saved here.
+        "new_login" => shared
+            .new_login()
+            .map(|()| json!({ "shown": true }))
+            .map_err(|m| Refusal::new("unsupported", m)),
         "offer_save" => offer_save(shared, conn, frame),
         "save" => args::<OfferRef>(frame).and_then(|a| save(shared, conn, &a.offer_id)),
         "dismiss" => args::<OfferRef>(frame).map(|a| {
@@ -430,49 +449,78 @@ pub fn search(app: &App, query: &str, limit: Option<usize>) -> Result<Value, Ref
     Ok(json!({ "items": items }))
 }
 
-/// Copies an item's one quick copy on the desktop's clipboard path, with
+/// A live item's one-time code named by its field: one the codes list has,
+/// on an item the browser may use. An item kept to the app stays there.
+fn named_code(app: &App, item_id: &str, field_id: &str) -> Result<(), Refusal> {
+    if app.exposure(item_id)?.tier == "app-only" {
+        return Err(Refusal::new("refused", "this item is kept to the app"));
+    }
+    app.codes()?
+        .iter()
+        .any(|c| c.item_id == item_id && c.field_id == field_id)
+        .then_some(())
+        .ok_or_else(|| Refusal::new("refused", "this item has no one-time code"))
+}
+
+/// Copies an item's one quick copy, or the code `field_id` names, on the desktop's clipboard path, with
 /// its timer: the value never reaches the browser.
-fn copy(shared: &Shared, item_id: &str) -> Result<Value, Refusal> {
+fn copy(shared: &Shared, what: &ItemRef) -> Result<Value, Refusal> {
+    let item_id = what.item_id.as_str();
     let rows = shared.app.list()?;
     let row = rows
         .into_iter()
         .find(|r| r.id == item_id && r.state == "live")
         .ok_or_else(|| Refusal::new("not_found", "that item isn't in the vault"))?;
-    let target = row
-        .copy
-        .ok_or_else(|| Refusal::new("refused", "this item has nothing to copy"))?;
-    let value: Revealed = match target.how.as_str() {
+    let (label, how, field) = match &what.field_id {
+        Some(f) => {
+            named_code(&shared.app, item_id, f)?;
+            ("code".to_string(), "code".to_string(), f.clone())
+        }
+        None => row
+            .copy
+            .map(|c| (c.label.to_string(), c.how.to_string(), c.field_id))
+            .ok_or_else(|| Refusal::new("refused", "this item has nothing to copy"))?,
+    };
+    let value: Revealed = match how.as_str() {
         "code" => shared
             .app
-            .code_now(item_id, &target.field_id, false, GateInput::default())?,
+            .code_now(item_id, &field, false, GateInput::default())?,
         _ => shared
             .app
-            .reveal_to_use(item_id, &target.field_id, GateInput::default())?,
+            .reveal_to_use(item_id, &field, GateInput::default())?,
     };
     let clears_in_secs = shared
         .copy
         .copy(value)
         .map_err(|m| Refusal::new("refused", m))?;
-    Ok(json!({ "label": target.label, "clears_in_secs": clears_in_secs }))
+    Ok(json!({ "label": label, "clears_in_secs": clears_in_secs }))
 }
 
 /// Shows an item's one-time code in the popup (quick access's show-code
 /// action, docs/plan/26-desktop-finish.md §1): the code valid now and how
 /// long it lasts, through the same `Use` gate a copy or a fill of it takes
 /// (a crown jewel's is answered in the app), counted as a use. Never the set-up.
-fn code_show(shared: &Shared, item_id: &str) -> Result<Value, Refusal> {
+fn code_show(shared: &Shared, what: &ItemRef) -> Result<Value, Refusal> {
+    let item_id = what.item_id.as_str();
     let rows = shared.app.list()?;
     let row = rows
         .into_iter()
         .find(|r| r.id == item_id && r.state == "live")
         .ok_or_else(|| Refusal::new("not_found", "that item isn't in the vault"))?;
-    let target = row
-        .copy
-        .filter(|c| c.how == "code")
-        .ok_or_else(|| Refusal::new("refused", "this item has no one-time code"))?;
+    let field = match &what.field_id {
+        Some(f) => {
+            named_code(&shared.app, item_id, f)?;
+            f.clone()
+        }
+        None => row
+            .copy
+            .filter(|c| c.how == "code")
+            .map(|c| c.field_id)
+            .ok_or_else(|| Refusal::new("refused", "this item has no one-time code"))?,
+    };
     let code = shared
         .app
-        .quick_code(item_id, &target.field_id, GateInput::default())?;
+        .quick_code(item_id, &field, GateInput::default())?;
     let code = Zeroizing::new(
         std::str::from_utf8(code.expose())
             .map_err(|_| Refusal::new("refused", "that code isn't text"))?
@@ -482,7 +530,7 @@ fn code_show(shared: &Shared, item_id: &str) -> Result<Value, Refusal> {
         .app
         .codes()?
         .into_iter()
-        .find(|c| c.item_id == item_id && c.field_id == target.field_id)
+        .find(|c| c.item_id == item_id && c.field_id == field)
         .and_then(|c| c.seconds_left);
     Ok(json!({ "code": code.as_str(), "seconds_left": seconds_left, "title": row.title }))
 }

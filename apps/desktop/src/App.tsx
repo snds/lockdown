@@ -135,6 +135,13 @@ function Root() {
     }
   }, [])
 
+  // The extension's New login: the window came forward, and the shell opens an empty one.
+  const [newLogin, setNewLogin] = useState(0)
+  useEffect(() => {
+    const off = listen("lockdown://new-login", () => setNewLogin((n) => n + 1))
+    return () => void off.then((f) => f())
+  }, [])
+
   const reload = useCallback((): Promise<ItemSummary[] | null> => {
     client.vaults().then(setVaults).catch(() => setVaults([]))
     // The cached report only (brief 4.0 Data): the network checks run when Health opens, as before.
@@ -382,6 +389,7 @@ function Root() {
         sharingMark={shares ? sharingMark : 0}
         settingsMark={updateMark}
         onNotice={notice}
+        newLogin={newLogin}
         onRefresh={() => void reload()}
         onSync={sync}
         onCheck={check}

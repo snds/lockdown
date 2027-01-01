@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lockdown_app::{App, AppError, AppResult, ErrorCode, GateInput, Revealed};
 use lockdown_native_messaging::manifest::{Browser, Target};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::browser::pairing::{PairedView, PendingView};
 use crate::browser::{CopySink, Endpoint, EndpointConfig, EndpointStatus};
@@ -43,6 +43,12 @@ impl CopySink for ShellClipboard {
             .map(|c| c.clears_in_secs)
             .map_err(|e| e.message)
     }
+
+    fn forget(&self) {
+        if let Some(guard) = self.handle.try_state::<ClipboardGuard>() {
+            guard.forget();
+        }
+    }
 }
 
 /// Starts the endpoint beside the window. A machine without the host or
@@ -56,17 +62,27 @@ pub fn start(handle: &AppHandle, core: App, data: std::path::PathBuf) {
         // The popup's Open Lockdown brings the main window forward
         // (docs/plan/37-cli-popup.md §2).
         let window = handle.clone();
-        endpoint.on_show(Box::new(move || {
-            let main = window
-                .get_webview_window("main")
-                .ok_or("the app's window isn't open")?;
-            let _ = main.unminimize();
-            main.show().map_err(|e| e.to_string())?;
-            let _ = main.set_focus();
-            Ok(())
+        endpoint.on_show(Box::new(move || main_window(&window).map(|_| ())));
+        // Its New login does too, and the window opens an empty one.
+        let window = handle.clone();
+        endpoint.on_new_login(Box::new(move || {
+            main_window(&window)?
+                .emit_to("main", "lockdown://new-login", ())
+                .map_err(|e| e.to_string())
         }));
         handle.manage(Arc::new(endpoint));
     }
+}
+
+/// The main window, brought forward: shown, restored, focused.
+fn main_window(handle: &AppHandle) -> Result<tauri::WebviewWindow, String> {
+    let main = handle
+        .get_webview_window("main")
+        .ok_or("the app's window isn't open")?;
+    let _ = main.unminimize();
+    main.show().map_err(|e| e.to_string())?;
+    let _ = main.set_focus();
+    Ok(main)
 }
 
 fn endpoint(handle: &AppHandle) -> AppResult<Arc<Endpoint>> {

@@ -226,20 +226,21 @@ for (const scheme of SCHEMES) {
     const logins = p.getByRole("list", { name: /^Logins for localhost/ });
     await expect(logins.getByRole("listitem").first()).toBeVisible();
     await expect(p.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(logins.getByRole("listitem")).toHaveCount(await logins.locator('[data-slot="list-row-title"]').count());
+    await expect(logins.getByRole("listitem")).toHaveCount(await logins.locator('[data-row-title]').count());
     expect(blocking(await axeIn(p.mainFrame()))).toEqual([]);
     // Fix this page: a second view with its own h1, focus on it.
-    await p.getByRole("button", { name: "Fix this page" }).click();
+    await p.getByRole("button", { name: "More", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Fix this page" }).click();
     await expect(p.getByRole("heading", { level: 1, name: "Fix this page" })).toBeFocused();
     await expect(p.getByRole("button", { name: "Save fix" })).toBeVisible();
     expect(blocking(await axeIn(p.mainFrame()))).toEqual([]);
     await p.getByRole("button", { name: "Back" }).click();
-    await expect(p.getByRole("button", { name: "Fix this page" })).toBeFocused();
+    await expect(p.getByRole("button", { name: "More", exact: true })).toBeFocused();
     // Search: rows as list items.
     await p.getByRole("searchbox", { name: "Search Lockdown" }).fill("local");
     const results = p.getByRole("list", { name: "Results" });
     await expect(results.getByRole("listitem").first()).toBeVisible();
-    await expect(results.getByRole("listitem")).toHaveCount(await results.locator('[data-slot="list-row-title"]').count());
+    await expect(results.getByRole("listitem")).toHaveCount(await results.locator('[data-row-title]').count());
     expect(blocking(await axeIn(p.mainFrame()))).toEqual([]);
     await desktop.ask("lock", "locked");
     await p.reload();

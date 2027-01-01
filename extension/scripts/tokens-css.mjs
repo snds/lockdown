@@ -62,6 +62,13 @@ export const ROLES = [
   "state-pressed",
   "ring",
   "radius",
+  "radius-lg",
+  "swatch-07",
+  "swatch-08",
+  "swatch-09",
+  "swatch-10",
+  "swatch-11",
+  "swatch-12",
   "stroke-rule",
   "stroke-emphasis",
 ]

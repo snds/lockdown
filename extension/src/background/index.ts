@@ -42,6 +42,10 @@ const NONCE = /^[0-9a-f]{32}$/
 const offers = new Map<number, { offer: SaveOffer; at: number }>()
 const OFFER_MS = 170_000
 
+/** The tab whose menu asked for "Fix this page", until the popup opens there. */
+let fixFor: { tabId: number; at: number } | null = null
+const FIX_MS = 30_000
+
 function isExtensionPage(sender: chrome.runtime.MessageSender, page?: string): boolean {
   const url = sender.url ?? ""
   const origin = extensionOrigin()
@@ -332,6 +336,20 @@ async function route(msg: ToBackground, sender: chrome.runtime.MessageSender): P
       await sendToFrame(m, { t: "close", nonce: msg.nonce }).catch(() => undefined)
       return { ok: true }
     }
+    case "menu_fix": {
+      // The menu's "Fix this page": the same view as the popup's own, in the popup.
+      if (!isExtensionPage(sender, "frame.html")) throw new Error("refused")
+      const m = menuFor(msg.nonce, sender)
+      fixFor = { tabId: m.tabId, at: Date.now() }
+      try {
+        await chrome.action.openPopup()
+      } catch {
+        // This browser opens no popup for a page: the toolbar button does, on the same view.
+        return { error: "Open Lockdown from the browser's toolbar to fix this page." }
+      }
+      await sendToFrame(m, { t: "close", nonce: msg.nonce }).catch(() => undefined)
+      return { ok: true }
+    }
     case "prompt_data": {
       if (!isExtensionPage(sender, "frame.html")) throw new Error("refused")
       const m = menuFor(msg.nonce, sender)
@@ -395,17 +413,20 @@ async function route(msg: ToBackground, sender: chrome.runtime.MessageSender): P
       return link.call("search", { query: String(msg.query ?? "").slice(0, 200) })
     case "copy":
       if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
-      return link.call("copy", { item_id: msg.item_id })
+      return link.call("copy", { item_id: msg.item_id, field_id: msg.field_id })
     case "code_show":
       // Quick access's show-code action: the code valid now, through the app's gates.
       if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
-      return link.call("code_show", { item_id: msg.item_id })
+      return link.call("code_show", { item_id: msg.item_id, field_id: msg.field_id })
     case "site": {
       if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
       const tab = await activeTab(msg.tab_id)
       const url = tab?.url ?? ""
       if (!/^https?:/.test(url)) return { url, matches: null }
-      return { url, tab_id: tab?.id, matches: await matchesFor(url) }
+      // "Fix this page" in the menu opened this popup: it starts on that view, once.
+      const fix = tab?.id !== undefined && fixFor?.tabId === tab.id && Date.now() - fixFor.at < FIX_MS
+      fixFor = null
+      return { url, tab_id: tab?.id, matches: await matchesFor(url), fix }
     }
     case "fill_tab": {
       if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
@@ -484,6 +505,13 @@ async function route(msg: ToBackground, sender: chrome.runtime.MessageSender): P
     case "open_app":
       if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
       return link.openApp()
+    case "lock":
+      if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
+      await link.call("lock")
+      return linkState()
+    case "new_login":
+      if (!isExtensionPage(sender, "popup.html")) throw new Error("refused")
+      return link.call("new_login")
   }
   throw new Error("unknown message")
 }
