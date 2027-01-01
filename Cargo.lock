@@ -1591,7 +1591,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ecosystem-identity"
 version = "0.1.0"
-source = "git+https://github.com/snds/ecosystem-identity?rev=35d2a56b9d5dab92ebf2ee447427bd083cef0a04#35d2a56b9d5dab92ebf2ee447427bd083cef0a04"
+source = "git+https://github.com/snds/ecosystem-identity?rev=a48648870400478f0db3ce4ef09d56e38fae6d06#a48648870400478f0db3ce4ef09d56e38fae6d06"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -1601,6 +1601,7 @@ dependencies = [
  "hkdf 0.13.0",
  "libc",
  "ml-kem",
+ "psm",
  "schemars 1.2.3",
  "secrecy",
  "serde",
@@ -3391,7 +3392,6 @@ dependencies = [
  "lockdown-crypto",
  "ml-dsa",
  "opaque-ke",
- "psm",
  "secrecy",
  "serde",
  "serde_bytes",

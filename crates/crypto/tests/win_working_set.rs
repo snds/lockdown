@@ -1,11 +1,13 @@
-//! Lockdown raises its own working-set limits on Windows, so its page locks
-//! succeed (docs/plan/59-win-working-set.md; D664's open question).
+//! The process's working-set limits are raised on Windows, so Lockdown's page
+//! locks succeed (docs/plan/59-win-working-set.md; D664's open question). The
+//! identity crate's page table does it (D676).
 //!
 //! `VirtualLock` lets a process lock about as many pages as its minimum
 //! working set holds: about 42 by default, far fewer than the deep secret
-//! stack's 256. Before each lock `locked::PageLock` makes room for it by
-//! raising the minimum, within `locked::WORKING_SET_BOUND`, and gives the
-//! room back as locks are released.
+//! stack's 256. When a lock needs more, the table raises the minimum, within
+//! `locked::WORKING_SET_BOUND`, and gives the room back as locks are
+//! released. The pages Windows allows at the start are used first, so the
+//! minimum covers what is locked without adding all of it.
 //!
 //! One test function on purpose: this binary runs nothing else, so the
 //! process-wide counts and limits it reads are not moved by another test
@@ -117,7 +119,7 @@ fn lockdown_makes_room_in_its_working_set_so_its_locks_succeed() {
         assert_eq!(r.refused, 0, "every block locked");
         assert!(r.pages_locked >= blocks, "{} < {blocks}", r.pages_locked);
         let (min, _, flags) = limits();
-        assert!(min >= min0 + 4 * secret_stack::SIZE + 4 * secret_stack::LIGHT);
+        assert!(min >= 4 * secret_stack::SIZE + 4 * secret_stack::LIGHT);
         assert_eq!(flags & HARD_MIN, 0);
         println!(
             "4 deep + 4 light blocks: {} pages locked, refused 0, minimum {} KiB",
@@ -149,7 +151,7 @@ fn lockdown_makes_room_in_its_working_set_so_its_locks_succeed() {
         let lock = PageLock::of(&big).expect("8 MiB fits under the bound");
         assert!(lock.pages() >= big.len() / page);
         let (raised, _, _) = limits();
-        assert!(raised >= min0 + 4 * secret_stack::SIZE + big.len());
+        assert!(raised >= 4 * secret_stack::SIZE + big.len());
         assert_eq!(locked::report().refused, 0);
         drop(lock);
         let (lowered, _, _) = limits();
