@@ -253,7 +253,7 @@ test("the popup's change-password link is the one the security center checked", 
   const row = pop.getByRole("listitem").filter({ hasText: "Changer" });
   const opened = ctx.waitForEvent("page");
   // Change password is in the row's menu (brief B1).
-  await row.getByRole("button", { name: /^More actions/ }).click();
+  await row.getByRole("button", { name: /^More for / }).click();
   await pop.getByRole("menuitem", { name: "Change password" }).click();
   const change = await opened;
   // The app asked the site, found its well-known page, and opened it.
@@ -271,7 +271,7 @@ test("a site without a well-known page gets the curated one from the signed data
   const p = await ctx.newPage();
   await p.goto("https://github.com/login");
   const pop = await popupFor(p);
-  await pop.getByRole("listitem").filter({ hasText: "GitHub" }).getByRole("button", { name: /^More actions/ }).click();
+  await pop.getByRole("listitem").filter({ hasText: "GitHub" }).getByRole("button", { name: /^More for / }).click();
   await pop.getByRole("menuitem", { name: "Change password" }).click();
   await expect(pop.getByRole("status")).toContainText("Opened the page where github.com changes passwords");
   // The tab the extension opened, as the browser has it.
