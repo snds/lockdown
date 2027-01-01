@@ -51,7 +51,7 @@ describe("adding a device (brief T2, A1)", () => {
       <AddDevice onNotice={onNotice} onChanged={onChanged} />,
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole("button", { name: "Add device" }))
+    await user.click(screen.getByRole("button", { name: "Add a device" }))
     const offer = await screen.findByRole("dialog", { name: "Add a device" })
     expect(offer).toHaveTextContent(ADD_DEVICE_SENTENCE)
     expect(within(offer).getByLabelText("Device code")).toHaveTextContent("7KQ2M-9XH4P")
@@ -94,7 +94,7 @@ describe("adding a device (brief T2, A1)", () => {
       <AddDevice onNotice={() => {}} onChanged={() => {}} />,
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole("button", { name: "Add device" }))
+    await user.click(screen.getByRole("button", { name: "Add a device" }))
     const review = await screen.findByRole("dialog", { name: "Add the new device?" }, SLOW)
     await armed()
     await user.click(within(review).getByRole("button", { name: "They don't match" }))
@@ -120,7 +120,7 @@ describe("adding a device (brief T2, A1)", () => {
       configurable: true,
       value: { writeText },
     })
-    await user.click(screen.getByRole("button", { name: "Add device" }))
+    await user.click(screen.getByRole("button", { name: "Add a device" }))
     const offer = await screen.findByRole("dialog", { name: "Add a device" })
     expect(within(offer).getByLabelText("Device code")).toHaveTextContent("7KQ2M-9XH4P")
     // COPY (Lockdown 1): the core copies its own code with the clear timer and the history marks (D316);
@@ -141,7 +141,7 @@ describe("adding a device (brief T2, A1)", () => {
       fakeClient({ copyLinkCode: () => Promise.reject({ code: "refused", message: "no device is being added" }) }),
     )
     const user = userEvent.setup()
-    await user.click(screen.getByRole("button", { name: "Add device" }))
+    await user.click(screen.getByRole("button", { name: "Add a device" }))
     const offer = await screen.findByRole("dialog", { name: "Add a device" })
     await user.click(within(offer).getByRole("button", { name: "Copy" }))
     expect(await within(offer).findByText("no device is being added")).toBeInTheDocument()
@@ -158,7 +158,7 @@ describe("adding a device (brief T2, A1)", () => {
       }),
       <AddDevice onNotice={() => {}} onChanged={() => {}} />,
     )
-    await userEvent.setup().click(screen.getByRole("button", { name: "Add device" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add a device" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("the account server can't be reached")
   })
 })

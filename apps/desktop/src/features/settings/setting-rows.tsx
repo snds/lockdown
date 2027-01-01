@@ -77,6 +77,29 @@ export function SettingsCard({ label, children }: { label?: string; children: Re
 }
 
 /**
+ * A card of facts (the approved Status board, D1063): each row edge to
+ * edge, its small label at the start and its value in ink beside it, or
+ * under it on a phone.
+ */
+export function FactsCard({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={[
+        "flex flex-col overflow-hidden rounded-xl bg-surface-raised rule-box *:not-first:rule-t [--c-field-row-label-width:--spacing(38)]",
+        "**:data-[slot=field-row]:px-4 [&_p[data-line]]:px-4 **:data-[slot=field-row-value-line]:type-ui **:data-[slot=field-row-value-line]:text-text-body",
+      ].join(" ")}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** A fact row's size: its label beside its value, or over it on a phone. */
+export function useFactSize(): "stacked" | "default" {
+  return useAppFrame().phone ? "stacked" : "default"
+}
+
+/**
  * A group's heading level: under the section head's `h2` on a desktop, and
  * straight under the page's title on a phone, where the drawn rows have no
  * section head.

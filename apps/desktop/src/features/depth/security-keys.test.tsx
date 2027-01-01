@@ -42,13 +42,13 @@ describe("Security keys (brief T2)", () => {
     const rows = await within(await screen.findByRole("list", { name: "Security keys" })).findAllByRole("listitem")
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent("Blue key")
-    expect(rows[0]).toHaveTextContent("not used yet")
-    expect(rows[0]).toHaveTextContent(/added Aug 14(, 2026)?/)
-    expect(rows[1]).toHaveTextContent(/last used (Today|Yesterday) \d{2}:\d{2}/)
+    expect(rows[0]).toHaveTextContent("Not used yet")
+    expect(rows[0]).toHaveTextContent(/Added Aug 14(, 2026)?/)
+    expect(rows[1]).toHaveTextContent(/Last used (Today|Yesterday) \d{2}:\d{2}/)
     expect(screen.getByText("A new device asks for one of these after your password.")).toBeInTheDocument()
   })
 
-  it("ADD KEY opens the server's page and says to come back", async () => {
+  it("Add a key opens the server's page and says to come back", async () => {
     const securityKeyAdd = vi.fn(() => Promise.resolve())
     const onNotice = vi.fn()
     mount(
@@ -59,7 +59,7 @@ describe("Security keys (brief T2)", () => {
       onNotice,
     )
     expect(await screen.findByText("Add a security key or a passkey so a stolen password alone can't sign a new device in.")).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole("button", { name: "Add key" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add a key" }))
     expect(securityKeyAdd).toHaveBeenCalled()
     expect(onNotice).toHaveBeenCalledWith("Use your key on the page that opened, then come back here")
   })

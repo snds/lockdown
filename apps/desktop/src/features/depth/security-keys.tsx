@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
-import { Banner, Button, ConfirmDialog, FieldRow, FieldRowAction, SectionHeader, useViewport } from "@unicron/ui"
+import { Banner, Button, ConfirmDialog, SectionHeader } from "@unicron/ui"
 
 import { useGate } from "@/app/gate"
 import { describeError } from "@/core/client"
@@ -13,10 +13,10 @@ import { useDepthClient, type SecurityKeyInfo, type SecurityKeyList } from "./de
  * Security keys and passkeys on the account (docs/plan/22-security-depth.md
  * §4; brief T2, doc 85). With one added, a sign-in from a device the account
  * has never seen asks for it after the password; a device approved from
- * another one, or one that signed in before, doesn't. ADD KEY opens the
+ * another one, or one that signed in before, doesn't. Add a key opens the
  * server's page (the system browser on the desktop, this tab on the web),
  * where the browser's own WebAuthn talks to the key, and a toast says to
- * come back. REMOVE asks first (brief X5); the core then runs its own
+ * come back. Remove asks first (brief X5); the core then runs its own
  * `Approve` gate (D101), which the app does not add to.
  */
 export function SecurityKeysSection({ onNotice }: { onNotice: (text: string) => void }) {
@@ -26,8 +26,6 @@ export function SecurityKeysSection({ onNotice }: { onNotice: (text: string) => 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<SecurityKeyInfo | null>(null)
-  // A phone puts the label over the value, so a date or a name is never cut (FieldRow `stacked`).
-  const rowSize = useViewport().widthClass === "compact" ? "stacked" : "default"
 
   const load = useCallback(() => {
     if (!depth) return
@@ -65,40 +63,36 @@ export function SecurityKeysSection({ onNotice }: { onNotice: (text: string) => 
 
   const keys = list?.keys ?? []
   return (
-    <section aria-label="Security keys" className="flex flex-col">
+    <section aria-label="Security keys" className="flex flex-col gap-2">
       <SectionHeader
         title="Security keys"
-        count={list ? keys.length : undefined}
         action={
           <Button size="sm" variant="ghost" onClick={add}>
-            Add key
+            Add a key
           </Button>
         }
       />
-      <p className="type-caption text-text-secondary pt-2 pb-3">
+      {error && <Banner size="compact" title={error} />}
+      {keys.length > 0 && (
+        <ul role="list" aria-label="Security keys" className="rounded-xl bg-surface-raised rule-box *:not-first:rule-t">
+          {keys.map((k) => (
+            <li key={k.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="type-body break-words text-text-body">{k.name}</span>
+                <span className="type-caption text-text-secondary">{`${k.last_used ? `Last used ${rowDate(k.last_used)}` : "Not used yet"} · Added ${fullDate(k.created_at)}`}</span>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(k)} disabled={busy}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="type-caption text-text-secondary">
         {keys.length > 0
           ? "A new device asks for one of these after your password."
           : "Add a security key or a passkey so a stolen password alone can't sign a new device in."}
       </p>
-      {error && <Banner size="compact" title={error} />}
-      <div role="list" aria-label="Security keys">
-        {keys.map((k) => (
-          <div role="listitem" key={k.id}>
-            <FieldRow
-              size={rowSize}
-              label={k.name}
-              description={`added ${fullDate(k.created_at)}`}
-              action={
-                <FieldRowAction variant="ghost-destructive" onClick={() => setRemoving(k)} disabled={busy}>
-                  Remove
-                </FieldRowAction>
-              }
-            >
-              {k.last_used ? `last used ${rowDate(k.last_used)}` : "not used yet"}
-            </FieldRow>
-          </div>
-        ))}
-      </div>
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}

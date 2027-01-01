@@ -2,9 +2,9 @@
 
 import type { Locator, Page } from "@playwright/test"
 
-/** Presses ADD DEVICE and hands back the dialog that offers the code. */
+/** Presses Add a device and hands back the dialog that offers the code. */
 export async function addDevice(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Add device", exact: true }).click()
+  await page.getByRole("button", { name: "Add a device", exact: true }).click()
   return page.getByRole("dialog", { name: "Add a device" })
 }
 
@@ -22,7 +22,7 @@ export async function approve(compare: Locator) {
   await compare.getByRole("button", { name: "They match" }).click()
 }
 
-/** The heading over where the account is signed in (SIGNED IN and its count). */
+/** The heading over where the account is signed in (the fold, with its count). */
 export const signedInHeading = (page: Page): Locator => page.getByRole("heading", { name: /^Signed in/ })
 
 /** A device's row, by its name. */

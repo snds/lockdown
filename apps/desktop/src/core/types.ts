@@ -580,6 +580,8 @@ export interface Finding {
   setup_url: string | null
   change_password: boolean
   playbook: string
+  /** The device that signed in, when this account lists it. */
+  device_id?: string | null
   /** An account alert's number. */
   alert: number | null
   at: number | null
