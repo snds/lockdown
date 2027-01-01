@@ -39,45 +39,48 @@ export function countdown(secs: number): string {
 }
 
 const two = (n: number) => String(n).padStart(2, "0")
-const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+/** Whole days from `d` to `now`, by the calendar: 0 today, 1 yesterday, below 0 ahead. */
+const daysAgo = (d: Date, now: Date) => Math.round((dayStart(now) - dayStart(d)) / 86_400_000)
+
+/** A calendar day with its year: `Aug 14, 2029`. `month` counts from 1. */
+export const dayWithYear = (year: number, month: number, day: number): string => `${MONTHS[month - 1]} ${day}, ${year}`
+
+/** A time of day, local: `09:02`. */
+export function clockTime(secs: number): string {
+  const d = new Date(secs * 1000)
+  return `${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+/** A date, as the approved boards write one (D1057): `Oct 2`, and `Oct 2, 2025` in another year. Local time. */
+export function fullDate(secs: number, nowSecs: number = Date.now() / 1000): string {
+  const d = new Date(secs * 1000)
+  const sameYear = d.getFullYear() === new Date(nowSecs * 1000).getFullYear()
+  return sameYear ? `${MONTHS[d.getMonth()]} ${d.getDate()}` : dayWithYear(d.getFullYear(), d.getMonth() + 1, d.getDate())
+}
+
+/** A date and its local time: `Nov 20, 14:00`. */
+export const fullDateTime = (secs: number, nowSecs?: number): string => `${fullDate(secs, nowSecs)}, ${clockTime(secs)}`
 
 /**
- * A date in a row, as the frames draw them (brief 4.0 Data, until Sean
- * answers Q20): `Today 09:02`, `Yesterday 18:40`, within a week `MON 09:02`,
- * earlier this year `NOV 02`, before that `2026.10.02`. Local time; a date
- * ahead of now is written in full.
+ * A time in a row: `Today 09:02`, `Yesterday 18:40`, within a week
+ * `Mon 09:02`, and any other day as its date (`Nov 2`).
  */
 export function rowDate(secs: number, nowSecs: number = Date.now() / 1000): string {
   const d = new Date(secs * 1000)
-  const now = new Date(nowSecs * 1000)
-  const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000)
-  const clock = `${two(d.getHours())}:${two(d.getMinutes())}`
-  if (days === 0) return `Today ${clock}`
-  if (days === 1) return `Yesterday ${clock}`
-  if (days > 1 && days < 7) return `${DAYS[d.getDay()]} ${clock}`
-  if (days >= 7 && d.getFullYear() === now.getFullYear()) return `${MONTHS[d.getMonth()]} ${two(d.getDate())}`
-  return fullDate(secs)
+  const days = daysAgo(d, new Date(nowSecs * 1000))
+  if (days === 0) return `Today ${clockTime(secs)}`
+  if (days === 1) return `Yesterday ${clockTime(secs)}`
+  if (days > 1 && days < 7) return `${DAYS[d.getDay()]} ${clockTime(secs)}`
+  return fullDate(secs, nowSecs)
 }
 
-const MONTH_WORDS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-/** A date in a sentence, as the approved boards write one: `today`, `yesterday`, `Nov 8`, and `Nov 8, 2025` in another year. */
+/** A date in a sentence: `today`, `yesterday`, or the date. */
 export function shortDate(secs: number, nowSecs: number = Date.now() / 1000): string {
-  const d = new Date(secs * 1000)
-  const now = new Date(nowSecs * 1000)
-  const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000)
-  if (days === 0) return "today"
-  if (days === 1) return "yesterday"
-  const day = `${MONTH_WORDS[d.getMonth()]} ${d.getDate()}`
-  return d.getFullYear() === now.getFullYear() ? day : `${day}, ${d.getFullYear()}`
-}
-
-/** A date in full, as the frames write one: `2026.10.02`. */
-export function fullDate(secs: number): string {
-  const d = new Date(secs * 1000)
-  return `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`
+  const days = daysAgo(new Date(secs * 1000), new Date(nowSecs * 1000))
+  return days === 0 ? "today" : days === 1 ? "yesterday" : fullDate(secs, nowSecs)
 }
 
 /**

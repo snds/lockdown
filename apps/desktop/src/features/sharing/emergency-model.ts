@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { countName, fullDate } from "@/lib/format"
+import { countName, fullDateTime } from "@/lib/format"
 
 import type { EmergencyState, EmergencyView } from "./sharing-client"
 
@@ -31,21 +31,18 @@ export function grantLine(g: EmergencyView): string {
   return `wait ${daysWords(g.wait_days)} · ${countName(g.vaults.length, "vault")}`
 }
 
-/** `NOV 20`, as a needs-you title writes a date ahead (brief X3 row 4). */
+/** `Nov 20`, as a needs-you title writes a date ahead (brief X3 row 4). */
 export function monthDay(secs: number): string {
   return new Date(secs * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
-/** `2026.11.20 14:00`, a date and its local time. */
-export function dateTime(secs: number): string {
-  const d = new Date(secs * 1000)
-  return `${fullDate(secs)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
-}
+/** `Nov 20, 14:00`, a date and its local time. */
+export const dateTime = (secs: number): string => fullDateTime(secs)
 
 /** Someone you named asked for your vaults, and the wait runs: needs-you row 4. */
 export const asksForYours = (g: EmergencyView) => g.mine && g.state === "requested"
 
-/** The needs-you's overline for row 4: `Emergency access // opens NOV 20`. */
+/** The needs-you's overline for row 4: `Emergency access · opens Nov 20`. */
 export function requestTitle(g: EmergencyView): string {
   return g.release_at ? `Emergency access · opens ${monthDay(g.release_at)}` : "Emergency access · asked"
 }

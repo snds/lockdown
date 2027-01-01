@@ -116,7 +116,7 @@ interface AwayBlockProps {
 
 /**
  * SIGNED IN ELSEWHERE (D237, brief I4): one Field Row per sign-in on
- * someone else's screen, "Hotel room TV // reminds 2026.11.20" with the
+ * someone else's screen, "Hotel room TV · reminds Nov 20" with the
  * DUE badge once its reminder is due, and SIGNED OUT. With none, one row
  * says "Nowhere" with ADD, which opens "Signing in on a TV?" (the item's
  * ⋯ menu opens it too, also once something is logged).

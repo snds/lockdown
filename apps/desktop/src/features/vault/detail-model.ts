@@ -1,5 +1,5 @@
 import type { Control, CopyTarget, FieldTemplateView, FieldView, ItemDetail, TemplateView } from "@/core/types"
-import { shortDate } from "@/lib/format"
+import { dayWithYear, shortDate } from "@/lib/format"
 
 const isCustom = (f: FieldView) => f.field_id.startsWith("custom.")
 
@@ -60,11 +60,11 @@ export function hostOf(url: string): string {
   }
 }
 
-/** A date or a month as the frames write one: `2029.08.14`, `08/29`. Anything else as typed. */
+/** A date or a month in words: `Aug 14, 2029`, `08/29`. Anything else as typed. */
 export function dateWords(raw: string, control: Control | undefined): string {
   const t = raw.trim()
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
-  if (day) return `${day[1]}.${day[2]}.${day[3]}`
+  if (day) return dayWithYear(Number(day[1]), Number(day[2]), Number(day[3]))
   const month = /^(\d{4})-(\d{2})$/.exec(t)
   if (month && control === "month") return `${month[2]}/${month[1]!.slice(2)}`
   return t

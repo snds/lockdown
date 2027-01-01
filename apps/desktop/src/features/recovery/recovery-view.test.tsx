@@ -42,14 +42,14 @@ describe("Settings → Recovery (brief T3)", () => {
   it("says the kit's state in the row: none yet, made and not tested, or tested with its date", () => {
     expect(kitValue("none", null)).toBe("None yet")
     expect(kitValue("made", null)).toBe("Made, not tested")
-    expect(kitValue("drilled", DRILLED_AT)).toBe("Tested 2026.10.01")
+    expect(kitValue("drilled", DRILLED_AT)).toMatch(/^Tested Oct 1(, 2026)?$/)
     expect(kitValue("drilled", null)).toBe("Tested")
   })
 
   it("draws the rows, the drill's date and the drill's checks as a list (design review R7)", async () => {
     const { container } = mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />)
-    await waitFor(() => expect(row("Recovery kit")).toHaveTextContent("Tested 2026.10.01"))
-    expect(row("Recovery drill")).toHaveTextContent("Passed 2026.10.01")
+    await waitFor(() => expect(row("Recovery kit")).toHaveTextContent(/Tested Oct 1(, 2026)?/))
+    expect(row("Recovery drill")).toHaveTextContent(/Passed Oct 1(, 2026)?/)
     expect(row("Master password reminder")).toBeInTheDocument()
     const checks = await screen.findByRole("list", { name: "Drill checks" })
     expect(within(checks).getAllByRole("listitem")).toHaveLength(4)

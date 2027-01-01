@@ -80,3 +80,5 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 **First run and Touch ID (D1053, Sean, 2026-12-31).** First run doesn't ask about Touch ID or Windows Hello until one of them opens the vault. Setup has three parts, and nothing on screen is turned off. The step comes back by itself, as a fourth part, in a build where the core says it works.
 
 **Theme names (D1055, Sean's rule for every app).** Settings calls the themes System, Light and Dark, in place of Stone and Graphite. What is stored on a device keeps its old names, so nobody's choice is lost.
+
+**Plain dates (D1057).** A date is `Oct 2`, with its year only in another year: `Oct 2, 2025`. With a time it is `Oct 2, 14:00`. Recent times in rows stay `Today 09:02`, `Yesterday 18:40` and `Mon 09:02`. A date on a document always has its year. This replaces `2026.10.02` and `NOV 02` from the older briefs.

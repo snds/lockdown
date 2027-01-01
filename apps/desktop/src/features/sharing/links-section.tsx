@@ -29,13 +29,13 @@ interface LinksTabProps {
   onDetail?: (open: boolean) => void
 }
 
-/** The row of a share link (brief S4): `expires NOV 20 // opened 1 of 3 // password`. */
+/** The row of a share link (brief S4): `expires Nov 20 · opened 1 of 3 · password`. */
 export function sendLine(s: SendView, nowSecs: number = Date.now() / 1000): string {
   const opens = s.max_views === null ? `opened ${s.views}` : `opened ${s.views} of ${s.max_views}`
   return [`${s.expires_at < nowSecs ? "expired" : "expires"} ${monthDay(s.expires_at)}`, opens, ...(s.password ? ["password"] : [])].join(" · ")
 }
 
-/** The row of a request link: `waiting // expires NOV 08`, or `answered NOV 03`. */
+/** The row of a request link: `waiting · expires Nov 8`, or `answered Nov 3`. */
 export function requestLine(r: RequestView): string {
   return r.answered_at ? `answered ${monthDay(r.answered_at)}` : `waiting · expires ${monthDay(r.expires_at)}`
 }

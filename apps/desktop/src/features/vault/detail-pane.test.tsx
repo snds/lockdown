@@ -317,7 +317,7 @@ describe("one rule for every kind (brief I2)", () => {
   it("a variant from its own template, with its section", async () => {
     mount(shows(item("identity", [hidden("passport.number", "n"), plain("passport.country", "c", "GB"), plain("expires_at", "e", "2029-08-14")], { template: "identity/passport" })))
     const section = await screen.findByRole("region", { name: "Passport" })
-    expect(section).toHaveTextContent("2029.08.14")
+    expect(section).toHaveTextContent("Aug 14, 2029")
     expect(within(section).getByText("Issuing country")).toBeInTheDocument()
   })
 

@@ -38,7 +38,7 @@ interface ImportWizardProps {
   open: boolean
   /** Restore one of the backup folder's files instead of picking one. */
   restore?: string | null
-  /** When that backup was made (seconds), for the overline `Restore // 2026.11.13 09:00`. */
+  /** When that backup was made (seconds), for the overline `Restore · Nov 13, 09:00`. */
   restoreMadeAt?: number | null
   onClose: () => void
   onImported: (report: ImportReport) => void

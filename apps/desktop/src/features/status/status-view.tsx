@@ -12,7 +12,7 @@ import { SplitWarning } from "@/features/server/server-checks"
 import { mirrorLine, splits } from "@/features/server/server-words"
 import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
 import { hostOf } from "@/features/unlock/first-run-client"
-import { count, fullDate, rowDate } from "@/lib/format"
+import { count, fullDateTime, rowDate } from "@/lib/format"
 
 import { OncePage, type ShownPage } from "./once-page"
 
@@ -22,11 +22,9 @@ interface StatusViewProps {
   onNotice: (text: string) => void
 }
 
-/** "until 2026.11.14 02:00": when this device's session runs out. */
+/** "Until Nov 14, 02:00": when this device's session runs out. */
 export function sessionUntil(secs: number): string {
-  const d = new Date(secs * 1000)
-  const two = (n: number) => String(n).padStart(2, "0")
-  return `Until ${fullDate(secs)} ${two(d.getHours())}:${two(d.getMinutes())}`
+  return `Until ${fullDateTime(secs)}`
 }
 
 /** PUBLIC LOG's value: when this device last verified the server's log (D78, D79). */

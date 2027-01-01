@@ -50,7 +50,7 @@ describe("the Signed in section", () => {
     expect(rest).toHaveLength(0)
     const rows = [first, second] as const
     expect(within(rows[0]).getByText("This device")).toBeInTheDocument()
-    expect(within(rows[0]).getByText(/Lockdown 0\.1\.0 on macOS · from 203\.0\.113\.7 · signed in \d{4}\.\d{2}\.\d{2}/)).toBeInTheDocument()
+    expect(within(rows[0]).getByText(/Lockdown 0\.1\.0 on macOS · from 203\.0\.113\.7 · signed in [A-Z][a-z]{2} \d{1,2}(, \d{4})?/)).toBeInTheDocument()
     expect(within(rows[1]).getByText("Device dev-phon")).toBeInTheDocument()
     // This device's own session has no End; the other one does.
     expect(within(rows[0]).queryByRole("button", { name: /End/ })).not.toBeInTheDocument()

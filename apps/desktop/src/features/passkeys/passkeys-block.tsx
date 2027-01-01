@@ -37,7 +37,7 @@ type Size = "default" | "stacked"
 
 /**
  * The passkeys on one item (docs/plan/19-passkeys.md §6; brief I3): one
- * Field Row each, as the frames draw the first ("Lockdown // 2026.10.02"),
+ * Field Row each, its account and when it was made ("Made Oct 2 · Syncs"),
  * its account under it, and DETAILS for the rest: who made it (the
  * provider and its ID, the AAGUID), whether it syncs (BS), when it was
  * made, when this computer last used it, its algorithm. A site's Signal

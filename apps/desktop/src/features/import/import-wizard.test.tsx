@@ -125,7 +125,7 @@ describe("the import wizard", () => {
     expect(await screen.findByText("5 items in this file: 1 new, 1 changed since the backup was made, 3 already here as they are.")).toBeInTheDocument()
     expect(backupRestorePreview).toHaveBeenCalledWith("lockdown-backup-20261018-000000.lockdown", undefined)
     expect(screen.getByRole("button", { name: "Bring in 2 items" })).toBeEnabled()
-    expect(screen.getByText("Restore · 2026.11.13 09:00")).toBeInTheDocument()
+    expect(screen.getByText(/^Restore · Nov 13(, 2026)?, 09:00$/)).toBeInTheDocument()
   })
 
   it("nothing new: BRING IN stays off with its reason under it (#37)", async () => {

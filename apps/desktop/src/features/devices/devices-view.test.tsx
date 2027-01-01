@@ -127,9 +127,9 @@ describe("the Devices section (brief T2)", () => {
     expect(within(rows[2]!).getByText(/^Last used /)).toHaveAttribute("aria-description", "2 minutes ago")
     expect(within(rows[2]!).getByText("iOS")).toBeInTheDocument()
     // No live session: the day it was added.
-    expect(rows[1]).toHaveTextContent("Added 2026.03.11")
+    expect(rows[1]).toHaveTextContent(/Added Mar 11(, 2026)?/)
     expect(within(rows[1]!).getByText("Android")).toBeInTheDocument()
-    expect(within(rows[3]!).getByText("Revoked 2026.10.02")).toBeInTheDocument()
+    expect(within(rows[3]!).getByText(/^Revoked Oct 2(, 2026)?$/)).toBeInTheDocument()
     expect(within(rows[3]!).queryByRole("button", { name: "Revoke" })).toBeNull()
     // Ids are not on the rows; they sit under Details (R14).
     expect(list).not.toHaveTextContent("d-phone")
