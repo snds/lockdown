@@ -341,7 +341,7 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
         {!shown && (
           <div className="flex flex-col items-start gap-1">
             <p className="type-body text-text-secondary">The kit is hidden while you're away from it.</p>
-            <div className="-ms-4">
+            <div className="-ms-3">
               <Button variant="ghost" onClick={() => setShown(true)}>
                 Show again
               </Button>

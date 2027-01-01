@@ -6,10 +6,9 @@ import { SecretField } from "@unicron/ui/security/secret-field"
 import { LOCKED_WORDS } from "@/app/gate"
 import { describeError, useClient } from "@/core/client"
 import type { LockReason, Probe, Status } from "@/core/types"
-import { isMac } from "@/features/palette/palette-model"
 import type { ShownPage } from "@/features/status/once-page"
 
-import { ClosedFrame, ClosedHeading, lockedLine } from "./closed-frame"
+import { LockedFrame, LockedHeading, lockedSentence, thisComputer } from "./closed-frame"
 import { FirstRun } from "./first-run"
 import { useFirstRunClient } from "./first-run-client"
 import { ForgotPassword } from "./forgot-password"
@@ -28,25 +27,21 @@ interface UnlockScreenProps {
   triesLocked?: boolean
 }
 
-/** "This Mac" or "This PC", as Settings names the device (cross-app decisions §5). */
-const thisDevice = () => (isMac() ? "This Mac" : "This PC")
-
 /**
  * The first screen and the lock screen (docs/plan/39-first-run.md §1.9,
  * §1.10; brief F1; Mobile / 13, Desktop / 10). What it offers depends on
  * what is on this computer (the core's `probe`):
  *
  * - nothing at all → the first run;
- * - keys sealed under a master password → **Unlock**: the reason and the
- *   name in the overline, "Lockdown is locked.", the master password, and
- *   the way back in with the kit; a first run that stopped after the account
+ * - keys sealed under a master password → **Unlock**: a greeting by name,
+ *   why it is locked, the master password, and the way back in with the kit; a first run that stopped after the account
  *   was made resumes at the kit;
  * - keys from before the master password → they open the vault one last
  *   time, then the migration asks for one (Q2: required);
  * - keys but no identity (a join that stopped part way) → screen J again;
  * - an identity this computer is not enrolled in → a plain explanation.
  *
- * It sits in the focus frame alone: no shell, no wash behind it (Q15).
+ * It is one centred card alone: no shell, no wash behind it (Q15).
  * Never a server word on this screen. Every error comes from the core in
  * plain words and is shown as is.
  */
@@ -102,12 +97,12 @@ export function UnlockScreen({ reason, onOpened, triesLocked = false }: UnlockSc
   if (!probe.identity_present && frc) return <FirstRun onOpened={onOpened} start="join" />
   if (!enrolled) {
     return (
-      <ClosedFrame>
-        <ClosedHeading title="This device isn't enrolled yet.">
+      <LockedFrame>
+        <LockedHeading title="This device isn't enrolled yet.">
           An ecosystem identity already exists at <code className="type-code-inline text-text-body">{probe.root}</code>, but it doesn't list this device. Enrol it from another
           ecosystem app on this computer, or recover with the kit on a device with nothing on it. A second identity is never created next to the first.
-        </ClosedHeading>
-      </ClosedFrame>
+        </LockedHeading>
+      </LockedFrame>
     )
   }
   if (legacy) {
@@ -119,22 +114,22 @@ export function UnlockScreen({ reason, onOpened, triesLocked = false }: UnlockSc
   return <PasswordUnlock probe={probe} reason={reason} triesLocked={triesLocked} onOpened={onOpened} onResume={(page) => setResume(page)} />
 }
 
-/** The core has not answered yet: the lockup and one skeleton bar (brief F1, Starting). */
+/** The core has not answered yet: the mark and one skeleton bar (brief F1, Starting). */
 function Starting() {
   return (
-    <ClosedFrame>
+    <LockedFrame>
       <h1 className="sr-only">Lockdown is starting</h1>
       <Skeleton variant="row" aria-hidden />
-    </ClosedFrame>
+    </LockedFrame>
   )
 }
 
 /** Lockdown can't start or can't open the vault: the core's sentence, and Try again (cross-app decisions §9). */
 function CantOpen({ title, words, onTryAgain }: { title: string; words: string; onTryAgain: () => void }) {
   return (
-    <ClosedFrame>
-      <EmptyState tone="critical" role="alert" overline={thisDevice()} title={<h1>{title}</h1>} body={words} actionLabel="Try again" onAction={onTryAgain} />
-    </ClosedFrame>
+    <LockedFrame>
+      <EmptyState tone="critical" role="alert" title={<h1>{title}</h1>} body={words} actionLabel="Try again" onAction={onTryAgain} />
+    </LockedFrame>
   )
 }
 
@@ -167,7 +162,7 @@ function PasswordUnlock({
   const [forgot, setForgot] = useState(false)
   const [idleSecs, setIdleSecs] = useState<number | null>(null)
   const [caps, onKey] = useCapsLock()
-  // The idle timer that fired, when the core reports it ("LOCKED // IDLE 05:00"); no running time is made up.
+  // The idle timer that fired, when the core reports it ("Locked after 5 minutes idle."); no running time is made up.
   useEffect(() => {
     if (reason !== "idle") return
     let live = true
@@ -217,18 +212,17 @@ function PasswordUnlock({
   }
   // No Touch ID or Windows Hello button until a command opens the vault with it (it waits for the signed app,
   // doc 39 R4): a disabled button for an unbuilt feature only adds noise (Lockdown 32, amending D842).
-  const sentence = triesLocked ? LOCKED_WORDS : `Your vault is encrypted on this ${isMac() ? "Mac" : "PC"}. Your master password opens it.`
+  const why = triesLocked ? LOCKED_WORDS : lockedSentence(reason, idleSecs)
+  const title = probe.name ? `Welcome back, ${probe.name}` : "Welcome back"
   return (
-    <ClosedFrame
+    <LockedFrame
       end={
         phone ? (
           <FloatButton kind="primary" size="l" icon="unlocked" label="Unlock" type="submit" form={formId} aria-busy={busy || undefined} disabled={busy} />
         ) : undefined
       }
     >
-      <ClosedHeading overline={lockedLine(reason, idleSecs, probe.name)} title="Lockdown is locked.">
-        {sentence}
-      </ClosedHeading>
+      <LockedHeading title={title}>{why}</LockedHeading>
       <form id={formId} onSubmit={unlock} aria-label="Unlock" className="flex flex-col gap-6">
         <div className="flex flex-col gap-3" onKeyDown={onKey} onKeyUp={onKey}>
           <SecretField
@@ -245,20 +239,19 @@ function PasswordUnlock({
           {caps ? <Banner tone="info" size="compact" title="Caps Lock is on." /> : null}
         </div>
         {!phone && (
-          <div className="flex flex-wrap items-start gap-4">
-            <Button type="submit" loading={busy}>
-              Unlock
-            </Button>
-          </div>
+          <Button type="submit" size="lg" block loading={busy}>
+            Unlock
+          </Button>
         )}
         {/* A text button hangs its word on the column's edge, as the field's label does. */}
-        <div className="-ms-4">
+        <div className="-ms-3 -my-2 flex items-center justify-between gap-2">
           <Button type="button" variant="ghost" wrap onClick={() => setForgot(true)}>
-            {wrong >= TRIES_BEFORE_HINT ? "Still not it? Use your recovery kit" : "Forgot your password? Use your recovery kit"}
+            {wrong >= TRIES_BEFORE_HINT ? "Use your recovery kit" : "Forgot your password?"}
           </Button>
+          <span className="type-support text-text-label shrink-0">On {thisComputer()}</span>
         </div>
       </form>
-    </ClosedFrame>
+    </LockedFrame>
   )
 }
 
@@ -283,22 +276,18 @@ function AttachForm({ reason, onOpened }: { reason?: LockReason | null; onOpened
     }
   }
   return (
-    <ClosedFrame>
-      <ClosedHeading overline={lockedLine(reason, null, null)} title="Lockdown is locked.">
-        This device opens it with its own key.
-      </ClosedHeading>
+    <LockedFrame>
+      <LockedHeading title="Welcome back">{lockedSentence(reason, null)}</LockedHeading>
       <form onSubmit={unlock} aria-label="Unlock" className="flex flex-col gap-3">
-        <div>
-          <Button type="submit" loading={busy} autoFocus>
-            Unlock
-          </Button>
-        </div>
+        <Button type="submit" size="lg" block loading={busy} autoFocus>
+          Unlock
+        </Button>
         {error && (
           <p role="alert" className="type-caption text-critical-text">
             {error}
           </p>
         )}
       </form>
-    </ClosedFrame>
+    </LockedFrame>
   )
 }

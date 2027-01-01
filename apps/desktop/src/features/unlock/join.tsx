@@ -248,7 +248,7 @@ export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened:
           {/* While the digits show, Cancel is the way out: it ends the join on both devices. */}
           {stage !== "compare" && (
             <WelcomeActions>
-              <div className="-ms-4">
+              <div className="-ms-3">
                 <Button type="button" variant="ghost" onClick={onBack}>
                   Back
                 </Button>
@@ -320,7 +320,7 @@ export function JoinScreen({ onBack, onOpened }: { onBack: () => void; onOpened:
             <Button size="lg" block type="submit" loading={busy}>
               {way === "signin" ? "Sign in" : "Recover"}
             </Button>
-            <div className="-ms-4">
+            <div className="-ms-3">
               <Button type="button" variant="ghost" onClick={onBack} disabled={busy}>
                 Back
               </Button>

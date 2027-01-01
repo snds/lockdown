@@ -204,7 +204,7 @@ export function JoinWithDevice({
           </div>
         )}
         {/* A text button hangs its word on the column's edge, as the title does. */}
-        <div className="-ms-4">
+        <div className="-ms-3">
           <Button
             variant="ghost"
             onClick={() => {
@@ -346,7 +346,7 @@ export function SecondFactorWait({
         </p>
       )}
       {/* Text buttons hang their words on the column's edge, as the title does. */}
-      <div className="-ms-4 flex flex-wrap gap-2">
+      <div className="-ms-3 flex flex-wrap gap-2">
         {depth && !email && (
           <Button variant="ghost" onClick={() => void depth.secondFactorOpen(server).catch((e) => setError(describeError(e)))}>
             Open page again

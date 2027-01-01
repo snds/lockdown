@@ -43,21 +43,21 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Unlock",
     state: "Locked",
     brief_row: "Unlock",
-    notes: "Mobile / 13, Desktop / 10 (brief F1): the focus frame alone, LOCKED and the name in the overline, \"Lockdown is locked.\", the master password, Unlock (a float button on a phone) and the way back in with the kit. Touch ID is left out: this build has no quick unlock. No vault names, no server words, no wash.",
+    notes: "Mobile / 13, Desktop / 10 (brief F1): one centred card, a greeting by name, why it is locked, the master password, Unlock (a float button on a phone) and the way back in with the kit. Touch ID is left out: this build has no quick unlock. No vault names, no server words, no wash.",
     built: { area: "locked", screen: "locked", kind: "drawn" },
-    steps: [{ wait: "Lockdown is locked.", role: "heading" }, { wait: "Unlock", role: "button" }],
+    steps: [{ wait: /^Welcome back/, role: "heading" }, { wait: "Unlock", role: "button" }],
   }),
   d({
     id: "desktop-unlock-idle",
     screen: "Unlock",
     state: "Locked after idle",
     brief_row: "Unlock",
-    notes: "Locked by the idle timer: the overline says so, with the timer that fired as the core reports it (brief F1).",
+    notes: "Locked by the idle timer: the line under the greeting says so, with the timer that fired as the core reports it (brief F1).",
     built: { area: "locked", screen: "idle", kind: "undrawn" },
     setup: (w) => {
       w.lock = { ...w.lock, reason: "idle" }
     },
-    steps: [{ wait: /^Locked · Idle 10:00/ }],
+    steps: [{ wait: "Locked after 10 minutes idle." }],
   }),
   d({
     id: "desktop-unlock-error",
@@ -75,7 +75,7 @@ export const SCREENS_STATES: StateDef[] = [
     brief_row: "Unlock",
     notes: "Brief F4: Forgot your password? The focus frame with no folio, the kit's two lines as SecretFields (K1), Check kit waiting with its reason until both are typed, Back.",
     built: { area: "forgot-password", screen: "kit", kind: "undrawn" },
-    steps: [{ click: "Forgot your password? Use your recovery kit" }, { wait: "Use your recovery kit", role: "heading" }],
+    steps: [{ click: "Forgot your password?" }, { wait: "Use your recovery kit", role: "heading" }],
   }),
   d({
     id: "desktop-unlock-forgot-new",
@@ -85,7 +85,7 @@ export const SCREENS_STATES: StateDef[] = [
     notes: "Brief F4: then a new master password with its strength rule, Type it again, the sentence that the old one stops working, Save new password (K2).",
     built: { area: "forgot-password", screen: "new-password", kind: "undrawn" },
     steps: [
-      { click: "Forgot your password? Use your recovery kit" },
+      { click: "Forgot your password?" },
       { fill: "Secret Key", value: "A3-K7QF2M-9XWD4R-HT6PLC-8ZB3NV-Q5EY7J" },
       { fill: "Recovery code", value: "RC4F-9K2M-XQ7H-TDPL-8B3Z-NW5V-6YEA-J2KD" },
       { click: "Check kit", role: "button" },

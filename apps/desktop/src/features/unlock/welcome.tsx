@@ -55,7 +55,7 @@ export function WelcomeScreen({ title, sentence, learnMore, children }: ScreenPr
         <p className="type-body text-text-secondary">{sentence}</p>
         {learnMore && (
           // A text button hangs its word on the column's edge, as the title does.
-          <div className="-ms-4 -mt-2">
+          <div className="-ms-3 -mt-2">
             <Button variant="ghost" onClick={() => setOpen(true)}>
               Learn more
             </Button>

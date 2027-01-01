@@ -151,7 +151,7 @@ export function SignInScreen({ session, server, onSignedIn, credentials }: SignI
           <Spinner aria-hidden />
           <p className="type-body text-text-body">{`${step.words.charAt(0).toUpperCase()}${step.words.slice(1)}.`}</p>
         </div>
-        <div className="-ms-4">
+        <div className="-ms-3">
           <Button variant="ghost" onClick={back}>
             Cancel
           </Button>

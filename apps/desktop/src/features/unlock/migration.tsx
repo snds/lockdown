@@ -229,7 +229,7 @@ export function Migration({ status, onDone }: { status: Status; onDone: (s: Stat
               Back
             </Button>
             {/* A text button hangs its word on the column's edge, as the title does. */}
-            <div className="-ms-4">
+            <div className="-ms-3">
               <Button type="button" variant="ghost" onClick={() => setAskNewKit(true)} disabled={busy}>
                 I don't have it
               </Button>

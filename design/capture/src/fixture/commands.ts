@@ -98,7 +98,7 @@ Profile:        0190e6a0-5a3e-7c1d-9b2f-4e8a6c0d1f23
 Made:           2026-10-29 on ${PERSON.device}
 
 To use this kit, open Lockdown on this computer and choose
-"Forgot your password? Use your recovery kit".
+"Forgot your password?".
 Lockdown never asks for this page in an email, a message or a web form.
 `
 

@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react"
 
-import { AppFrame, AppFrameBottomRow, AppFrameFocus, AppLockup } from "@unicron/ui"
+import { AppFrame, AppFrameBottomRow, AppFrameFocus, AppLockup, Icon, useAppFrame } from "@unicron/ui"
 
 import type { LockReason } from "@/core/types"
-import { countdown } from "@/lib/format"
+import { isMac } from "@/features/palette/palette-model"
+import { countName } from "@/lib/format"
 
 /**
  * Everything that stands before the vault (brief F1, W1, W2; cross-app
@@ -56,24 +57,59 @@ export function ClosedHeading({ overline, title, children, focusTitle = false }:
   )
 }
 
-/** What the overline says after LOCKED, per reason (brief F1). */
-const REASON_WORDS: Record<LockReason, string | null> = {
-  requested: null,
-  idle: "Idle",
-  hidden: "Out of view",
-  sleep: "Sleep",
+/**
+ * The lock screen's frame (the Unlock board of the approved canvas): one
+ * centred card with Lockdown's mark, a greeting and the form. A phone draws
+ * the same column with no card. Same rule as `ClosedFrame`: nothing in here
+ * comes from the vault.
+ */
+export function LockedFrame({ children, end }: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <AppFrame>
+      <LockedColumn>{children}</LockedColumn>
+      {end ? <AppFrameBottomRow variant="detail" end={end} /> : null}
+    </AppFrame>
+  )
 }
 
+function LockedColumn({ children }: { children: ReactNode }) {
+  const { phone } = useAppFrame()
+  return (
+    <AppFrameFocus>
+      <div data-slot="locked-card" className={`flex w-full flex-col gap-6 ${phone ? "" : "mx-auto max-w-95 rounded-xl bg-surface-raised p-8 rule-box"}`}>
+        <span data-slot="locked-mark" aria-hidden className="flex size-10 shrink-0 items-center justify-center self-center rounded-lg bg-primary-fill text-primary-on-fill">
+          <Icon name="locked" size={20} />
+        </span>
+        {children}
+      </div>
+    </AppFrameFocus>
+  )
+}
+
+/** The card's greeting, the screen's one `h1`, and one line under it. */
+export function LockedHeading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="-mt-3 flex flex-col gap-1 text-center">
+      <h1 className="type-title text-text-body">{title}</h1>
+      {children ? <p className="type-support text-text-secondary break-words">{children}</p> : null}
+    </div>
+  )
+}
+
+/** "this Mac" or "this PC", mid-sentence. */
+export const thisComputer = () => (isMac() ? "this Mac" : "this PC")
+
 /**
- * The overline of a lock screen (brief F1, W1): `LOCKED`, the reason, the
- * idle timer that fired when the core reports one, and the person's name
- * when one is set (Q15). Never a vault's name: nothing readable shows while
- * locked. The desktop and the web vault say it alike.
+ * Why it is locked, as one sentence (brief F1, W1): the idle timer that
+ * fired when the core reports one, never a made-up time. The desktop and
+ * the web vault say it alike.
  */
-export function lockedLine(reason: LockReason | null | undefined, idleSecs: number | null, name: string | null | undefined): string {
-  const parts = ["Locked"]
-  const why = reason ? REASON_WORDS[reason] : null
-  if (why) parts.push(reason === "idle" && idleSecs ? `${why} ${countdown(idleSecs)}` : why)
-  if (name) parts.push(name)
-  return parts.join(" · ")
+export function lockedSentence(reason: LockReason | null | undefined, idleSecs: number | null): string {
+  if (reason === "idle") {
+    if (!idleSecs) return "Locked while you were away."
+    return `Locked after ${idleSecs % 60 === 0 ? countName(idleSecs / 60, "minute") : countName(idleSecs, "second")} idle.`
+  }
+  if (reason === "hidden") return "Locked when you left it."
+  if (reason === "sleep") return `Locked when ${thisComputer()} slept.`
+  return "Lockdown is locked."
 }

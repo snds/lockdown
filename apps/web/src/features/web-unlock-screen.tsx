@@ -5,11 +5,10 @@ import { SecretField } from "@unicron/ui/security/secret-field"
 
 import { describeError } from "@/core/client"
 import type { LockReason, Status } from "@/core/types"
-import { ClosedHeading, lockedLine } from "@/features/unlock/closed-frame"
+import { LockedFrame, LockedHeading, lockedSentence } from "@/features/unlock/closed-frame"
 import { useCapsLock } from "@/features/unlock/master-password"
 
 import type { WebSession } from "../core/web-client"
-import { Frame } from "./sign-in-screen"
 
 /** What the lock screen says when another device ended this tab's session (brief W1). */
 export const SESSION_ENDED_WORDS = "This tab's session was ended from another of your devices. Unlock with your password to sign in again."
@@ -77,16 +76,18 @@ export function WebUnlockScreen({ session, login, reason, onUnlocked, onSignedOu
     }
   }
   return (
-    <Frame
+    <LockedFrame
       end={
         phone ? (
           <FloatButton kind="primary" size="l" icon="unlocked" label="Unlock" type="submit" form={formId} aria-busy={busy === "unlock" || undefined} disabled={busy !== null} />
         ) : undefined
       }
     >
-      <ClosedHeading overline={lockedLine(reason, null, login)} title="Lockdown is locked.">
-        {sessionEnded ? SESSION_ENDED_WORDS : "Your vault is encrypted in this tab. Your master password opens it."}
-      </ClosedHeading>
+      <LockedHeading title="Lockdown is locked.">
+        {sessionEnded ? SESSION_ENDED_WORDS : reason && reason !== "requested" ? lockedSentence(reason, null) : null}
+        {/* Which account this tab opens, on its own line. */}
+        <span className="block">{login}</span>
+      </LockedHeading>
       <form id={formId} onSubmit={submit} className="flex flex-col gap-6" aria-label="Unlock">
         <div className="flex flex-col gap-3" onKeyDown={onKey} onKeyUp={onKey}>
           <SecretField
@@ -103,15 +104,13 @@ export function WebUnlockScreen({ session, login, reason, onUnlocked, onSignedOu
           {caps ? <Banner tone="info" size="compact" title="Caps Lock is on." /> : null}
         </div>
         {!phone && (
-          <div>
-            <Button type="submit" loading={busy === "unlock"} disabled={busy === "sign-out"}>
-              Unlock
-            </Button>
-          </div>
+          <Button type="submit" size="lg" block loading={busy === "unlock"} disabled={busy === "sign-out"}>
+            Unlock
+          </Button>
         )}
         <div className="flex flex-col gap-2">
           {/* A text button hangs its word on the column's edge. */}
-          <div className="-ms-4">
+          <div className="-ms-3">
             <Button type="button" variant="ghost" loading={busy === "sign-out"} disabled={busy === "unlock"} onClick={() => void signOut()}>
               Sign out of this tab
             </Button>
@@ -123,7 +122,7 @@ export function WebUnlockScreen({ session, login, reason, onUnlocked, onSignedOu
           )}
         </div>
       </form>
-    </Frame>
+    </LockedFrame>
   )
 }
 

@@ -60,3 +60,9 @@ vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c84588100
 | D1048 | **Selection is neutral**, with the accent bar. | Built (Sean, 2026-11-24) |
 | D1049 | **No "//", no padded counts, no capitals** in labels. Replaces the count and countdown formats of doc 93. | Built (Sean, 2026-11-23) |
 | D1050 | **Retired type roles are not used.** | Built |
+
+## 6. The boards
+
+| Board | Built as | ID |
+|---|---|---|
+| Unlock | One centred card: Lockdown's mark, "Welcome back" and the name, one sentence on why it is locked, the password, a full-width Unlock, "Forgot your password?" and the computer. The web vault uses the same card with its login and "Sign out of this tab". A phone draws it without the card. The board's Touch ID button waits until Touch ID can open the vault. | D1051 |

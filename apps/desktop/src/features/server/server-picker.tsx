@@ -82,7 +82,7 @@ export function ServerPicker({ candidates, chosen, onChoose, onCheck, onLookAgai
         </RadioGroup>
       )}
       {/* Text buttons hang their words on the column's edge, as the overline does. */}
-      <div className="-ms-4 flex flex-wrap items-center gap-2">
+      <div className="-ms-3 flex flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" onClick={onLookAgain} loading={looking}>
           Look again
         </Button>
