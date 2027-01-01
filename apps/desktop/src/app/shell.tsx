@@ -66,6 +66,7 @@ import {
   type Section,
   type Surface,
 } from "./places"
+import { SettingsMarksProvider, SettingsNav } from "./settings-nav"
 import { ShellRefreshProvider, StatusLineItems, StatusStrip, WORK_WORDS, useStatusRow, useStay } from "./status"
 import { TopRow } from "./top-row"
 
@@ -198,6 +199,12 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
   useEffect(() => {
     if (nav.area !== "search") beforeSearch.current = nav
   }, [nav])
+  // The place before Settings: where "Back to Lockdown" goes.
+  const beforeSettings = useRef<Nav>({ area: "vault", view: "all" })
+  useEffect(() => {
+    if (nav.area !== "settings" && nav.area !== "search") beforeSettings.current = nav
+  }, [nav])
+  const leaveSettings = useCallback(() => onNavigate(beforeSettings.current), [onNavigate])
   const leaveSearch = useCallback(() => onNavigate(beforeSearch.current), [onNavigate])
 
   // `/` Search, ⌘, (Ctrl+,) Settings, ⌘⇧L Lock and `?` the keys list, from anywhere but a field or an open layer (brief X6).
@@ -232,11 +239,12 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
     <PlacesProvider value={places}>
       <ShellContext.Provider value={shell}>
         <CrumbProvider>
+          <SettingsMarksProvider>
           <PushedChromeProvider>
           <ShellRefreshProvider value={refresh}>
           <AppFrame layout={layout}>
-            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} health={health} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} />
-            <StatusLine surface={surface} collapsed={collapsed}>{status ?? <StatusLineItems />}</StatusLine>
+            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} health={health} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} onLeaveSettings={leaveSettings} />
+            <StatusLine collapsed={collapsed}>{status ?? <StatusLineItems />}</StatusLine>
             <TopRow onLeave={leave} onLock={onLock} settingsMark={settingsMarkShown} />
             <AppFrameMain>
               <VaultListHead collapsed={collapsed} rows={rows} sharingMark={sharingMark} onCheckAgain={refresh === onSync ? onSync : undefined}>
@@ -254,6 +262,7 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
           </AppFrame>
           </ShellRefreshProvider>
           </PushedChromeProvider>
+          </SettingsMarksProvider>
           <KeysDialog open={keysOpen} onOpenChange={setKeysOpen} />
           <AddCodeDialog
             open={addingCode}
@@ -300,6 +309,7 @@ interface SidebarProps {
   locks?: string
   kept: string | null
   onCreate: () => void
+  onLeaveSettings: () => void
 }
 
 /**
@@ -314,7 +324,7 @@ interface SidebarProps {
  * collapsed by choice (⌘\), the frame draws it as its rail of Search,
  * Items, Codes and Health; the rest is behind the page head.
  */
-function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, settingsMark, account, locks, kept, onCreate }: SidebarProps) {
+function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, settingsMark, account, locks, kept, onCreate, onLeaveSettings }: SidebarProps) {
   const { nav, go, navigate } = usePlaces()
   const frame = useAppFrame()
   const [drawer, setDrawer] = useState(false)
@@ -330,18 +340,20 @@ function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, sett
   const healthMark = health ?? undefined
   const section = sectionOf(nav)
   const status = useFootStatus(kept)
+  // In Settings the whole sidebar is the list of its sections, and the open one is the current row (D1062).
+  const inSettings = groups && nav.area === "settings"
 
   return (
     <AppFrameSidebar
       flush
       label="Sidebar"
       lockup={<AppLockup name="Lockdown" mark={<LockMark />} />}
-      action={{ label: "New item", icon: "edit", onClick: onCreate }}
+      action={inSettings ? undefined : { label: "New item", icon: "edit", onClick: onCreate }}
       footer={
         <SidebarFoot
           status={status}
           account={{ name: account, initials: (account.match(/[\p{L}\p{N}]/u)?.[0] ?? "L").toUpperCase(), meta: locks }}
-          settings={{ onClick: () => go("settings"), current: current === "settings", indicator: indicatorOf(settingsMark), shortcut: isMac() ? "⌘," : "Ctrl+," }}
+          settings={{ onClick: () => go("settings"), current: current === "settings" && !inSettings, indicator: indicatorOf(settingsMark), shortcut: isMac() ? "⌘," : "Ctrl+," }}
         />
       }
       collapsed={collapsed}
@@ -351,7 +363,9 @@ function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, sett
       // No `windowButtons`: the desktop window keeps the system's title bar (src-tauri sets no overlay), so the
       // macOS window buttons are above the lockup, not over it. It is this one prop when the title bar becomes the app's.
     >
-      {groups ? (
+      {inSettings ? (
+        <SettingsNav onBack={onLeaveSettings} />
+      ) : groups ? (
         <>
           <div className="flex flex-col gap-0.5">
             <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
@@ -418,14 +432,14 @@ function useFootStatus(kept: string | null): SidebarFootProps["status"] {
  * whole sidebar have their own bar instead (D1054), and the sidebar's foot
  * says what runs.
  */
-function StatusLine({ surface, collapsed, children }: { surface: Surface; collapsed: boolean; children?: ReactNode }) {
+function StatusLine({ collapsed, children }: { collapsed: boolean; children?: ReactNode }) {
   const { nav, go } = usePlaces()
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
   const groups = useSidebarGroups(collapsed)
-  // The boards of these have no line over them (D1054, D1059, D1060, D1061).
-  if (groups && (nav.area === "vault" || nav.area === "security" || nav.area === "codes" || nav.area === "sharing")) return null
-  const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
+  // The boards of these have no line over them (D1054, D1059, D1060, D1061, D1062).
+  if (groups && (nav.area === "vault" || nav.area === "security" || nav.area === "codes" || nav.area === "sharing" || nav.area === "settings")) return null
+  const crumbs = crumbsOf(nav, vaults, extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
   return (
     <AppFrameStatusLine crumbs={crumbs} className="h-12 ps-8 pe-6 pt-0">
       {children}
@@ -523,7 +537,7 @@ function VaultListHead({
 
   // The scope as the breadcrumb names it, without its group: `FAMILY // FINANCE`, `#WORK`.
   const scopeWords = nav.scope
-    ? crumbsOf({ area: "vault", view: "all", scope: nav.scope }, vaults, "desktop", false)
+    ? crumbsOf({ area: "vault", view: "all", scope: nav.scope }, vaults)
         .slice(1)
         .map((c) => c.label)
         .join(" · ")

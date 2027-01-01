@@ -351,7 +351,7 @@ describe("the quick-access palette (D111)", () => {
       await waitFor(() => expect(places()).toEqual([expect.stringMatching(/^Family\s*Vaults/)]))
       await user.clear(input)
       await user.type(input, "lock")
-      await waitFor(() => expect(places()).toEqual(["Lock"]))
+      await waitFor(() => expect(places()).toEqual(["Lock", expect.stringMatching(/^Lock and unlock\s*Settings/)]))
       // The fake index forgives "lock" into items too, so the highlight starts on ITEMS: point at Lock.
       await user.click(within(goTo()!).getByRole("option", { name: "Lock" }))
       expect(onLock).toHaveBeenCalledTimes(1)
@@ -379,8 +379,8 @@ describe("the quick-access palette (D111)", () => {
       await waitFor(() => expect(screen.getByRole("option", { name: /Search everything/ })).toBeInTheDocument())
       expect(goTo()).not.toBeInTheDocument()
       await user.clear(input)
-      await user.type(input, "this")
-      await waitFor(() => expect(places()).toEqual([expect.stringMatching(/^This browser\s*Settings/)]))
+      await user.type(input, "general")
+      await waitFor(() => expect(places()).toEqual([expect.stringMatching(/^General\s*Settings/)]))
     })
 
     it("the last row opens Search with the words", async () => {
@@ -404,7 +404,7 @@ describe("the quick-access palette (D111)", () => {
       render(<GoHarness onGo={onGo} onLock={onLock} />)
       const user = userEvent.setup()
       await user.type(await screen.findByPlaceholderText("Search your items and places"), "lock")
-      await waitFor(() => expect(places()).toEqual(["Lock"]))
+      await waitFor(() => expect(places()).toEqual(["Lock", expect.stringMatching(/^Lock and unlock\s*Settings/)]))
       const lock = within(goTo()!).getByRole("option", { name: "Lock" })
       await user.hover(lock)
       await waitFor(() => expect(lock).toHaveAttribute("aria-selected", "true"))

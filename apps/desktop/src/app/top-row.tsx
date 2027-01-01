@@ -1,9 +1,8 @@
 import { AppFrameTopRow, AppLockup, FloatButton, TopBar, useAppFrame, type NavMarkProp } from "@unicron/ui"
 
 import { useHeldTopBarActions } from "./detail-bottom-row"
-import { isMac } from "@/features/palette/palette-model"
 
-import { deviceName, place, usePlaces } from "./places"
+import { place, usePlaces } from "./places"
 
 interface TopRowProps {
   /** Leaves a pushed place (Search, Sharing, Settings) for the section the person came from. */
@@ -27,7 +26,7 @@ interface TopRowProps {
  */
 export function TopRow({ onLeave, onLock, settingsMark }: TopRowProps) {
   const frame = useAppFrame()
-  const { nav, surface, go } = usePlaces()
+  const { nav, go } = usePlaces()
   // What the pushed screen handed up for its top bar (edit, more): before Lock on Settings.
   const held = useHeldTopBarActions()
   if (!frame.phone) return null
@@ -49,7 +48,7 @@ export function TopRow({ onLeave, onLock, settingsMark }: TopRowProps) {
           backLabel={frame.back?.label}
           // A pushed Settings section: the bar's small title is the section's own name, the screen's one h1
           // (brief 3.3: the large title collapses into it).
-          title={nav.area === "settings" ? sectionTitle(nav.section, surface) : undefined}
+          title={nav.area === "settings" ? sectionTitle(nav.section) : undefined}
           titleAs={nav.area === "settings" ? "h1" : undefined}
           actions={nav.area === "settings" ? settingsActions : (held ?? undefined)}
         />
@@ -77,9 +76,7 @@ export function TopRow({ onLeave, onLock, settingsMark }: TopRowProps) {
   )
 }
 
-/** The name of the Settings section that shows, as its row says it ("This Mac" for the device's own); Settings while none is open. */
-function sectionTitle(section: string | undefined, surface: Parameters<typeof deviceName>[0]): string | undefined {
-  if (!section) return place("settings")?.label
-  if (section === "this-device") return deviceName(surface, isMac())
-  return place(`settings-${section}`)?.label ?? place("settings")?.label
+/** The name of the Settings section that shows, as its row says it; Settings while none is open. */
+function sectionTitle(section: string | undefined): string | undefined {
+  return (section && place(`settings-${section}`)?.label) || place("settings")?.label
 }

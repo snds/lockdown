@@ -10,7 +10,6 @@ import {
   SECTIONS_BAR,
   crumbsOf,
   currentRow,
-  deviceName,
   folderPlace,
   membersPlace,
   navFor,
@@ -41,7 +40,7 @@ const VAULTS: VaultView[] = [
   { id: "v2", name: "Family", primary: false, items: 1, trash_days: 7, folders: [], sharing: { kind: "family", right: "edit", owned: true, owner: null, people: 3 } as VaultView["sharing"] },
 ]
 
-const words = (nav: Nav, extra: string[] = []) => crumbsOf(nav, VAULTS, "desktop", true, extra).map((c) => c.label)
+const words = (nav: Nav, extra: string[] = []) => crumbsOf(nav, VAULTS, extra).map((c) => c.label)
 const at = (id: string): Nav => {
   const nav = navFor(id)
   if (!nav) throw new Error(`no place ${id}`)
@@ -103,12 +102,9 @@ describe("the table of places (doc 64)", () => {
     expect(place("health")!.nav.area).toBe("security")
   })
 
-  it("lists 14 Settings sections in four groups on the desktop and four sections in the web vault", () => {
-    const desktop = settingsSections("desktop")
-    expect(desktop.map((p) => p.label)).toEqual(["This device", "Browsers", "Quick access", "Appearance", "Devices", "Recovery", "Status", "Server", "Import and export", "Backups", "Email aliases", "Codes", "Security checks", "About"])
-    expect(desktop.map((p) => p.settingsGroup)).toEqual(["device", "device", "device", "device", "account", "account", "account", "account", "vault", "vault", "vault", "vault", "vault", "lockdown"])
-    expect(settingsSections("web").map((p) => p.nav.section)).toEqual(["this-device", "appearance", "devices", "server"])
-    expect([deviceName("desktop", true), deviceName("desktop", false), deviceName("web", true)]).toEqual(["This Mac", "This PC", "This browser"])
+  it("lists 13 Settings sections on the desktop, in the approved board's order, and five in the web vault (D1062)", () => {
+    expect(settingsSections("desktop").map((p) => p.label)).toEqual(["General", "Appearance", "Lock and unlock", "Backups", "Security checks", "Browsers", "Devices", "Recovery", "Status", "Server", "Import and export", "Updates", "About"])
+    expect(settingsSections("web").map((p) => p.nav.section)).toEqual(["general", "appearance", "lock", "devices", "server"])
   })
 
   it("gives the web vault its own places: People and Links in Sharing, no Recovery or Status", () => {
@@ -169,27 +165,25 @@ describe("the breadcrumb (brief 3.2)", () => {
     expect(words({ area: "vault", view: "card", scope: { vault: "v2" } })).toEqual(["Vaults", "Family", "Cards"])
   })
 
-  it("names Health, Sharing, Search and Settings, with the device's real kind", () => {
+  it("names Health, Sharing, Search and Settings", () => {
     expect(words(at("health"))).toEqual(["Tools", "Health"])
     expect(words(at("attention"))).toEqual(["Tools", "Health", "Needs attention"])
     expect(words(at("sharing-people"))).toEqual(["Vaults", "Sharing", "People"])
     expect(words(at(membersPlace("v2")))).toEqual(["Vaults", "Sharing", "Family"])
     expect(words(at("search"))).toEqual(["Search"])
     expect(words(at("settings-backups"))).toEqual(["Settings", "Backups"])
-    expect(words(at("settings-this-device"))).toEqual(["Settings", "This Mac"])
-    expect(crumbsOf(at("settings-this-device"), VAULTS, "web", false).map((c) => c.label)).toEqual(["Settings", "This browser"])
   })
 
   it("takes what the open screen adds, and makes every part but the last a way back", () => {
     expect(words(at("health"), ["Ticketmaster"])).toEqual(["Tools", "Health", "Ticketmaster"])
-    const crumbs = crumbsOf(at(folderPlace("f-tax")), VAULTS, "desktop", true)
+    const crumbs = crumbsOf(at(folderPlace("f-tax")), VAULTS)
     expect(crumbs.map((c) => c.place)).toEqual(["all", "vault:v1", "folder:f-money", undefined])
     // With something added, the place itself becomes a way back.
-    const deeper = crumbsOf(at("health"), VAULTS, "desktop", true, ["Ticketmaster"])
+    const deeper = crumbsOf(at("health"), VAULTS, ["Ticketmaster"])
     expect(deeper.map((c) => c.place)).toEqual(["health", "health", undefined])
-    const tab = crumbsOf(at("sharing-links"), VAULTS, "desktop", true)
+    const tab = crumbsOf(at("sharing-links"), VAULTS)
     expect(tab.map((c) => c.place)).toEqual(["all", "sharing", undefined])
     // Every way back is a real place.
-    for (const p of PLACES) for (const c of crumbsOf(p.nav, VAULTS, "desktop", true, ["x"])) if (c.place) expect(navFor(c.place), `${p.id} → ${c.place}`).not.toBeNull()
+    for (const p of PLACES) for (const c of crumbsOf(p.nav, VAULTS, ["x"])) if (c.place) expect(navFor(c.place), `${p.id} → ${c.place}`).not.toBeNull()
   })
 })

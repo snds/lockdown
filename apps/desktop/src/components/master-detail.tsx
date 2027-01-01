@@ -173,12 +173,19 @@ const PageBarContext = createContext<HTMLElement | null>(null)
  * name at the start, its controls at the end, over a hairline that runs edge
  * to edge. It stays put while the page scrolls under it. `useHasPageBar`
  * says whether this width draws one; elsewhere the page has a `ScreenHead`.
+ * `lead` names what the page is in ("Settings | Backups"): a label, not a link.
  */
-export function PageBar({ title, children }: { title: string; children?: ReactNode }) {
+export function PageBar({ lead, title, children }: { lead?: string; title: string; children?: ReactNode }) {
   const slot = useContext(PageBarContext)
   const bar = (
     <div data-page-bar="" className="flex h-12 items-center gap-3 ps-8 pe-4 rule-b">
-      <h1 className="min-w-0 flex-1 text-base leading-5 font-semibold text-text-primary">{title}</h1>
+      {lead && (
+        <>
+          <span className="text-base leading-5 font-medium text-text-secondary">{lead}</span>
+          <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
+        </>
+      )}
+      <h1 className="min-w-0 flex-1 text-base leading-5 font-semibold text-text-body">{title}</h1>
       {children}
     </div>
   )

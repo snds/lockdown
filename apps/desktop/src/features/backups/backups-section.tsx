@@ -30,7 +30,7 @@ import type { BackupFile, BackupStatus, Chosen, ImportReport } from "@/core/type
 import { MIN_PASSWORD, passwordProblem } from "@/features/export/export-model"
 import { madeAtWords } from "@/features/import/import-model"
 import { ImportWizard } from "@/features/import/import-wizard"
-import { ChangeSetting, SaveError, useRowSize } from "@/features/settings/setting-rows"
+import { ChangeSetting, SaveError, SettingsCard, useRowSize } from "@/features/settings/setting-rows"
 import { count } from "@/lib/format"
 
 import {
@@ -64,10 +64,11 @@ type Row = "backup" | "folder" | "interval" | "keep" | "crown" | "password" | "o
  * - **Off:** a short form (folder, how often, keep, the password twice) and
  *   the section's one primary, TURN ON BACKUPS (gate). On a phone it ends the
  *   detail bottom row as an extended FloatButton.
- * - **On:** rows that save by themselves: BACKUPS with BACK UP NOW, LAST
- *   BACKUP, "Include crown jewels", FOLDER, HOW OFTEN, KEEP, BACKUP
- *   PASSWORD, and the files IN THE FOLDER with RESTORE…; at the foot TURN OFF
- *   BACKUPS, which asks, with "Also forget the backup password" as its child.
+ * - **On:** one card of rows that save by themselves (D1062): "Locked
+ *   backups", whose switch asks before it turns off, with "Also forget the
+ *   backup password" as its child; Saved to, How often, Keep, "Include crown
+ *   jewels" and Backup password. Then Back up now, and the files in the
+ *   folder with Restore….
  * - **The last try failed:** the shell's critical Banner (brief X2 table 4,
  *   D754) at the top, here with BACK UP NOW.
  *
@@ -231,8 +232,8 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
   const waiting = waitingLine(status)
   const includeCrown = includesCrownJewels(status)
   const next = nextLine(status)
-  const backUpNow = (variant: "secondary" | "ghost") => (
-    <Button size="sm" variant={variant} loading={busy === "backup"} disabled={busy !== null && busy !== "backup"} onClick={() => void run("backup", () => client.backupNow(), "Backed up")}>
+  const backUpNow = (
+    <Button variant="secondary" loading={busy === "backup"} disabled={busy !== null && busy !== "backup"} onClick={() => void run("backup", () => client.backupNow(), "Backed up")}>
       Back up now
     </Button>
   )
@@ -279,7 +280,8 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
         <p className="type-body text-text-secondary">
           Backups are off. Choose a folder, how often and a password, and Lockdown keeps locked copies of your vault there.
         </p>
-        <div className="flex flex-col">
+        <SettingsCard>
+          <div>
           <FieldRow
             size={size}
             label="Folder"
@@ -300,9 +302,10 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
             <FieldRowValue truncate="middle">{folder?.path ?? "None chosen yet"}</FieldRowValue>
           </FieldRow>
           <SaveError text={errors.folder ?? null} />
+          </div>
           <ChangeSetting label="How often" choices={INTERVAL_CHOICES} current={String(interval)} onPick={(k) => setInterval_(Number(k))} busy={turning} />
           <ChangeSetting label="Keep" choices={KEEP_CHOICES} current={String(keep)} onPick={(k) => setKeep(Number(k))} busy={turning} />
-        </div>
+        </SettingsCard>
         {status.key_set ? (
           <p className="type-caption text-text-secondary">Your backup password from before is kept on this computer.</p>
         ) : (
@@ -333,84 +336,102 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      {status.last_error && <Banner tone="critical" title="The last backup didn't work" body={status.last_error} action={backUpNow("secondary")} />}
+      {status.last_error && <Banner tone="critical" title="The last backup didn't work" body={status.last_error} action={backUpNow} />}
 
-      <div className="flex flex-col">
-        <FieldRow size={size} label="Backups" action={status.last_error ? undefined : backUpNow("secondary")}>
-          On
-        </FieldRow>
-        <SaveError text={errors.backup ?? null} />
-        <FieldRow size={size} label="Last backup" description={next ?? undefined}>
-          <FieldRowValue truncate="wrap">{status.last_success_at ? <ClockTime secs={status.last_success_at} prefix="Backed up" /> : lastBackupLine(status)}</FieldRowValue>
-        </FieldRow>
-        <ToggleRow
-          id="backup-crown-jewels"
-          label="Include crown jewels"
-          description={crownSwitchHelp(includeCrown)}
-          checked={includeCrown}
-          disabled={busy !== null}
-          onCheckedChange={(v) => void run("crown", () => gate.run((g) => client.backupCrownJewels(v, g)), crownSwitchNotice(v))}
-        />
-        {waiting && (
-          <p role="status" className="type-caption text-text-secondary pb-3">
-            {waiting}
-          </p>
-        )}
-        {crown && <p className="type-caption text-text-secondary pb-3">{crown}</p>}
-        <SaveError text={errors.crown ?? null} />
-        <FieldRow
-          size={size}
-          label="Folder"
-          action={
-            <FieldRowAction
+      <div className="flex flex-col gap-4">
+        <SettingsCard>
+          <div>
+            {/* Turning it off asks first, so the switch stays on until the question is answered. */}
+            <ToggleRow
+              label="Locked backups"
+              description={
+                <>
+                  {status.last_success_at ? <ClockTime secs={status.last_success_at} prefix="Last one" /> : lastBackupLine(status)}.{next && ` ${next}`}
+                </>
+              }
+              checked
               disabled={busy !== null}
-              onClick={() =>
-                void pick("folder").then((chosen) => {
-                  if (chosen) void saveSetting("folder", { folder: chosen.token })
-                })
+              onCheckedChange={() => setTurningOff(true)}
+            />
+            <SaveError text={errors.backup ?? null} />
+          </div>
+          <div>
+            <FieldRow
+              size={size}
+              label="Saved to"
+              action={
+                <FieldRowAction
+                  disabled={busy !== null}
+                  onClick={() =>
+                    void pick("folder").then((chosen) => {
+                      if (chosen) void saveSetting("folder", { folder: chosen.token })
+                    })
+                  }
+                >
+                  Change
+                </FieldRowAction>
               }
             >
-              Choose…
-            </FieldRowAction>
-          }
-        >
-          <FieldRowValue truncate="middle">{status.folder ?? "None chosen yet"}</FieldRowValue>
-        </FieldRow>
-        <SaveError text={errors.folder ?? null} />
-        <ChangeSetting
-          label="How often"
-          choices={INTERVAL_CHOICES}
-          current={String(status.interval_hours)}
-          onPick={(k) => void saveSetting("interval", { intervalHours: Number(k) })}
-          busy={busy !== null}
-          error={errors.interval ?? null}
-        />
-        <ChangeSetting
-          label="Keep"
-          choices={KEEP_CHOICES}
-          current={String(status.keep_last)}
-          onPick={(k) => void saveSetting("keep", { keepLast: Number(k) })}
-          busy={busy !== null}
-          error={errors.keep ?? null}
-        />
-        <FieldRow
-          size={size}
-          label="Backup password"
-          rule="both"
-          action={
-            <FieldRowAction disabled={busy !== null} onClick={() => setChangingPassword(true)}>
-              Change…
-            </FieldRowAction>
-          }
-        >
-          {status.key_set ? "Set" : "Not set"}
-        </FieldRow>
+              <FieldRowValue truncate="middle">{status.folder ?? "None chosen yet"}</FieldRowValue>
+            </FieldRow>
+            <SaveError text={errors.folder ?? null} />
+          </div>
+          <ChangeSetting
+            label="How often"
+            choices={INTERVAL_CHOICES}
+            current={String(status.interval_hours)}
+            onPick={(k) => void saveSetting("interval", { intervalHours: Number(k) })}
+            busy={busy !== null}
+            error={errors.interval ?? null}
+          />
+          <ChangeSetting
+            label="Keep"
+            choices={KEEP_CHOICES}
+            current={String(status.keep_last)}
+            onPick={(k) => void saveSetting("keep", { keepLast: Number(k) })}
+            busy={busy !== null}
+            error={errors.keep ?? null}
+          />
+          <div>
+            <ToggleRow
+              id="backup-crown-jewels"
+              label="Include crown jewels"
+              description={crownSwitchHelp(includeCrown)}
+              checked={includeCrown}
+              disabled={busy !== null}
+              onCheckedChange={(v) => void run("crown", () => gate.run((g) => client.backupCrownJewels(v, g)), crownSwitchNotice(v))}
+            />
+            {waiting && (
+              <p role="status" data-line="" className="type-caption text-text-secondary pb-3">
+                {waiting}
+              </p>
+            )}
+            {crown && (
+              <p data-line="" className="type-caption text-text-secondary pb-3">
+                {crown}
+              </p>
+            )}
+            <SaveError text={errors.crown ?? null} />
+          </div>
+          <FieldRow
+            size={size}
+            label="Backup password"
+            action={
+              <FieldRowAction disabled={busy !== null} onClick={() => setChangingPassword(true)}>
+                Change
+              </FieldRowAction>
+            }
+          >
+            {status.key_set ? "Set" : "Not set"}
+          </FieldRow>
+        </SettingsCard>
+        {!status.last_error && <div>{backUpNow}</div>}
       </div>
 
       {status.backups.length > 0 && (
         <section aria-label="Your backups" className="flex flex-col">
-          <SectionHeader level={3} title="In the folder" count={count(status.backups.length)} />
-          <div role="list">
+          <SectionHeader level={2} title="In the folder" count={count(status.backups.length)} />
+          <div role="list" className="flex flex-col overflow-hidden rounded-xl bg-surface-raised rule-box *:rounded-none *:px-4 *:not-first:rule-t">
             {status.backups.map((b) => (
               <ListRow
                 key={b.name}
@@ -429,14 +450,6 @@ export function BackupsSection({ onChanged, onNotice }: BackupsSectionProps) {
           </div>
         </section>
       )}
-
-      <div className="flex flex-col gap-1">
-        <div>
-          <Button size="sm" variant="ghost-destructive" disabled={busy !== null} onClick={() => setTurningOff(true)}>
-            Turn off backups
-          </Button>
-        </div>
-      </div>
 
       <AdaptiveDialog
         open={changingPassword}

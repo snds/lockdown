@@ -7,7 +7,7 @@ import { useDetailBottomRow } from "@/app/detail-bottom-row"
 import { useSettings } from "@/app/settings"
 import { describeError } from "@/core/client"
 import type { Status } from "@/core/types"
-import { useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { SettingsCard, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
 import { hostOf, withCandidate, type Candidate, type FirstRunClient } from "@/features/unlock/first-run-client"
 import { ServerFacts } from "@/features/unlock/join"
 
@@ -219,11 +219,11 @@ export function ServerSettings({ frc, status, onNotice, onChanged }: { frc: Firs
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col">
+      <SettingsCard>
         <FieldRow size={size} label="Your vault" action={<FieldRowAction onClick={() => setLearn(true)}>Learn more</FieldRowAction>}>
           <FieldRowValue truncate="wrap">{local ? "On this computer only" : `Syncs with ${hostOf(status.account?.server ?? "")}`}</FieldRowValue>
         </FieldRow>
-      </div>
+      </SettingsCard>
       <ServerPicker
         name="settings-server"
         label="Servers found"

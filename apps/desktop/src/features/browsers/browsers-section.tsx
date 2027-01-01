@@ -4,7 +4,7 @@ import { Badge, Banner, Button, ConfirmDialog, FieldRow, FieldRowAction, Section
 
 import { describeError } from "@/core/client"
 import { fullDate } from "@/lib/format"
-import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { SaveError, SettingsCard, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
 
 import { useBrowserClient, type EndpointStatus, type PairedBrowser } from "./browser-client"
 
@@ -76,14 +76,14 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
       {refused && status?.peer_check && (
         <Banner tone="critical" title="Lockdown refused the browser host" body={[status.problem, status.peer_check.detail].filter(Boolean).join(" ")} />
       )}
-      <div className="flex flex-col">
+      <SettingsCard>
         <FieldRow size={size} label="Extension" description={refused ? undefined : (extension.line ?? undefined)}>
           {extension.value}
         </FieldRow>
         <SaveError text={error} />
-      </div>
+      </SettingsCard>
       {browsers.length > 0 && (
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-3">
           <SectionHeader
             level={level}
             title="Browsers on this computer"
@@ -96,6 +96,7 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
               ) : undefined
             }
           />
+          <SettingsCard>
           {browsers.map((b) => (
             <FieldRow
               key={b.browser}
@@ -111,12 +112,15 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
               }
             />
           ))}
+          </SettingsCard>
         </div>
       )}
-      <div className="flex flex-col">
+      <div className="flex flex-col gap-3">
         <SectionHeader level={level} title="Paired" count={paired ? paired.length : undefined} />
-        {paired?.length === 0 && <p className="type-caption text-text-secondary py-3">None yet. A browser pairs once, with a code you compare here.</p>}
-        {paired?.map((p) => (
+        {paired?.length === 0 && <p className="type-caption text-text-secondary">None yet. A browser pairs once, with a code you compare here.</p>}
+        {paired && paired.length > 0 && (
+        <SettingsCard>
+        {paired.map((p) => (
           <FieldRow
             key={p.client_id}
             size={size}
@@ -135,6 +139,8 @@ export function BrowsersSection({ onNotice }: { onNotice: (text: string) => void
             {`Paired ${fullDate(p.paired_at)}`}
           </FieldRow>
         ))}
+        </SettingsCard>
+        )}
       </div>
       <ConfirmDialog
         open={removing !== null}

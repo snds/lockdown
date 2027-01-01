@@ -25,13 +25,22 @@ const starts = (words: string) => new RegExp(`^${words}(,|$)`)
 /** A row of the sidebar or an item of its rail: a tree item in ITEMS and VAULTS, a button elsewhere. */
 const sideRow = (page: Page, name: RegExp) => sidebar(page).getByRole("treeitem", { name }).or(sidebar(page).getByRole("button", { name })).first()
 
+/** In Settings the sidebar is Settings' own (D1062): back to the places first. */
+async function outOfSettings(page: Page) {
+  const back = sidebar(page).getByRole("button", { name: "Back to Lockdown" })
+  if (await back.isVisible()) await back.click()
+}
+
 /** One of the three sections: a sidebar row, a rail item, or a tab. */
 async function section(page: Page, label: string, sidebarLabel = label) {
   const s = await shell(page)
   if (s === "phone") {
     await toTabs(page)
     await page.getByRole("tab", { name: starts(label) }).click()
-  } else await sideRow(page, starts(s === "sidebar" ? sidebarLabel : label)).click()
+    return
+  }
+  await outOfSettings(page)
+  await sideRow(page, starts(s === "sidebar" ? sidebarLabel : label)).click()
 }
 
 /** On a phone a pushed screen (Settings, Sharing, an open item) has no tab bar: back to one. */
@@ -49,11 +58,13 @@ async function switcher(page: Page): Promise<Locator> {
 
 /** A row of the vaults tree: in the sidebar, or in the switcher. */
 async function treeRow(page: Page, name: RegExp) {
+  await outOfSettings(page)
   if ((await shell(page)) === "sidebar") await sidebar(page).getByRole("treeitem", { name }).click()
   else await (await switcher(page)).getByRole("list", { name: "Vaults" }).getByRole("button", { name }).click()
 }
 
 async function sharing(page: Page, tab: string) {
+  await outOfSettings(page)
   if ((await shell(page)) === "sidebar") await sideRow(page, starts("Sharing")).click()
   else await (await switcher(page)).getByRole("button", { name: starts("Sharing") }).click()
   await page.getByRole("tab", { name: tab, exact: true }).click()
@@ -78,13 +89,6 @@ async function settingsSection(page: Page, label: string) {
   await sections(page).getByRole("button", { name: starts(label) }).click()
 }
 
-/** The device's own section: first in the list beside it; the rows above the list where a section is pushed. */
-async function thisBrowser(page: Page) {
-  await settings(page)
-  const row = sections(page).getByRole("button", { name: "This browser", exact: true })
-  if (await row.count()) await row.click()
-}
-
 /** A place, by an id that outlives its label. */
 const PLACES = {
   all: (page: Page) => section(page, "Items", "All items"),
@@ -94,7 +98,7 @@ const PLACES = {
   links: (page: Page) => sharing(page, "Links"),
   people: (page: Page) => sharing(page, "People"),
   settings,
-  "this-browser": thisBrowser,
+  general: (page: Page) => settingsSection(page, "General"),
   appearance: (page: Page) => settingsSection(page, "Appearance"),
   devices: (page: Page) => settingsSection(page, "Devices"),
   server: (page: Page) => settingsSection(page, "Server"),

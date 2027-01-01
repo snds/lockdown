@@ -4,7 +4,7 @@ import { AdaptiveDialog, Button, FieldRow, FieldRowAction, TextField, ToggleRow 
 
 import { useSettings } from "@/app/settings"
 import { describeError } from "@/core/client"
-import { SaveError, useRowSize } from "@/features/settings/setting-rows"
+import { SaveError, SettingsCard, useRowSize } from "@/features/settings/setting-rows"
 
 const PUBLIC_SOURCE = "https://api.pwnedpasswords.com/range/"
 
@@ -45,10 +45,11 @@ export function SecuritySettings({ onSaved }: { onSaved: () => void }) {
   const breachOn = settings.breach_check ?? true
 
   return (
-    <div className="flex flex-col">
-      <p className="type-caption text-text-secondary pb-4">
+    <div className="flex flex-col gap-4">
+      <p className="type-ui text-text-secondary">
         Weak and reused passwords, two-step sign-in and look-alike websites are worked out on this computer. Nothing about them leaves it.
       </p>
+      <SettingsCard>
       <div>
         <ToggleRow
           id="breach-check"
@@ -79,6 +80,7 @@ export function SecuritySettings({ onSaved }: { onSaved: () => void }) {
         />
         <SaveError text={errors.change ?? null} />
       </div>
+      </SettingsCard>
       <BreachListForm
         open={changing}
         onOpenChange={setChanging}

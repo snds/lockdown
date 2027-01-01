@@ -41,15 +41,39 @@ export function useSettingSave(after?: () => Promise<unknown> | void) {
 export function SaveError({ text }: { text: string | null }) {
   if (!text) return null
   return (
-    <p role="alert" className="type-caption text-critical-text pt-1 pb-3">
+    <p role="alert" data-line="" className="type-caption text-critical-text pb-3">
       {text}
     </p>
   )
 }
 
-/** A row's size: Figma draws Settings' rows stacked on a phone and in one line on a desktop. */
+/** A row's size: its name over its value, on every width (the approved Settings board, D1062). */
 export function useRowSize(): "stacked" | "default" {
-  return useAppFrame().phone ? "stacked" : "default"
+  return "stacked"
+}
+
+/**
+ * The card a group of settings sits in (the approved Settings board,
+ * D1062): each row edge to edge with a hairline between, its name in ink
+ * and its value under it, quieter. Unicron's rows draw the name as a small
+ * label over a mono value, so the card sets both (a gap for unicron: a
+ * Settings row).
+ */
+export function SettingsCard({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div
+      role={label ? "group" : undefined}
+      aria-label={label}
+      className={[
+        "flex flex-col overflow-hidden rounded-xl bg-surface-raised rule-box *:not-first:rule-t",
+        "**:data-[slot=field-row]:px-4 **:data-[slot=toggle-row]:px-4 **:data-[slot=update-status-row]:px-4 **:data-[slot=toggle-row]:rounded-none [&_p[data-line]]:px-4",
+        "**:data-[slot=field-row-body]:gap-0.5 **:data-[slot=field-row-label]:type-ui **:data-[slot=field-row-label]:text-text-body",
+        "**:data-[slot=field-row-value-line]:type-caption **:data-[slot=field-row-value-line]:text-text-secondary",
+      ].join(" ")}
+    >
+      {children}
+    </div>
+  )
 }
 
 /**

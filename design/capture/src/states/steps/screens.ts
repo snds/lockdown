@@ -59,14 +59,5 @@ export const inPage = (words: RegExp): Step => ({
     if (!words.test(document.body.textContent ?? "")) throw new Error(`waited 6 s for ${words} in the page`)
   },
 })
-/** Settings has drawn its rows and its numbers, at any width: This Mac's rows and its sessions line, or (medium) the section list. */
-export const settingsDrawn: Step[] = [
-  inPage(/Auto-lock|Import and export/),
-  {
-    run: async () => {
-      const text = () => document.body.textContent ?? ""
-      for (let i = 0; i < 60 && /Other sessions/.test(text()) && !/\d+ others|None/.test(text()); i++) await new Promise((r) => setTimeout(r, 100))
-    },
-  },
-  { pause: 300 },
-]
+/** Settings has drawn: General's rows, or (a phone, medium) the section list. */
+export const settingsDrawn: Step[] = [inPage(/Your name|Import and export/), { pause: 300 }]

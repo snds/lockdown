@@ -27,7 +27,7 @@ function browserPrefers(scheme: "light" | "dark") {
   })) as unknown as typeof window.matchMedia
 }
 
-function mount(section: "appearance" | "this-device" | "import-export" | "backups" = "appearance", onSignOut: () => void = () => {}, client = fakeClient({})) {
+function mount(section: "appearance" | "general" | "lock" | "import-export" | "backups" = "appearance", onSignOut: () => void = () => {}, client = fakeClient({})) {
   return render(
     <ClientProvider value={client}>
       <SettingsProvider>
@@ -74,12 +74,11 @@ describe("the web vault's Theme row", () => {
   })
 })
 
-describe("the web vault's This browser (brief T1)", () => {
+describe("the web vault's Lock and unlock, and General (brief T1, D1062)", () => {
   beforeEach(() => browserPrefers("light"))
 
-  it("offers Auto-lock without Never, the tab's out-of-view lock, Clipboard and Reveal, then This web vault with its sign-out", async () => {
-    let out = 0
-    mount("this-device", () => (out += 1))
+  it("offers Auto-lock without Never, the tab's out-of-view lock, Clipboard and Reveal", async () => {
+    mount("lock")
     const user = userEvent.setup()
     const autoLock = await screen.findByRole("group", { name: "Auto-lock" })
     await user.click(within(autoLock).getByRole("button", { name: /Change/ }))
@@ -91,8 +90,15 @@ describe("the web vault's This browser (brief T1)", () => {
     expect(screen.getByRole("radio", { name: "Hold to reveal" })).toBeInTheDocument()
     // Desktop-only rows are not drawn in a browser.
     expect(screen.queryByRole("group", { name: "Approvals" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("group", { name: "Recovery kit" })).not.toBeInTheDocument()
-    expect(screen.getByRole("group", { name: "Signed in as" })).toHaveTextContent("sam")
+  })
+
+  it("General says who is signed in, what the page can be trusted for, and signs out", async () => {
+    let out = 0
+    mount("general", () => (out += 1))
+    const user = userEvent.setup()
+    expect(await screen.findByRole("group", { name: "Signed in as" })).toHaveTextContent("sam")
+    // No name to keep in a browser.
+    expect(screen.queryByRole("group", { name: "Your name" })).not.toBeInTheDocument()
     expect(screen.getByText(/as trustworthy as the server that sends it/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Sign out of this tab" }))
     expect(out).toBe(1)

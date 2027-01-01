@@ -9,17 +9,16 @@ import { PlacesProvider, type Nav } from "@/app/places"
 import { DEFAULT_SETTINGS, SettingsProvider, useSettings } from "@/app/settings"
 import { ClientProvider, type Client } from "@/core/client"
 import type { DeviceInfo, Settings, Status } from "@/core/types"
-import { LiveClientProvider, type LiveClient, type SessionView } from "@/features/sessions/live-client"
+import { LiveClientProvider, type LiveClient } from "@/features/sessions/live-client"
 import { FirstRunClientProvider } from "@/features/unlock/first-run-client"
 import { fakeClient } from "@/test/fake-client"
 import { fakeFirstRun } from "@/test/fake-first-run"
 
 import { findSettings } from "./settings-index"
 import { SettingsView } from "./settings-view"
-import { firstDevices, kitWords } from "./this-device"
 
 /*
- * Settings (brief T0) and This Mac (brief T1, doc 79): every setting saves
+ * Settings (brief T0) and Lock and unlock (brief T1, doc 79, D1062): every setting saves
  * at once and says nothing; a save the core refuses leaves the control on
  * its old value with one critical line in the core's words.
  */
@@ -38,10 +37,6 @@ const STATUS = {
   devices_revoked: 1,
   account: { server: "https://vault.rivera.example", login: "sam", local: false },
 } as unknown as Status
-
-function session(id: string, current: boolean): SessionView {
-  return { id, device_id: id, device_name: id, platform: null, address: null, client: null, created_at: NOW, last_seen: NOW, expires_at: NOW + 3600, current }
-}
 
 interface Mount {
   settings?: Partial<Settings>
@@ -78,7 +73,7 @@ function mount({ settings = {}, client = {}, nav = {}, live, status = STATUS, ex
         <FirstRunClientProvider value={fakeFirstRun({ setName: (n) => Promise.resolve(n) })}>
           <LiveClientProvider value={liveClient}>
             <SettingsProvider>
-              <PlacesProvider value={{ nav: { area: "settings", view: "all", section: "this-device", ...nav }, surface: "desktop", go: (id) => went.push(id), navigate: () => {} }}>
+              <PlacesProvider value={{ nav: { area: "settings", view: "all", section: "lock", ...nav }, surface: "desktop", go: (id) => went.push(id), navigate: () => {} }}>
                 <SettingsView status={status} onStatus={() => {}} lock={null} onLock={() => {}} onChanged={() => {}} onNotice={(t) => notices.push(t)} />
               </PlacesProvider>
               {extra}
@@ -106,18 +101,23 @@ beforeEach(() => {
   })) as typeof window.matchMedia
 })
 
-describe("This Mac", () => {
-  it("draws Security, Passkeys, Devices and Account in one column, with the drawn rows' values", async () => {
+describe("Lock and unlock, and General", () => {
+  it("draws every lock setting in one card, with its value", async () => {
     mount({ settings: { idle_lock_secs: 300, clipboard_clear_secs: 90 } })
-    for (const group of ["Security", "Passkeys", "Devices", "Account"]) expect(await screen.findByRole("heading", { name: new RegExp(`^${group}`) })).toBeInTheDocument()
     await waitFor(() => expect(row("Auto-lock")).toHaveTextContent("After 5 minutes"))
     expect(row("Clipboard")).toHaveTextContent("Clears after 90 s")
     await waitFor(() => expect(row("Approvals")).toHaveTextContent("Touch ID"))
-    expect(screen.getByRole("switch", { name: "Offer Lockdown's passkeys in browsers" })).toBeChecked()
+    expect(screen.getByText("The vault also locks when this computer wakes from sleep.")).toBeInTheDocument()
+  })
+
+  it("Browsers: the passkey switch saves at once", async () => {
+    const m = mount({ nav: { section: "browsers" } })
+    const sw = await screen.findByRole("switch", { name: "Offer Lockdown's passkeys in browsers" })
+    expect(sw).toBeChecked()
     // The deferred system-wide provider (D122) is not offered.
     expect(screen.queryByText(/passkey provider/i)).not.toBeInTheDocument()
-    expect(screen.getByText("The vault also locks when this computer wakes from sleep.")).toBeInTheDocument()
-    expect(row("Recovery kit")).toHaveTextContent("Made, not tested")
+    await userEvent.setup().click(sw)
+    await waitFor(() => expect(m.saved.at(-1)?.browser_passkeys).toBe(false))
   })
 
   it("shows quick unlock as a read-only row with the core's reason where it doesn't work yet", async () => {
@@ -148,8 +148,6 @@ describe("This Mac", () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole("switch", { name: "Lock when the window is out of view" }))
     await waitFor(() => expect(m.saved.at(-1)?.hidden_lock_secs).toBeNull())
-    await user.click(screen.getByRole("switch", { name: "Offer Lockdown's passkeys in browsers" }))
-    await waitFor(() => expect(m.saved.at(-1)?.browser_passkeys).toBe(false))
     await user.click(screen.getByRole("radio", { name: "Tap to reveal" }))
     await waitFor(() => expect(m.saved.at(-1)?.reveal).toBe("toggle"))
     expect(screen.getByRole("radio", { name: "Tap to reveal" })).toHaveAccessibleDescription(/30 seconds pass/)
@@ -174,57 +172,8 @@ describe("This Mac", () => {
     expect(m.saved).toEqual([])
   })
 
-  it("lists the first three devices, this one first, with REVOKE behind a Question; ALL opens Devices", async () => {
-    const revoked: string[] = []
-    const m = mount({ client: { deviceRevoke: (id) => (revoked.push(id), Promise.resolve(["Revoked iPad."])) } })
-    const user = userEvent.setup()
-    expect(await screen.findByRole("heading", { name: /^Devices/ })).toHaveTextContent("4")
-    await waitFor(() => expect(row("MacBook")).toHaveTextContent("Now"))
-    expect(within(row("MacBook")).queryByRole("button", { name: /Revoke/ })).not.toBeInTheDocument()
-    expect(row("iPad")).toHaveTextContent(/^iPad\s*Added/)
-    expect(screen.queryByRole("group", { name: "Old phone" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("group", { name: "Tablet" })).not.toBeInTheDocument()
-
-    await user.click(within(row("iPad")).getByRole("button", { name: /Revoke/ }))
-    const dialog = await screen.findByRole("dialog")
-    expect(dialog).toHaveTextContent("Revoke iPad?")
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus())
-    await user.click(within(dialog).getByRole("button", { name: "Revoke" }))
-    await waitFor(() => expect(revoked).toEqual(["d-ipad"]))
-    await user.click(screen.getByRole("button", { name: "All" }))
-    expect(m.went).toEqual(["settings-devices"])
-  })
-
-  it("firstDevices: live ones only, this one first, three at most", () => {
-    expect(firstDevices(DEVICES).map((d) => d.id)).toEqual(["d-mac", "d-ipad", "d-pc"])
-  })
-
-  it("names the kit's state and opens Recovery; ends the other sessions behind a Question", async () => {
-    let ended = 0
-    const m = mount({ live: { sessionList: () => Promise.resolve([session("a", true), session("b", false), session("c", false)]), sessionEndOthers: () => ((ended += 1), Promise.resolve(2)) } })
-    const user = userEvent.setup()
-    await waitFor(() => expect(row("Other sessions")).toHaveTextContent("2 others"))
-    await user.click(within(row("Recovery kit")).getByRole("button", { name: /Open/ }))
-    expect(m.went).toEqual(["settings-recovery"])
-    await user.click(within(row("Other sessions")).getByRole("button", { name: /End all/ }))
-    const dialog = await screen.findByRole("dialog")
-    expect(dialog).toHaveTextContent("End all other sessions?")
-    expect(dialog).toHaveTextContent("This device stays signed in.")
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus())
-    await user.click(within(dialog).getByRole("button", { name: "End all" }))
-    await waitFor(() => expect(ended).toBe(1))
-    expect(m.notices).toEqual(["Ended 2 other sessions"])
-    expect(["Tested", "Made, not tested", "None yet"]).toEqual(["drilled", "made", "none"].map(kitWords))
-  })
-
-  it("a local account shows the kit row only", async () => {
-    mount({ status: { ...STATUS, account: { server: "local", login: "", local: true } } as unknown as Status, live: {} })
-    await waitFor(() => expect(row("Recovery kit")).toBeInTheDocument())
-    expect(screen.queryByRole("group", { name: "Other sessions" })).not.toBeInTheDocument()
-  })
-
   it("changes the name on the lock screen in a name prompt with its own Save", async () => {
-    mount()
+    mount({ nav: { section: "general" } })
     const user = userEvent.setup()
     await waitFor(() => expect(row("Your name")).toHaveTextContent("Sam"))
     await user.click(within(row("Your name")).getByRole("button", { name: /Change/ }))
@@ -238,13 +187,12 @@ describe("This Mac", () => {
 })
 
 describe("the Settings frame", () => {
-  it("lists every section under its group, with the marks: Recovery while the kit is untested", async () => {
+  it("lists every section, with the marks: Recovery while the kit is untested", async () => {
     mount()
     const nav = await screen.findByRole("navigation", { name: "Settings sections" })
-    for (const group of ["This PC", "Account", "Vault", "Lockdown"]) expect(within(nav).getByRole("group", { name: group })).toBeInTheDocument()
-    expect(within(nav).getAllByRole("button").length).toBe(14)
+    expect(within(nav).getAllByRole("button").length).toBe(13)
     expect(within(nav).getByRole("button", { name: /^Recovery/ })).toHaveAccessibleName(/kit not tested/)
-    expect(within(nav).getByRole("button", { name: /^About/ })).not.toHaveAccessibleName(/update/)
+    expect(within(nav).getByRole("button", { name: /^Updates/ })).not.toHaveAccessibleName(/update/)
   })
 
   it("Find a setting finds a setting by its name and goes to its section", async () => {
@@ -254,7 +202,7 @@ describe("the Settings frame", () => {
     const found = await screen.findByRole("region", { name: "Settings found" })
     expect(within(found).getByRole("heading")).toHaveTextContent("1")
     await user.click(within(found).getByRole("button", { name: /Clipboard/ }))
-    expect(m.went).toEqual(["settings-this-device"])
+    expect(m.went).toEqual(["settings-lock"])
   })
 
   it("says so when nothing matches", async () => {
@@ -266,7 +214,7 @@ describe("the Settings frame", () => {
 
   it("findSettings matches every word, in list order, on the web's own rows too", () => {
     const sections = [
-      { section: "this-device" as const, label: "This browser" },
+      { section: "general" as const, label: "General" },
       { section: "appearance" as const, label: "Appearance", description: "Theme and density, kept on this device." },
     ]
     expect(findSettings("web", "sign out", sections).map((f) => f.name)).toEqual(["Sign out of this tab"])

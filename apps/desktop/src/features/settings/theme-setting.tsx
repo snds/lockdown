@@ -22,14 +22,16 @@ const CHOICES: ReadonlyArray<readonly [ThemeChoice, string]> = [
  */
 export function ThemeSetting({ value, onChange }: { value: ThemeChoice; onChange: (choice: ThemeChoice) => void }) {
   return (
-    <FieldRow size={useRowSize()} label="Theme">
-      <FilterChipGroup label="Theme" value={value} onValueChange={(next) => onChange(next as ThemeChoice)}>
-        {CHOICES.map(([choice, name]) => (
-          <FilterChip key={choice} value={choice}>
-            {name}
-          </FilterChip>
-        ))}
-      </FilterChipGroup>
-    </FieldRow>
+    <FieldRow size={useRowSize()} label="Theme"
+      action={
+        <FilterChipGroup label="Theme" value={value} onValueChange={(next) => onChange(next as ThemeChoice)}>
+          {CHOICES.map(([choice, name]) => (
+            <FilterChip key={choice} value={choice}>
+              {name}
+            </FilterChip>
+          ))}
+        </FilterChipGroup>
+      }
+    />
   )
 }

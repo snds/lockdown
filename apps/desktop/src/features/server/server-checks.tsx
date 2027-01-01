@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { Badge, Banner, Button, FieldRow, FieldRowValue, ListRow, SectionHeader, TextField } from "@unicron/ui"
 
 import { describeError } from "@/core/client"
-import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { SaveError, SettingsCard, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
 import { count } from "@/lib/format"
 
 import { useServerClient, type MirrorCheck, type MirrorsView, type RestoreDrillView, type ServerClient } from "./server-client"
@@ -119,8 +119,9 @@ function Checks({ server, onNotice }: ServerChecksProps & { server: ServerClient
   const checks = mirrors?.checks ?? []
   return (
     <section aria-labelledby="server-checks-title" className="flex flex-col gap-8">
-      <div className="flex flex-col">
+      <div className="flex flex-col gap-3">
         <SectionHeader id="server-checks-title" level={level} title="This server" />
+        <SettingsCard>
         <FieldRow
           size={size}
           label="Restore drill"
@@ -129,17 +130,18 @@ function Checks({ server, onNotice }: ServerChecksProps & { server: ServerClient
         >
           <FieldRowValue truncate="wrap">{drill ? drill.words : (drillError ?? "Asking the server…")}</FieldRowValue>
         </FieldRow>
+        </SettingsCard>
       </div>
 
-      <div className="flex flex-col">
+      <div className="flex flex-col gap-3">
         <SectionHeader level={level} title="Log mirrors" count={mirrors ? count(checks.length) : undefined} />
-        <p className="type-caption text-text-secondary pt-3 pb-3">
+        <p className="type-caption text-text-secondary">
           Each sync compares this server's public log with copies kept elsewhere. A server that showed you a different history from everyone else is
           caught this way.
         </p>
         <SplitWarning checks={checks} />
         {checks.length > 0 ? (
-          <ul role="list" aria-label="Log mirrors" className="flex flex-col">
+          <ul role="list" aria-label="Log mirrors" className="flex flex-col overflow-hidden rounded-xl bg-surface-raised rule-box *:rounded-none *:px-4 *:not-first:rule-t">
             {checks.map((c) => (
               <ListRow
                 key={c.url}

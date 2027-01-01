@@ -18,7 +18,7 @@ import { SecretField } from "@unicron/ui/security/secret-field"
 
 import { describeError, useClient } from "@/core/client"
 import { encodeSecret } from "@/core/secret-bytes"
-import { SaveError, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
+import { SaveError, SettingsCard, useGroupLevel, useRowSize } from "@/features/settings/setting-rows"
 
 import { useBridges, type AliasConfigured, type AliasOverview, type BridgesClient, type MonitoringView } from "./bridges-client"
 
@@ -82,11 +82,12 @@ export function AliasSettings({ onNotice, onChanged }: { onNotice: (text: string
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <p className="type-caption text-text-secondary">Give each site its own forwarding address from an alias service you use.</p>
-      <div className="flex flex-col">
-        <SectionHeader level={level} title="Services" count={overview.configured.length} />
-        {overview.configured.length === 0 && <p className="type-caption text-text-secondary py-3">None yet. A login's editor and the browser's sign-up form make aliases once one is set up.</p>}
+    <section aria-label="Email aliases" className="flex flex-col gap-3 pt-2">
+        <SectionHeader level={level} title="Email aliases" />
+        <p className="type-caption text-text-secondary">Give each site its own forwarding address from an alias service you use.</p>
+        {overview.configured.length === 0 && <p className="type-caption text-text-secondary">None yet. A login's editor and the browser's sign-up form make aliases once one is set up.</p>}
+        {(overview.configured.length > 0 || monitoring) && (
+        <SettingsCard>
         {overview.configured.map((c) => (
           <FieldRow
             key={c.item_id}
@@ -107,14 +108,8 @@ export function AliasSettings({ onNotice, onChanged }: { onNotice: (text: string
             {madeWords(c.made)}
           </FieldRow>
         ))}
-        <div className="pt-4">
-          <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
-            Add service
-          </Button>
-        </div>
-      </div>
       {monitoring && (
-        <div className="flex flex-col">
+        <div>
           <ToggleRow
             label="Watch my aliases for data breaches"
             // Without an account the reason stands alone: the row dims its description, below the contrast floor (unicron gap 4, doc 80).
@@ -131,6 +126,13 @@ export function AliasSettings({ onNotice, onChanged }: { onNotice: (text: string
           <SaveError text={watchError} />
         </div>
       )}
+        </SettingsCard>
+        )}
+        <div>
+          <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+            Add service
+          </Button>
+        </div>
       <AddService
         open={adding}
         onOpenChange={setAdding}
@@ -153,7 +155,7 @@ export function AliasSettings({ onNotice, onChanged }: { onNotice: (text: string
         error={removeError}
         onConfirm={() => (removing ? remove(removing) : undefined)}
       />
-    </div>
+    </section>
   )
 }
 

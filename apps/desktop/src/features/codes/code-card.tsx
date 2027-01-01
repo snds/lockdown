@@ -98,7 +98,7 @@ export function CodeCard({ view, now, expiresAt, guarded, layout, onOpenItem }: 
     <div data-slot="code-card" data-layout={layout} className={cn("flex min-w-0 flex-1 flex-col gap-2.5", layout === "card" ? "rounded-xl p-4 rule-box" : "px-4 py-3")}>
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="text-sm leading-5 font-medium text-text-primary">
+          <h2 className="text-sm leading-5 font-medium text-text-body">
             <FadeText>{title}</FadeText>
           </h2>
           <span className="flex min-h-4 min-w-0 items-center gap-1 text-xs leading-4 text-text-tertiary">

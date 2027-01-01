@@ -1,6 +1,6 @@
 import type { IconName } from "@unicron/ui"
 
-import { deviceName, placesFor, vaultPlace, type Surface } from "@/app/places"
+import { placesFor, vaultPlace, type Surface } from "@/app/places"
 import type { ItemSummary } from "@/core/types"
 import { kindLabel } from "@/features/vault/list-model"
 
@@ -59,8 +59,8 @@ export interface GoToRow {
 export const LOCK_ROW = "lock"
 
 /**
- * GO TO (brief X4): the places of this build whose name matches, then
- * Lock. All items and each view, each vault, Codes, Health and its lists,
+ * GO TO (brief X4): Lock, then the places of this build whose name
+ * matches. All items and each view, each vault, Codes, Health and its lists,
  * Sharing and its tabs, Settings and each section; the places another
  * build draws are left out (the web vault lists its own). Search itself is
  * the last row ("Search everything for …"), not a place here. GO TO is
@@ -71,15 +71,15 @@ export const GO_TO_FROM = 2
 
 export function goToRows(query: string, surface: Surface, vaults: ReadonlyArray<{ id: string; name: string }>, mac: boolean): GoToRow[] {
   if (query.trim().length < GO_TO_FROM) return []
-  const rows: GoToRow[] = []
+  // Lock leads: "lock" names a Settings section too (D1062), and Enter must lock.
+  const rows: GoToRow[] = [{ id: LOCK_ROW, label: "Lock", icon: "locked" }]
   for (const p of placesFor(surface)) {
     if (p.id === "search") continue
-    const label = p.id === "settings-this-device" ? deviceName(surface, mac) : p.label
+    const label = p.label
     const within = p.group === "settings" && p.id !== "settings" ? "Settings" : p.group === "sharing" && p.id !== "sharing" ? "Sharing" : p.group === "health" ? "Health" : undefined
     rows.push({ id: p.id, label, icon: p.icon, within, key: p.id === "settings" ? (mac ? "⌘," : "Ctrl+,") : undefined })
     // Each vault after the views, as the sidebar lists them.
     if (p.id === "deleted") for (const v of vaults) rows.push({ id: vaultPlace(v.id), label: v.name, icon: "folder", within: "Vaults" })
   }
-  rows.push({ id: LOCK_ROW, label: "Lock", icon: "locked" })
   return rows.filter((r) => matches(query, [r.label, r.within ?? ""]))
 }

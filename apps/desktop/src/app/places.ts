@@ -23,21 +23,20 @@ export type Area = "vault" | "codes" | "security" | "sharing" | "search" | "sett
 /** The tabs of Sharing. The web vault has People and Links only. */
 export type SharingTab = "people" | "vaults" | "links" | "emergency"
 
-/** The sections of Settings, in the order the section list shows them (brief T0). */
+/** The sections of Settings, in the order the section list shows them (the approved Settings board, D1062). */
 export type SettingsSection =
-  | "this-device"
-  | "browsers"
-  | "quick-access"
+  | "general"
   | "appearance"
+  | "lock"
+  | "backups"
+  | "security-checks"
+  | "browsers"
   | "devices"
   | "recovery"
   | "status"
   | "server"
   | "import-export"
-  | "backups"
-  | "aliases"
-  | "codes"
-  | "security-checks"
+  | "updates"
   | "about"
 
 export interface Nav {
@@ -59,9 +58,6 @@ export interface Nav {
 /** Where a place sits in the navigation. */
 export type PlaceGroup = "search" | "items" | "more" | "aside" | "tools" | "health" | "sharing" | "settings"
 
-/** The Settings groups, as the section list's overlines. `device` is named for the device ("This Mac"). */
-export type SettingsGroup = "device" | "account" | "vault" | "lockdown"
-
 export interface Place {
   /** An id that outlives the label: what `go` takes, and what tests and capture steps name. */
   id: string
@@ -75,8 +71,6 @@ export interface Place {
   key?: string
   /** Where it goes. */
   nav: Nav
-  /** A Settings section's group. */
-  settingsGroup?: SettingsGroup
   /** A Settings section's one line under its title. */
   description?: string
 }
@@ -129,21 +123,20 @@ const SHARING_TABS: ReadonlyArray<[SharingTab, string, IconName, readonly Surfac
   ["emergency", "Emergency", "health-cross", DESKTOP],
 ]
 
-const SECTIONS: ReadonlyArray<[SettingsSection, string, IconName, SettingsGroup, string, readonly Surface[]]> = [
-  ["this-device", "This device", "laptop", "device", "How Lockdown locks, copies and reveals here.", BOTH],
-  ["browsers", "Browsers", "earth", "device", "The browsers this app fills in.", DESKTOP],
-  ["quick-access", "Quick access", "flash", "device", "The shortcut that opens Lockdown from anywhere.", DESKTOP],
-  ["appearance", "Appearance", "color-palette", "device", "Theme and density, kept on this device.", BOTH],
-  ["devices", "Devices", "devices", "account", "Every device signed in to your account.", BOTH],
-  ["recovery", "Recovery", "health-cross", "account", "Your recovery kit and the ways back in.", DESKTOP],
-  ["status", "Status", "security", "account", "What this device can prove about your account.", DESKTOP],
-  ["server", "Server", "bare-metal-server", "account", "Where your vault syncs.", BOTH],
-  ["import-export", "Import and export", "document--import", "vault", "Bring items in, or take all of them out.", DESKTOP],
-  ["backups", "Backups", "data-backup", "vault", "Encrypted copies of your vault, made on a schedule.", DESKTOP],
-  ["aliases", "Email aliases", "email", "vault", "The service that makes an address for each login.", DESKTOP],
-  ["codes", "Codes", "timer", "vault", "The clock one-time codes are worked out from.", DESKTOP],
-  ["security-checks", "Security checks", "security", "vault", "What Health checks, and with whom.", DESKTOP],
-  ["about", "About", "information", "lockdown", "The version that runs, and its updates.", DESKTOP],
+const SECTIONS: ReadonlyArray<[SettingsSection, string, IconName, string, readonly Surface[]]> = [
+  ["general", "General", "settings", "Your name, quick access, email aliases and codes.", BOTH],
+  ["appearance", "Appearance", "color-palette", "Theme and density, kept on this device.", BOTH],
+  ["lock", "Lock and unlock", "locked", "When Lockdown locks, and what it asks for.", BOTH],
+  ["backups", "Backups", "data-backup", "A locked copy of your vault, saved where you choose. It opens with its own password.", DESKTOP],
+  ["security-checks", "Security checks", "security", "What Health checks, and with whom.", DESKTOP],
+  ["browsers", "Browsers", "earth", "The browsers this app fills in.", DESKTOP],
+  ["devices", "Devices", "devices", "Every device that can open your vault.", BOTH],
+  ["recovery", "Recovery", "health-cross", "Your recovery kit and the ways back in.", DESKTOP],
+  ["status", "Status", "checkmark--outline", "What this device can prove about your account.", DESKTOP],
+  ["server", "Server", "bare-metal-server", "Where your vault syncs.", BOTH],
+  ["import-export", "Import and export", "document--import", "Bring items in, or take all of them out.", DESKTOP],
+  ["updates", "Updates", "download", "New versions, checked for you.", DESKTOP],
+  ["about", "About", "information", "The version that runs.", DESKTOP],
 ]
 
 /** Every place with a fixed address. A vault, a folder, a tag and a shared vault's members are made by `placeFor`. */
@@ -161,7 +154,7 @@ export const PLACES: readonly Place[] = [
   ),
   { id: "settings", label: "Settings", icon: "settings", group: "settings", surfaces: BOTH, crumbs: ["Settings"], key: "⌘,", nav: { area: "settings", view: "all" } },
   ...SECTIONS.map(
-    ([section, label, icon, settingsGroup, description, surfaces]): Place => ({
+    ([section, label, icon, description, surfaces]): Place => ({
       id: `settings-${section}`,
       label,
       icon,
@@ -169,18 +162,12 @@ export const PLACES: readonly Place[] = [
       surfaces,
       crumbs: ["Settings", label],
       nav: { area: "settings", view: "all", section },
-      settingsGroup,
       description,
     }),
   ),
 ]
 
 const BY_ID = new Map(PLACES.map((p) => [p.id, p]))
-
-/** What this device is called in Settings (cross-app decisions §5): its real kind. */
-export function deviceName(surface: Surface, mac: boolean): string {
-  return surface === "web" ? "This browser" : mac ? "This Mac" : "This PC"
-}
 
 /** The places a build draws. */
 export function placesFor(surface: Surface): Place[] {
@@ -194,7 +181,7 @@ export function sharingTabs(surface: Surface): SharingTab[] {
 
 /** The Settings sections a build has, in order. */
 export function settingsSections(surface: Surface): Place[] {
-  return placesFor(surface).filter((p) => p.settingsGroup !== undefined)
+  return placesFor(surface).filter((p) => p.nav.section !== undefined)
 }
 
 /** The ids of the places that are made from data. */
@@ -308,7 +295,7 @@ function folderTrail(vault: VaultView, id: string): Array<{ id: string; name: st
  * but the last leads back to its place. `extra` is what the open screen adds
  * through `useCrumb` (an item opened in Health, a finding).
  */
-export function crumbsOf(nav: Nav, vaults: VaultView[], surface: Surface, mac: boolean, extra: readonly string[] = []): Crumb[] {
+export function crumbsOf(nav: Nav, vaults: VaultView[], extra: readonly string[] = []): Crumb[] {
   const out: Crumb[] = []
   if (nav.area === "vault" && scoped(nav)) {
     out.push({ label: "Vaults", place: "all" })
@@ -330,7 +317,6 @@ export function crumbsOf(nav: Nav, vaults: VaultView[], surface: Surface, mac: b
   } else {
     const p = BY_ID.get(placeIdOf(nav))
     const words = p ? [...p.crumbs] : ["Items"]
-    if (p?.id === "settings-this-device") words[1] = deviceName(surface, mac)
     // The way back from each part: the group's first place, then the place's parent.
     const ROOT: Record<string, string> = { Items: "all", Tools: "health", Vaults: "all", Settings: "settings", Search: "search" }
     words.forEach((label, i) => {

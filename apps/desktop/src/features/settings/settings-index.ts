@@ -6,36 +6,26 @@ import type { SettingsSection, Surface } from "@/app/places"
  * line. Each surface lists only the sections it has.
  */
 export const SETTINGS_INDEX: Record<SettingsSection, readonly string[]> = {
-  "this-device": [
-    "Auto-lock",
-    "Lock when the window is out of view",
-    "Touch ID",
-    "Windows Hello",
-    "Approvals",
-    "Clipboard",
-    "Reveal",
-    "Your name",
-    "Offer Lockdown's passkeys in browsers",
-    "Recovery kit",
-    "Other sessions",
-  ],
-  browsers: ["Extension", "Browsers on this computer", "Connect", "Paired browsers"],
-  "quick-access": ["Open quick access from anywhere", "Shortcut", "Out of swap"],
+  general: ["Your name", "Open quick access from anywhere", "Shortcut", "Email aliases", "Alias services", "Add service", "Watch my aliases for data breaches", "Correct for a wrong clock", "One-time codes"],
   appearance: ["Theme", "Density"],
-  devices: ["Devices", "Add a device", "Revoke", "Sessions", "Security keys"],
+  lock: ["Auto-lock", "Lock when the window is out of view", "Touch ID", "Windows Hello", "Approvals", "Clipboard", "Reveal"],
+  backups: ["Backups", "Restore", "Crown jewels in backups"],
+  "security-checks": ["Check my passwords against known data breaches", "Breach list", "Find each site's change-password page before opening it"],
+  browsers: ["Extension", "Browsers on this computer", "Connect", "Paired browsers", "Offer Lockdown's passkeys in browsers"],
+  devices: ["Devices", "Add a device", "Revoke", "Other sessions", "Security keys"],
   recovery: ["Recovery kit", "Drill", "Emergency sheet", "Master password reminder"],
   status: ["Status", "Check now", "Account", "Sync"],
   server: ["Server", "Restore drills", "Log mirrors", "Move the vault"],
   "import-export": ["Import", "Export"],
-  backups: ["Backups", "Restore", "Crown jewels in backups"],
-  aliases: ["Alias services", "Add service", "Watch my aliases for data breaches"],
-  codes: ["Correct for a wrong clock", "One-time codes"],
-  "security-checks": ["Check my passwords against known data breaches", "Breach list", "Find each site's change-password page before opening it"],
-  about: ["About", "Version", "Check for updates", "Check for updates automatically", "Restart to update", "Reload app"],
+  updates: ["Check for updates", "Check for updates automatically", "Restart to update", "Reload app"],
+  about: ["Version", "Out of swap"],
 }
 
-/** This browser's own rows in the web vault (brief T1, W1). */
-const WEB_THIS_DEVICE: readonly string[] = ["Auto-lock", "Lock when this tab is out of view", "Clipboard", "Reveal", "Signed in as", "Sign out of this tab"]
+/** The web vault's own rows, where they differ (brief T1, W1). */
+const WEB_INDEX: Partial<Record<SettingsSection, readonly string[]>> = {
+  general: ["Signed in as", "Sign out of this tab"],
+  lock: ["Auto-lock", "Lock when this tab is out of view", "Clipboard", "Reveal"],
+}
 
 export interface Found {
   section: SettingsSection
@@ -55,7 +45,7 @@ export function findSettings(surface: Surface, query: string, sections: Readonly
   const out: Found[] = []
   for (const s of sections) {
     if (hit(`${s.label} ${s.description ?? ""}`)) out.push({ section: s.section, name: s.label })
-    const names = surface === "web" && s.section === "this-device" ? WEB_THIS_DEVICE : SETTINGS_INDEX[s.section]
+    const names = (surface === "web" ? WEB_INDEX[s.section] : undefined) ?? SETTINGS_INDEX[s.section]
     for (const name of names) if (name !== s.label && hit(name)) out.push({ section: s.section, name })
   }
   return out
