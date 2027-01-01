@@ -25,6 +25,7 @@ import {
 } from "@unicron/ui"
 
 import type { ItemSummary } from "@/core/types"
+import type { HealthMark } from "@/features/security/health-model"
 import { OrganizationNav } from "@/features/organization/organization-nav"
 import { inScope } from "@/features/organization/org-model"
 import { useVaults } from "@/features/organization/vaults-context"
@@ -34,7 +35,7 @@ import { VIEW_LABELS, countTypes, countViews, type ListView } from "@/features/v
 import { NewItemMenu } from "@/features/vault/new-item-menu"
 import { AddCodeDialog } from "@/features/codes/codes-view"
 import { codesChanged } from "@/features/codes/use-codes"
-import { count as countWords, countName, countdown } from "@/lib/format"
+import { count as countWords, countdown } from "@/lib/format"
 
 import { LockMark } from "@/components/lock-mark"
 
@@ -84,8 +85,8 @@ interface AppShellProps {
   locks?: string
   /** What the sidebar's foot says while nothing runs: when the last backup was, or the last sync. */
   kept?: string | null
-  /** How many things Health has to fix (the cached report and the Needs attention list). */
-  toFix?: number
+  /** What Health's mark says: how many things need the person, in the worst one's colour. */
+  health?: HealthMark | null
   /** What waits on the person in Sharing. */
   sharingMark?: number
   /** The update mark on the way into Settings (cross-app decisions §3); found-5 fills it. */
@@ -163,7 +164,7 @@ function useDeviceFlag(key: string, initial: boolean): [boolean, (next: boolean)
  * head is the switcher and the chip row picks the view. Every place is in
  * `places.ts`; everything here reads that table.
  */
-export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, account = "Lockdown", locks, kept = null, toFix = 0, sharingMark = 0, settingsMark, onSaved, onNotice, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
+export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, account = "Lockdown", locks, kept = null, health = null, sharingMark = 0, settingsMark, onSaved, onNotice, onRefresh, onSync, onCheck, status, layout, children }: AppShellProps) {
   const [editor, setEditor] = useState<EditorTarget | null>(null)
   const [creating, setCreating] = useState(false)
   // The sidebar as its rail by choice (⌘\), kept on this device.
@@ -234,7 +235,7 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
           <PushedChromeProvider>
           <ShellRefreshProvider value={refresh}>
           <AppFrame layout={layout}>
-            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} toFix={toFix} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} />
+            <Sidebar collapsed={collapsed} onCollapsedChange={setCollapsed} rows={rows} health={health} sharingMark={sharingMark} settingsMark={settingsMarkShown} account={account} locks={locks} kept={kept} onCreate={() => setCreating(true)} />
             <StatusLine surface={surface} collapsed={collapsed}>{status ?? <StatusLineItems />}</StatusLine>
             <TopRow onLeave={leave} onLock={onLock} settingsMark={settingsMarkShown} />
             <AppFrameMain>
@@ -245,7 +246,7 @@ export function AppShell({ surface = "desktop", nav, onNavigate, rows, onLock, a
             {/* The strip's slot: a needs-you first (brief X3), the live status otherwise (X2). */}
             <NeedsYouStrip />
             <StatusStrip outranked={needsYou} />
-            <BottomRow toFix={toFix} onCreate={() => setCreating(true)} onQuickCreate={create} onReselect={reselect} />
+            <BottomRow health={health} onCreate={() => setCreating(true)} onQuickCreate={create} onReselect={reselect} />
             <PushedBottomRow />
             <CreateMenu open={creating} onOpenChange={setCreating} onPick={create} onNotice={onNotice} rows={rows} />
             {/* Inside the frame, so it places toasts: the content's bottom left on a desktop, the strip's slot on a phone. */}
@@ -292,7 +293,7 @@ interface SidebarProps {
   collapsed: boolean
   onCollapsedChange: (collapsed: boolean) => void
   rows: ItemSummary[] | null
-  toFix: number
+  health: HealthMark | null
   sharingMark: number
   settingsMark?: NavMarkProp
   account: string
@@ -313,7 +314,7 @@ interface SidebarProps {
  * collapsed by choice (⌘\), the frame draws it as its rail of Search,
  * Items, Codes and Health; the rest is behind the page head.
  */
-function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, settingsMark, account, locks, kept, onCreate }: SidebarProps) {
+function Sidebar({ collapsed, onCollapsedChange, rows, health, sharingMark, settingsMark, account, locks, kept, onCreate }: SidebarProps) {
   const { nav, go, navigate } = usePlaces()
   const frame = useAppFrame()
   const [drawer, setDrawer] = useState(false)
@@ -326,7 +327,7 @@ function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, setti
   const more = MORE_VIEWS.filter((v) => (counts?.[v] ?? 0) > 0)
   // More is open when the person left it open, and always while the place showing is inside it.
   const inMore = [...MORE_VIEWS, ...ASIDE_VIEWS].includes(current as ListView)
-  const health: NavMarkProp | undefined = toFix ? { count: toFix, label: countName(toFix, "to fix", "to fix") } : undefined
+  const healthMark = health ?? undefined
   const section = sectionOf(nav)
   const status = useFootStatus(kept)
 
@@ -356,7 +357,7 @@ function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, setti
             <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
             {row("all")}
             {row("favourites")}
-            <NavItem label="Health" icon={place("health")?.icon} current={current === "health"} mark={health} onClick={() => go("health")} />
+            <NavItem label="Health" icon={place("health")?.icon} current={current === "health"} mark={healthMark} data-health-level={health?.level} onClick={() => go("health")} />
             <NavItem
               label="Sharing"
               icon={place("sharing")?.icon}
@@ -380,7 +381,7 @@ function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, setti
         <>
           <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
           {SECTIONS_BAR.map((s) => (
-            <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? health : undefined} onClick={() => go(s.place)} />
+            <NavItem key={s.id} label={s.label} icon={s.icon} current={section === s.id && current !== "search"} mark={s.id === "health" ? healthMark : undefined} data-health-level={s.id === "health" ? health?.level : undefined} onClick={() => go(s.place)} />
           ))}
         </>
       )}
@@ -422,7 +423,8 @@ function StatusLine({ surface, collapsed, children }: { surface: Surface; collap
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
   const groups = useSidebarGroups(collapsed)
-  if (groups && nav.area === "vault") return null
+  // The boards of the lists and of Health have no line over them (D1054, D1059).
+  if (groups && (nav.area === "vault" || nav.area === "security")) return null
   const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
   return (
     <AppFrameStatusLine crumbs={crumbs} className="h-12 ps-8 pe-6 pt-0">

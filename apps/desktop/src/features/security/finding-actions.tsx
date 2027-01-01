@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactElement } from "react"
+import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react"
 
 import { AdaptiveMenu, AdaptiveMenuItem, AdaptiveMenuSeparator, Button, FloatButton, Icon, type IconName } from "@unicron/ui"
 
@@ -81,6 +81,14 @@ export function useFix(finding: Finding | null, { onNotice, onDevices, onOpenIte
   }, [finding, change, open, busy, onDevices, onOpenItem])
 }
 
+/** The fix in the page's words: what it does, as the row already says where (D1059). */
+export function fixWords(f: Finding, fix: Fix): string {
+  if (f.kind === "breached" || f.kind === "weak" || f.kind === "reused") return "Change password"
+  if (f.kind === "new_sign_in") return "Review device"
+  if (f.kind === "lookalike") return "Check site"
+  return fix.label
+}
+
 /** The fix as the detail's one solid button (as Desktop / 08 draws it). */
 export function fixSolid(fix: Fix): ReactElement {
   return (
@@ -103,6 +111,10 @@ interface SkipMenuProps {
   busy: boolean
   /** The control that opens it: SKIP FOR NOW (a desktop) or the top bar's ⋯ row. */
   trigger?: ReactElement<Record<string, unknown>>
+  /** Its name, when it holds more than the ways to skip. */
+  title?: string
+  /** More rows after the ways to skip. */
+  children?: ReactNode
 }
 
 /**
@@ -111,10 +123,10 @@ interface SkipMenuProps {
  * here). A menu on a desktop, a sheet on a phone. An account alert can only
  * be dismissed (the core keeps no snooze for it).
  */
-export function SkipMenu({ finding: f, onDismiss, busy, trigger }: SkipMenuProps) {
+export function SkipMenu({ finding: f, onDismiss, busy, trigger, title = "Skip for now", children }: SkipMenuProps) {
   return (
     <AdaptiveMenu
-      title="Skip for now"
+      title={title}
       overline={f.item_title ?? f.title}
       trigger={trigger ?? <Button variant="secondary" disabled={busy} aria-label={`Skip for now: ${f.item_title ?? f.title}`}>Skip for now</Button>}
     >
@@ -128,6 +140,7 @@ export function SkipMenu({ finding: f, onDismiss, busy, trigger }: SkipMenuProps
       <AdaptiveMenuItem icon="checkmark" onSelect={() => onDismiss(f, null)}>
         {f.kind === "missing_2fa" ? "I already use two-step sign-in here" : "Dismiss, I've dealt with it"}
       </AdaptiveMenuItem>
+      {children}
     </AdaptiveMenu>
   )
 }

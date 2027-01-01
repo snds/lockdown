@@ -21,7 +21,7 @@ import { useExpiryReminder } from "@/features/organization/expiry"
 import { useAwayReminder } from "@/features/vault/use-away-reminder"
 import { VaultsProvider } from "@/features/organization/vaults-context"
 import { QuickPalette } from "@/features/palette/quick-palette"
-import { toFixCount } from "@/features/security/security-model"
+import { readHealth } from "@/features/security/health-model"
 import { SearchView } from "@/features/vault/search-view"
 import { VaultView } from "@/features/vault/vault-view"
 import { DepthClientProvider } from "@/features/depth/depth-client"
@@ -266,7 +266,7 @@ function WebRoot({ session, server, link, clipboard }: WebRootProps) {
     notify(text)
   }, [])
   // Health counts only what the web can know (brief X1): the Needs attention list.
-  const toFix = useMemo(() => toFixCount(null, rows ?? []), [rows])
+  const health = useMemo(() => readHealth(null, rows ?? []), [rows])
   const go = useCallback((id: string) => {
     const to = navFor(id)
     if (to) setNav(to)
@@ -356,7 +356,7 @@ function WebRoot({ session, server, link, clipboard }: WebRootProps) {
           account={web.login ?? undefined}
           locks={lock ? (lockWords(lock) ?? undefined) : undefined}
           kept={syncedLine?.text}
-          toFix={toFix}
+          health={health.mark}
           onNotice={notice}
           onRefresh={sync}
           onSync={syncThenList}

@@ -65,11 +65,10 @@ describe("the post-quantum status line", () => {
   it("says on, in words and with an icon, and names no device", async () => {
     mountLine(client(ON), vi.fn())
     const line = await screen.findByRole("status", { name: "Quantum-safe signatures" })
-    expect(within(line).getByText("Quantum-safe signatures: on")).toBeInTheDocument()
-    expect(within(line).getByText(/couldn't fake/)).toBeInTheDocument()
+    expect(within(line).getByText("On")).toBeInTheDocument()
     expect(line).toHaveAttribute("data-state", "on")
-    // The state is in the icon too, not in a colour alone.
-    expect(line.querySelector("svg[data-slot=icon]")).toHaveAttribute("data-icon-name", "security")
+    // The state is in the mark's shape too, not in a colour alone.
+    expect(line.querySelector("[data-slot=status-orb]")).toHaveAttribute("data-state", "done")
     expect(within(line).queryByRole("list")).not.toBeInTheDocument()
   })
 
@@ -77,9 +76,9 @@ describe("the post-quantum status line", () => {
     const onDevice = vi.fn()
     mountLine(client(WAITING), onDevice)
     const line = await screen.findByRole("status", { name: "Quantum-safe signatures" })
-    expect(within(line).getByText("Quantum-safe signatures: waiting for Old phone and Kitchen tablet")).toBeInTheDocument()
+    expect(within(line).getByText("Waiting for Old phone and Kitchen tablet")).toBeInTheDocument()
     expect(within(line).getByText(/need the latest Lockdown/)).toBeInTheDocument()
-    expect(line.querySelector("svg[data-slot=icon]")).toHaveAttribute("data-icon-name", "hourglass")
+    expect(line.querySelector("[data-slot=status-orb]")).toHaveAttribute("data-state", "queued")
     const devices = within(line).getByRole("list", { name: "Devices to update" })
     const links = within(devices).getAllByRole("button")
     expect(links.map((b) => b.textContent?.trim())).toEqual(["Old phone", "Kitchen tablet"])
@@ -90,23 +89,23 @@ describe("the post-quantum status line", () => {
   it("names the devices without links where the view can't go to Devices", async () => {
     mountLine(client(WAITING))
     const line = await screen.findByRole("status", { name: "Quantum-safe signatures" })
-    expect(within(line).getByText(/waiting for Old phone and Kitchen tablet/)).toBeInTheDocument()
+    expect(within(line).getByText("Waiting for Old phone and Kitchen tablet")).toBeInTheDocument()
     expect(within(line).queryByRole("button")).not.toBeInTheDocument()
   })
 
   it("is neutral when it can't check, and a failed call is never on", async () => {
     const { unmount } = mountLine(client(UNKNOWN), vi.fn())
     let line = await screen.findByRole("status", { name: "Quantum-safe signatures" })
-    expect(within(line).getByText("Quantum-safe signatures: can't check right now")).toBeInTheDocument()
+    expect(within(line).getByText("Can't check right now")).toBeInTheDocument()
     expect(line).toHaveAttribute("data-state", "unknown")
-    expect(line.querySelector("svg[data-slot=icon]")).toHaveAttribute("data-icon-name", "help")
+    expect(line.querySelector("[data-slot=status-orb]")).toHaveAttribute("data-state", "queued")
     expect(within(line).queryByRole("button")).not.toBeInTheDocument()
     unmount()
 
     mountLine(client(new Error("the call didn't finish")), vi.fn())
     line = await screen.findByRole("status", { name: "Quantum-safe signatures" })
-    expect(within(line).getByText("Quantum-safe signatures: can't check right now")).toBeInTheDocument()
-    expect(line.textContent).not.toMatch(/: on/)
+    expect(within(line).getByText("Can't check right now")).toBeInTheDocument()
+    expect(line.textContent).not.toMatch(/\bOn\b/)
   })
 
   it("isn't drawn where the host has no client for it", () => {
@@ -127,10 +126,10 @@ describe("the post-quantum status line", () => {
     }
     const pq = client(WAITING, ON)
     mountLine(pq, vi.fn(), live)
-    expect(await screen.findByText(/waiting for Old phone/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Waiting for Old phone/)).toBeInTheDocument()
     await waitFor(() => expect(push).not.toBeNull())
     act(() => push!({ kind: "synced", pulled: 0, lines: [] }))
-    expect(await screen.findByText("Quantum-safe signatures: on")).toBeInTheDocument()
+    expect(await screen.findByText("On")).toBeInTheDocument()
     expect(pq.calls).toBe(2)
   })
 })

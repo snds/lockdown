@@ -4,12 +4,8 @@ import {
   Banner,
   Button,
   EmptyState,
-  FieldRow,
-  FieldRowAction,
   Icon,
   ListRow,
-  Metric,
-  NavItem,
   SectionHeader,
   Skeleton,
   useAppFrame,
@@ -22,30 +18,36 @@ import { usePlaces } from "@/app/places"
 import { useShell } from "@/app/shell"
 import { clockWords, useStatusItem } from "@/app/status"
 import { describeError, useClient } from "@/core/client"
-import type { BackupStatus, Finding, ItemSummary, SecurityReport, Status } from "@/core/types"
-import { count, countName, fullDate, rowDate } from "@/lib/format"
+import type { BackupStatus, Finding, ItemSummary, SecurityReport } from "@/core/types"
+import { ageWords, countName, dayWithYear, fullDate, rowDate } from "@/lib/format"
 
 import { AccountDetail, AccountsList, useFederation } from "@/features/bridges/federation"
 import { IncidentDetail, IncidentsList, flowsUnderWay, useIncidents } from "@/features/bridges/incidents"
 import { GuideAttribution } from "@/features/bridges/setup-guide"
-import { useVaults } from "@/features/organization/vaults-context"
 import { DuplicateDetail, DuplicatesList, duplicatesWords, groupKey, useDuplicates } from "@/features/organization/duplicates-review"
-import { expiryStatus, soonestFirst } from "@/features/organization/expiry"
 import { DetailPane } from "@/features/vault/detail-pane"
 import { kindWord } from "@/features/vault/detail-model"
-import { rowsIn } from "@/features/vault/list-model"
+import { ItemFold } from "@/features/vault/item-card"
 
 import { FindingDetail } from "./finding-detail"
 import { FindingRow } from "./finding-row"
 import { PqStatusLine } from "./pq-status-line"
-import { SEVERITIES, attentionWord, groupBySeverity, hostOf, kindCounts, nextAfter, placeOf, toFixCount } from "./security-model"
+import { healthWords, inOrder, readHealth, type Later } from "./health-model"
+import { HealthCard, HealthSection, LinkRow, NeedRow, ProtectionRow, WhatIsChecked } from "./health-rows"
+import { attentionWord, hostOf, nextAfter, placeOf } from "./security-model"
 import { usePlaybooks } from "./use-playbooks"
 
 /** A breach check older than this runs again when the screen opens. */
 const RECHECK_AFTER_SECS = 24 * 3600
 
-/** Worth doing shows this many rows until SHOW ALL. */
-const WORTH_DOING_SHOWN = 5
+/** What a kind that can wait is called over its rows. */
+const LATER_NAMES: Record<Later["key"], string> = { reused: "Shared passwords", weak: "Could be stronger", missing_2fa: "No second step", other: "Also", expiring: "Expiring" }
+
+/** A day the core writes as `2026-10-16`, in words. */
+function dayOf(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number)
+  return year && month && day ? dayWithYear(year, month, day) : iso
+}
 
 interface SecurityViewProps {
   /** The item rows, for the lists Health holds (Expiring, Needs attention, Duplicates). Left out, Health reads them itself (the web vault). */
@@ -65,7 +67,8 @@ interface SecurityViewProps {
 
 /** What Health has open beside its lists, or pushed on a phone (brief H2, H3, H4, V3). */
 type Open =
-  | { place: "fix"; finding: string }
+  | { place: "fix"; finding: string; group?: Later["key"] }
+  | { place: "later"; group: Later["key"] }
   | { place: "item"; item: string }
   | { place: "duplicates"; group?: string }
   | { place: "accounts"; provider?: string }
@@ -97,20 +100,16 @@ function usePushedInPage(pushed: boolean, onBack: () => void) {
 }
 
 /**
- * Health (briefs H1 to H4, V3; Mobile / 09 and 10, Desktop / 07 and 08).
- *
- * The page: the count to fix as the hero (no score: the core keeps none),
- * Metrics for the kinds the core reports, the findings in Fix now, Fix soon
- * and Worth doing (D125), the Needs attention and Expiring lists, the
- * dismissed findings, and PROTECTIONS: what already keeps the person safe,
- * each row saying its state once. MORE HELP holds Accounts you sign in with
- * and Something happened?. CHECK NOW runs the checks; so does a pull on a
- * phone. The report is the core's cached one; the network checks run when
- * it is a day old, or on CHECK NOW.
+ * Health, as its approved board draws it (D1059): one column with what
+ * needs the person, worst first, each row with its one fix; what can wait,
+ * one row a kind; the protections and how each stands; then the ways to
+ * look further. No score and no count of each kind: the line under the name
+ * says how many things need the person, as the sidebar's badge does.
  *
  * A finding, an item, Duplicates, an account or a guided flow opens beside
- * the lists at the expanded width (the crumb follows: TOOLS // HEALTH //
- * …), and as a pushed screen narrower. Health stays the current place.
+ * the lists at the expanded width, and as a pushed screen narrower. The
+ * report is the core's cached one; the network checks run when it is a day
+ * old, or on Check now (a pull, on a phone).
  */
 export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, onNotice, surface = "desktop" }: SecurityViewProps) {
   const client = useClient()
@@ -121,7 +120,6 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   const web = surface === "web"
   const { go } = usePlaces()
   const { edit } = useShell()
-  const { vaults } = useVaults()
   const playbooks = usePlaybooks()
   const say = useCallback((text: string) => (onNotice ? onNotice(text) : notify(text)), [onNotice])
   const changed = useCallback(() => onChanged?.(), [onChanged])
@@ -136,7 +134,6 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   const [reads, setReads] = useState(0)
   const autoChecked = useRef(false)
   const [own, setOwn] = useState<ItemSummary[] | null>(null)
-  const [status, setStatus] = useState<Status | null>(null)
   const [backup, setBackup] = useState<BackupStatus | null>(null)
   const rows = given ?? own
 
@@ -197,10 +194,6 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
 
   useEffect(() => {
     let live = true
-    client
-      .status()
-      .then((s) => live && setStatus(s))
-      .catch(() => {})
     if (!web)
       client
         .backupStatus()
@@ -213,7 +206,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
 
   // --- what is open -----------------------------------------------------------------------------
   const [open, setOpen] = useState<Open | null>(null)
-  const [showAll, setShowAll] = useState(false)
+  const [showDismissed, setShowDismissed] = useState(false)
   const dupes = useDuplicates(open?.place === "duplicates")
   const federation = useFederation(reloadRows, say)
   const incidents = useIncidents()
@@ -222,8 +215,8 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   const findings = report?.findings ?? []
   const dismissed = report?.dismissed ?? []
   const finding = open?.place === "fix" ? ([...findings, ...dismissed].find((f) => f.id === open.finding) ?? null) : null
-  const attention = useMemo(() => (rows ? rowsIn(rows, "attention") : []), [rows])
-  const expiring = useMemo(() => (rows ? soonestFirst(rowsIn(rows, "expiring")) : []), [rows])
+  const health = useMemo(() => readHealth(report, rows ?? []), [report, rows])
+  const ordered = useMemo(() => inOrder(health), [health])
   const itemTitle = open?.place === "item" ? (rows?.find((r) => r.id === open.item)?.title ?? "Item") : null
   const group = open?.place === "duplicates" && open.group ? (dupes.groups?.find((g) => groupKey(g) === open.group) ?? null) : null
   const provider = open?.place === "accounts" && open.provider ? (federation.map?.providers.find((p) => p.id === open.provider) ?? null) : null
@@ -244,7 +237,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   useCrumb(crumb)
 
   // The status line's end: CHECKING, FIX 1 OF 3, or CHECKED 09:40.
-  const where = finding && !finding.dismissed ? placeOf(findings, finding.id) : null
+  const where = finding && !finding.dismissed ? placeOf(ordered, finding.id) : null
   const checkedAt = report ? (report.breach.checked_at ?? report.generated_at) : null
   useStatusItem(
     checking
@@ -261,6 +254,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   const back = useCallback(() => {
     setOpen((o) => {
       if (!o) return null
+      if (o.place === "fix" && o.group) return { place: "later", group: o.group }
       if (o.place === "duplicates" && o.group) return { place: "duplicates" }
       if (o.place === "accounts" && o.provider) return { place: "accounts" }
       if (o.place === "incidents" && o.flow) return { place: "incidents" }
@@ -306,7 +300,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   }
   const dismiss = (f: Finding, until: number | null) => {
     // The next finding opens once this one leaves the list (brief H2).
-    const next = nextAfter(findings, f.id)
+    const next = nextAfter(ordered, f.id)
     const after = () => setOpen((o) => (o?.place === "fix" && o.finding === f.id ? (next ? { place: "fix", finding: next.id } : null) : o))
     if (f.alert !== null) {
       const seq = f.alert
@@ -335,212 +329,55 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   }
 
   // --- the lists --------------------------------------------------------------------------------
-  const groups = groupBySeverity(findings)
   const selectedFinding = open?.place === "fix" ? open.finding : null
   const selectedItem = open?.place === "item" ? open.item : null
-  const openFinding = (f: Finding) => openThis({ place: "fix", finding: f.id })
+  const openFinding = (f: Finding, group?: Later["key"]) => openThis({ place: "fix", finding: f.id, group })
   const openItem = (id: string) => openThis({ place: "item", item: id })
+  const openLater = (l: Later) => {
+    // The items that expire have a list of their own, soonest first.
+    if (l.key === "expiring") go("expiring")
+    // Beside the lists, and when there is only one, the first is open at once.
+    else if (frame.split || l.findings.length === 1) openFinding(l.findings[0]!, l.findings.length > 1 ? l.key : undefined)
+    else openThis({ place: "later", group: l.key })
+  }
+  const findingRows = (l: Later) => l.findings.map((f) => <FindingRow key={f.id} finding={f} selected={selectedFinding === f.id} onOpen={(x) => openFinding(x, l.key)} />)
 
-  const fixLists = !web && report && (
-    <>
-      {findings.length === 0 && !open && (
-        <EmptyState
-          overline={`Health · ${count(0)}`}
-          title="All clear."
-          body={
-            report.passwords === 1
-              ? "Your saved password isn't weak, reused or known from a breach."
-              : `None of your ${countName(report.passwords, "saved password")} is weak, reused or known from a breach.`
-          }
-        />
+  // Beside what is open: the same things in the same order, one short row each.
+  const besideList = (
+    <div className="flex flex-col gap-6">
+      {health.needs.length > 0 && (
+        <section aria-labelledby="beside-needs">
+          <SectionHeader id="beside-needs" title="Needs you" />
+          <ul aria-label="Needs you" className={rowList}>
+            {health.needs.map((n) =>
+              n.finding ? (
+                <FindingRow key={n.id} finding={n.finding} selected={selectedFinding === n.finding.id} onOpen={(f) => openFinding(f)} />
+              ) : n.item ? (
+                <ListRow
+                  key={n.id}
+                  render={<li />}
+                  metaStyle="plain"
+                  selected={selectedItem === n.item.id}
+                  title={n.item.title}
+                  meta={(n.item.site ? hostOf(n.item.site) : n.item.subtitle) || kindWord(n.item.kind)}
+                  status={attentionWord(n.item)}
+                  onClick={() => openItem(n.item!.id)}
+                />
+              ) : null,
+            )}
+          </ul>
+        </section>
       )}
-      {SEVERITIES.filter(({ severity }) => groups[severity].length > 0).map(({ severity, heading, hint }) => {
-        const list = groups[severity]
-        const cut = severity === "suggested" && !showAll && list.length > WORTH_DOING_SHOWN
-        const shown = cut ? list.slice(0, WORTH_DOING_SHOWN) : list
-        return (
-          <section key={severity} aria-labelledby={`sev-${severity}`} className="flex flex-col">
-            <SectionHeader
-              id={`sev-${severity}`}
-              title={heading}
-              count={list.length}
-              action={
-                cut ? (
-                  <Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>
-                    {`Show all ${list.length.toLocaleString("en-US")}`}
-                  </Button>
-                ) : undefined
-              }
-            />
-            {!open && <p className="type-caption pt-2 text-muted-foreground">{hint}</p>}
-            <ul aria-label={heading} className={rowList}>
-              {shown.map((f) => (
-                <FindingRow key={f.id} finding={f} selected={selectedFinding === f.id} onOpen={openFinding} />
-              ))}
+      {health.later
+        .filter((l) => l.findings.length > 0)
+        .map((l) => (
+          <section key={l.key} aria-labelledby={`beside-${l.key}`}>
+            <SectionHeader id={`beside-${l.key}`} title={LATER_NAMES[l.key]} />
+            <ul aria-label={LATER_NAMES[l.key]} className={rowList}>
+              {findingRows(l)}
             </ul>
           </section>
-        )
-      })}
-    </>
-  )
-
-  // Each list as today's view (sort, group, its own search), under WHOLE LISTS: nothing that was reachable
-  // from Health before becomes unreachable (D724's entry rows).
-  const fullList = (place: "attention" | "expiring", title: string, n: number) => (
-    // The row's button is the way in; a press anywhere on the row (the harness's go(), a stray tap) goes too.
-    <ListRow
-      render={<li onClick={(e) => e.target === e.currentTarget && go(place)} />}
-      size="compact"
-      metaStyle="plain"
-      title={title}
-      meta="Sort and group the whole list"
-      status={count(n)}
-      onClick={() => go(place)}
-    />
-  )
-
-  const itemLists = (
-    <>
-      {attention.length > 0 && (
-        <section aria-labelledby="needs-attention" className="flex flex-col">
-          <SectionHeader id="needs-attention" title="Needs attention" count={attention.length} />
-          <ul aria-label="Needs attention" className={rowList}>
-            {attention.map((r) => (
-              <ListRow
-                key={r.id}
-                render={<li />}
-                metaStyle="plain"
-                selected={selectedItem === r.id}
-                title={r.title}
-                meta={(r.site ? hostOf(r.site) : r.subtitle) || kindWord(r.kind)}
-                status={attentionWord(r)}
-                onClick={() => openItem(r.id)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-      {expiring.length > 0 && (
-        <section aria-labelledby="expiring" className="flex flex-col">
-          <SectionHeader id="expiring" title="Expiring" count={expiring.length} />
-          <ul aria-label="Expiring" className={rowList}>
-            {expiring.map((r) => (
-              <ListRow
-                key={r.id}
-                render={<li />}
-                metaStyle="plain"
-                selected={selectedItem === r.id}
-                title={r.title}
-                meta={[kindWord(r.kind), r.expires_at?.replaceAll("-", ".")].filter(Boolean).join(" · ")}
-                status={expiryStatus(r.expires_in_days)}
-                onClick={() => openItem(r.id)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
-
-  const dismissedList = !web && dismissed.length > 0 && (
-    <SectionHeader collapsible defaultOpen={false} title="Dismissed" count={dismissed.length} summary={`${countName(dismissed.length, "finding")} dismissed or snoozed`}>
-      <ul aria-label="Dismissed and snoozed" className={rowList}>
-        {dismissed.map((f) => (
-          <FindingRow key={f.id} finding={f} selected={selectedFinding === f.id} onOpen={openFinding} onRestore={restore} busy={busy} />
         ))}
-      </ul>
-    </SectionHeader>
-  )
-
-  // --- protections (brief H1, right column) -----------------------------------------------------
-  const breached = findings.filter((f) => f.kind === "breached").length
-  const passkeys = rows ? rows.filter((r) => r.passkeys > 0).length : null
-  const rowSize = frame.phone ? "stacked" : "default"
-  const protections = (
-    <section aria-labelledby="protections" className="flex flex-col">
-      <SectionHeader id="protections" title="Protections" />
-      <div className="flex flex-col">
-        {!web && report && (
-          <FieldRow
-            size={rowSize}
-            label="Breach check"
-            description={
-              report.breach.enabled
-                ? report.breach.message
-                  ? `The last check didn't finish: ${report.breach.message}`
-                  : `${report.breach.checked} of ${countName(report.passwords, "password")} checked against ${report.breach.source}`
-                : "Your passwords aren't checked against known breaches."
-            }
-            action={report.breach.enabled ? undefined : <FieldRowAction onClick={() => go("settings-security-checks")}>Turn on</FieldRowAction>}
-          >
-            {!report.breach.enabled
-              ? "Off"
-              : !report.breach.checked_at
-                ? "Not checked yet"
-                : `${breached ? `${breached.toLocaleString("en-US")} breached` : "No breaches"} · checked ${clockWords(report.breach.checked_at * 1000)}`}
-          </FieldRow>
-        )}
-        {!web && report && (
-          <FieldRow size={rowSize} label="Sign-in alerts" description={report.alerts.message ?? undefined}>
-            {!report.alerts.account ? "Needs an account" : report.alerts.checked_at ? `Checked ${rowDate(report.alerts.checked_at)}` : "Not checked yet"}
-          </FieldRow>
-        )}
-        {passkeys !== null && passkeys > 0 && (
-          <FieldRow size={rowSize} label="Passkeys">
-            {`${countName(passkeys, "login")} ${passkeys === 1 ? "has" : "have"} a passkey`}
-          </FieldRow>
-        )}
-        {backup && (
-          <FieldRow size={rowSize} label="Backups" action={<FieldRowAction onClick={() => go("settings-backups")}>Open</FieldRowAction>}>
-            {!backup.enabled ? "Off" : backup.last_error ? "The last backup didn't work" : backup.last_success_at ? `Backed up ${rowDate(backup.last_success_at)}` : "No backup yet"}
-          </FieldRow>
-        )}
-        {status && (
-          <FieldRow size={rowSize} label="Devices" action={<FieldRowAction onClick={() => onDevices()}>Open</FieldRowAction>}>
-            {status.devices > 1 ? countName(status.devices, "device") : "Only this device"}
-          </FieldRow>
-        )}
-        <PqStatusLine onDevice={(id) => onDevices(id)} refresh={checks} />
-        <FieldRow
-          size={rowSize}
-          label="Duplicates"
-          action={
-            <FieldRowAction onClick={() => openThis({ place: "duplicates" })} aria-label="Find duplicates">
-              Find
-            </FieldRowAction>
-          }
-        >
-          {duplicatesWords(dupes.groups)}
-        </FieldRow>
-      </div>
-    </section>
-  )
-
-  const moreHelp = bridges && (
-    <nav aria-labelledby="more-help" className="flex flex-col gap-2">
-      <SectionHeader id="more-help" title="More help" />
-      <NavItem label="Accounts you sign in with" icon="user--multiple" onClick={() => openThis({ place: "accounts" })} />
-      <NavItem label="Something happened?" icon="help" description={flowsUnderWay(incidents.list)} onClick={() => openThis({ place: "incidents" })} />
-    </nav>
-  )
-
-  const wholeLists = (
-    <section aria-labelledby="whole-lists" className="flex flex-col">
-      <SectionHeader id="whole-lists" title="Whole lists" />
-      <ul aria-label="Whole lists" className={rowList}>
-        {fullList("attention", "Needs attention, in full", attention.length)}
-        {fullList("expiring", "Expiring, in full", expiring.length)}
-      </ul>
-    </section>
-  )
-
-  const credits = !web && report && (
-    <div className="flex flex-col gap-1">
-      <p className="type-caption text-muted-foreground">
-        Two-step sign-in information for {report.directory.sites.toLocaleString("en-US")} sites comes from 2fa.directory ({report.directory.licence} licence), as of{" "}
-        {report.directory.date}. It is built into Lockdown, so looking a site up tells no one which sites you use.
-      </p>
-      <GuideAttribution />
     </div>
   )
 
@@ -611,6 +448,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
     <IncidentDetail key={flow.id} id={flow.id} onOpenItem={openItem} onAction={stepAction} onNotice={say} onProgress={incidents.reload} />
   ) : null
 
+  const laterGroup = open?.place === "later" ? (health.later.find((l) => l.key === open.group) ?? null) : null
   const subList: ReactNode = !open ? null : open.place === "duplicates" ? (
     <DuplicatesList groups={dupes.groups} failed={dupes.failed} chosen={open.group ?? null} onChoose={(key) => openThis({ place: "duplicates", group: key })} onTryAgain={dupes.reload} />
   ) : open.place === "accounts" ? (
@@ -626,13 +464,19 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
     />
   ) : open.place === "incidents" ? (
     <IncidentsList list={incidents.list} failed={incidents.failed} chosen={open.flow ?? null} onChoose={(id) => openThis({ place: "incidents", flow: id })} onTryAgain={incidents.reload} />
+  ) : open.place === "later" && !frame.split ? (
+    laterGroup && (
+      <div className="flex flex-col gap-4">
+        <p className="type-ui text-text-secondary">{laterGroup.detail}</p>
+        <ul aria-label={laterGroup.title} className={rowList}>
+          {findingRows(laterGroup)}
+        </ul>
+      </div>
+    )
   ) : (
-    <div className="flex flex-col gap-8">
-      {fixLists}
-      {itemLists}
-    </div>
+    besideList
   )
-  const subTitle = open?.place === "duplicates" ? "Duplicates" : open?.place === "accounts" ? "Accounts you sign in with" : open?.place === "incidents" ? "Something happened?" : null
+  const subTitle = open?.place === "duplicates" ? "Duplicates" : open?.place === "accounts" ? "Accounts you sign in with" : open?.place === "incidents" ? "Something happened?" : laterGroup ? laterGroup.title : null
 
   // What waits on the person: under the page's head, or at the top of the detail when one is open (brief X3).
   const underHead = useNeedsYouUnderHead()
@@ -649,10 +493,17 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
     )
     if (frame.split)
       return (
-        <div ref={root} className="flex min-h-full items-stretch">
+        <div ref={root} className="flex min-h-full items-stretch pt-4">
           <h1 className="sr-only">Health</h1>
           {/* The Items view's geometry (Desktop / 08 as 01 to 04): the list its full knob wide, 12 to the rule, 24 to the detail. */}
           <div className={`me-3 flex shrink-0 flex-col gap-6 ${frame.width === "wide" || frame.width === "ultrawide" ? "w-(--c-app-frame-list)" : "w-(--c-app-frame-list-compact)"}`}>
+            {/* The way back: there is no line over the screen to do it (D1059). */}
+            <div className="-ms-2">
+              <Button variant="ghost" size="sm" onClick={() => setOpen(null)}>
+                <Icon name="chevron--left" data-icon="inline-start" />
+                Health
+              </Button>
+            </div>
             {subTitle && <h2 className="type-title">{subTitle}</h2>}
             {subList}
           </div>
@@ -679,40 +530,48 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   }
 
   // --- the page -------------------------------------------------------------------------------
-  const toFix = report ? toFixCount(report, rows ?? []) : 0
-  // The hero's overline: on a phone when it was checked (Mobile / 09); beside the sidebar, whose vaults (Desktop / 07),
-  // as the status line already says when.
-  const heroLabel = checking
-    ? "Health · checking"
-    : !frame.phone && vaults.length > 0
-      ? `Health · ${vaults.map((v) => v.name).join(" + ")}`
-      : checkedAt
-        ? `Health · checked ${clockWords(checkedAt * 1000)}`
-        : "Health"
-  const kinds = report ? kindCounts(report) : null
-  // The report could not be read: nothing to say about passwords, never an all-clear (cross-app §9). The lists
-  // and Protections that do not hang on it still show.
-  const unread = !web && readError && !report && (
-    <EmptyState
-      tone="critical"
-      overline="Health · not read"
-      title="Couldn't read your health report."
-      body={readError}
-      actionLabel="Try again"
-      onAction={() => {
-        setReadError(null)
-        setReads((n) => n + 1)
-      }}
-    />
-  )
-  const checkNow = !web && (
-    <Button variant="ghost" size="sm" loading={checking} onClick={() => void check()}>
-      <Icon name="renew" data-icon="inline-start" />
-      Check now
-    </Button>
-  )
-  const lists = (
-    <div className="flex flex-col gap-8">
+  const said = web && health.needs.length + health.later.length === 0 ? "Nothing needs you." : healthWords(health)
+  const line = !rows || (!web && !report) ? (readError ? null : "Reading your health report") : checking ? `${said} Checking now.` : !web && checkedAt ? `${said} Checked ${ageWords(checkedAt)}.` : said
+  // The report could not be read: nothing to say about passwords, never an all-clear (cross-app §9). The items
+  // that wait and the protections that do not hang on it still show.
+  const unread = !web && readError && !report
+
+  return (
+    <div ref={root} className={`mx-auto flex w-full max-w-190 flex-col gap-7 pb-12 ${frame.phone ? "" : "pt-8"}`}>
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className={frame.phone ? "type-large-title" : "type-title"}>Health</h1>
+          {line && <p className="type-ui text-text-secondary">{line}</p>}
+          {web && <p className="type-ui text-text-secondary">Checks for weak, reused and breached passwords are in the desktop app.</p>}
+        </div>
+        {!web && !unread && (
+          <Button variant="ghost" size="sm" loading={checking} onClick={() => void check()}>
+            <Icon name="renew" data-icon="inline-start" />
+            Check now
+          </Button>
+        )}
+      </header>
+      {unread && (
+        <Banner
+          tone="critical"
+          title="Couldn't read your health report."
+          body={readError}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setReadError(null)
+                setReads((n) => n + 1)
+              }}
+            >
+              Try again
+            </Button>
+          }
+        />
+      )}
+      {checkError && <Banner tone="critical" title="The check didn't finish." body={checkError} action={<Button variant="secondary" size="sm" onClick={() => void check()}>Try again</Button>} />}
+      {underHead}
       {!web && !report && !readError && (
         <div aria-busy="true" aria-label="Reading your health report" className="flex flex-col">
           <Skeleton variant="row" />
@@ -720,63 +579,80 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
           <Skeleton variant="row" />
         </div>
       )}
-      {fixLists}
-      {itemLists}
-      {web && attention.length === 0 && expiring.length === 0 && rows && <EmptyState overline={`Health · ${count(0)}`} title="Nothing needs you." body="No item needs attention or expires soon." />}
-      {dismissedList}
-    </div>
-  )
-  const side = (
-    <div className="flex flex-col gap-8">
-      {protections}
-      {moreHelp}
-      {wholeLists}
-      {credits}
-    </div>
-  )
-  return (
-    <div ref={root} className="flex flex-col gap-8 pb-12">
-      <h1 className="sr-only">Health</h1>
-      {web ? (
-        <Banner tone="info" title="Checks for weak, reused and breached passwords are in the desktop app." />
-      ) : unread ? (
-        unread
-      ) : (
-        <div className="flex flex-col gap-6">
-          {/* The hero takes the width (its unit stays beside the number on a phone); CHECK NOW sits at the end of its overline's line. */}
-          <div className="relative">
-            <Metric
-              size="hero"
-              valueTone="primary"
-              label={heroLabel}
-              value={report ? count(toFix) : "—"}
-              unit="to fix"
-              aria-label={report ? `${countName(toFix, "thing", "things")} to fix` : undefined}
+      {health.needs.length > 0 && (
+        <HealthSection id="needs-you" title="Needs you">
+          <HealthCard label="Needs you" raised>
+            {health.needs.map((n, i) => (
+              <NeedRow key={n.id} need={n} first={i === 0} busy={busy} onOpen={() => (n.finding ? openFinding(n.finding) : n.item && openItem(n.item.id))} onDismiss={dismiss} onOpenItem={openItem} onDevices={() => onDevices()} onNotice={say} />
+            ))}
+          </HealthCard>
+        </HealthSection>
+      )}
+      {health.later.length > 0 && (
+        <HealthSection id="when-you-have-time" title="When you have time">
+          <HealthCard label="When you have time">
+            {health.later.map((l) => (
+              <LinkRow key={l.key} title={l.title} detail={l.detail} onClick={() => openLater(l)} />
+            ))}
+          </HealthCard>
+        </HealthSection>
+      )}
+      <HealthSection id="protections" title="Protections" foot={!web && <WhatIsChecked onSettings={() => go("settings-security-checks")} />}>
+        <HealthCard label="Protections">
+          <PqStatusLine onDevice={(id) => onDevices(id)} refresh={checks} />
+          {backup && (
+            <ProtectionRow
+              on={backup.enabled && !backup.last_error && backup.last_success_at != null}
+              label="Locked backups"
+              value={!backup.enabled ? "Off" : backup.last_error ? "The last one didn't work" : backup.last_success_at ? rowDate(backup.last_success_at) : "None yet"}
+              onClick={() => go("settings-backups")}
             />
-            <div className="absolute end-0 -top-2">{checkNow}</div>
-          </div>
-          {checkError && <Banner tone="critical" title="The check didn't finish." body={checkError} action={<Button variant="secondary" size="sm" onClick={() => void check()}>Try again</Button>} />}
-          {kinds && (
-            <div role="group" aria-label="Findings by kind" className={`grid gap-x-6 gap-y-6 ${frame.phone ? "grid-cols-2" : "grid-cols-4"}`}>
-              <Metric label="Weak" value={count(kinds.weak)} delta={`of ${countName(report?.passwords ?? 0, "password")}`} />
-              <Metric label="Reused" value={count(kinds.reused)} delta="passwords" />
-              <Metric label="Exposed" value={kinds.exposed === null ? "—" : count(kinds.exposed)} delta={kinds.exposed === null ? "Check is off" : "in breaches"} />
-              <Metric label="No second step" value={count(kinds.noSecondStep)} delta="sites" />
-            </div>
           )}
+          {!web && report && (
+            <ProtectionRow
+              on={report.breach.enabled && report.breach.checked_at !== null && !report.breach.message}
+              label="Breach check of your passwords"
+              value={!report.breach.enabled ? "Off" : report.breach.message ? "The last check didn't finish" : report.breach.checked_at ? rowDate(report.breach.checked_at) : "Not checked yet"}
+              detail={report.breach.enabled ? (report.breach.message ?? undefined) : undefined}
+              onClick={() => go("settings-security-checks")}
+            />
+          )}
+          {!web && report && (
+            <ProtectionRow
+              on={report.alerts.account && report.alerts.checked_at !== null && !report.alerts.message}
+              label="Sign-in alerts"
+              value={!report.alerts.account ? "Needs an account" : report.alerts.message ? "Couldn't check" : report.alerts.checked_at ? rowDate(report.alerts.checked_at) : "Not checked yet"}
+              detail={report.alerts.message ?? undefined}
+            />
+          )}
+        </HealthCard>
+      </HealthSection>
+      <HealthSection id="more" title="More">
+        <HealthCard label="More">
+          <LinkRow title="Find duplicates" detail={duplicatesWords(dupes.groups)} onClick={() => openThis({ place: "duplicates" })} />
+          {bridges && <LinkRow title="Accounts you sign in with" detail="What hangs on each one." onClick={() => openThis({ place: "accounts" })} />}
+          {bridges && <LinkRow title="Something happened?" detail={flowsUnderWay(incidents.list) ?? "A lost phone, a break-in: steps for each."} onClick={() => openThis({ place: "incidents" })} />}
+        </HealthCard>
+      </HealthSection>
+      {!web && dismissed.length > 0 && (
+        <div className="rounded-xl rule-box">
+          <ItemFold title="Dismissed" summary={`${countName(dismissed.length, "finding")} dismissed or snoozed`} open={showDismissed} onOpenChange={setShowDismissed}>
+            <ul aria-label="Dismissed and snoozed" className="flex flex-col">
+              {dismissed.map((f) => (
+                <FindingRow key={f.id} finding={f} selected={false} onOpen={(x) => openFinding(x)} onRestore={restore} busy={busy} />
+              ))}
+            </ul>
+          </ItemFold>
         </div>
       )}
-      {underHead}
-      {frame.split ? (
-        <div className="grid grid-cols-2 gap-x-12">
-          {lists}
-          {side}
+      {!web && report && (
+        <div className="flex flex-col gap-1">
+          <p className="type-caption text-text-label">
+            Two-step sign-in information for {report.directory.sites.toLocaleString("en-US")} sites comes from 2fa.directory ({report.directory.licence} licence), as of{" "}
+            {dayOf(report.directory.date)}. It is built into Lockdown, so looking a site up tells no one which sites you use.
+          </p>
+          <GuideAttribution />
         </div>
-      ) : (
-        <>
-          {lists}
-          {side}
-        </>
       )}
     </div>
   )

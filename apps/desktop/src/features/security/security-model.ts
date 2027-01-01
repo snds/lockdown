@@ -56,27 +56,6 @@ export function groupBySeverity(findings: Finding[]): Record<Severity, Finding[]
   return out
 }
 
-/**
- * How many things there are to fix (redesign brief H1): the findings to fix
- * now and soon, and the rows in the Needs attention list. From the cached
- * report and the loaded rows only; `null` while no report has been read
- * counts the list alone. The nav marks and the Health tab read this.
- */
-export function toFixCount(report: SecurityReport | null, rows: ReadonlyArray<{ views: readonly string[] }>): number {
-  const findings = report ? report.counts.urgent + report.counts.important : 0
-  return findings + rows.filter((r) => r.views.includes("attention")).length
-}
-
-/**
- * The Metrics under the hero (brief H1, Q8): the kinds the core reports,
- * counted from the open findings. No "Old": the core keeps no password age.
- * `exposed` is `null` while the breach check is off (it reads "—").
- */
-export function kindCounts(report: SecurityReport): { weak: number; reused: number; exposed: number | null; noSecondStep: number } {
-  const n = (k: Finding["kind"]) => report.findings.filter((f) => f.kind === k).length
-  return { weak: n("weak"), reused: n("reused"), exposed: report.breach.enabled ? n("breached") : null, noSecondStep: n("missing_2fa") }
-}
-
 /** Where a finding stands in the fix lists (`FIX 1 OF 3` on the status line): its place among the findings to fix, in list order. */
 export function placeOf(findings: Finding[], id: string): { at: number; of: number } | null {
   const ordered = SEVERITIES.flatMap(({ severity }) => findings.filter((f) => f.severity === severity))
@@ -108,18 +87,6 @@ export function attentionWord(row: { conflict_copy: boolean; warnings: readonly 
   if (row.warnings.includes("signed-in-elsewhere")) return "Sign out due"
   if (row.views.includes("expiring")) return "Expires soon"
   return "Needs attention"
-}
-
-/** The one-line summary at the top of the screen. */
-export function summaryWords(report: SecurityReport): string {
-  const { urgent, important, suggested } = report.counts
-  if (urgent + important + suggested === 0) return "Nothing needs your attention right now."
-  const parts: string[] = []
-  if (urgent) parts.push(`${urgent} to fix now`)
-  if (important) parts.push(`${important} to fix soon`)
-  if (suggested) parts.push(`${suggested} worth doing`)
-  const last = parts.pop()
-  return `${parts.length ? `${parts.join(", ")} and ${last}` : last}.`
 }
 
 /** The snooze choices: a week, a month. */

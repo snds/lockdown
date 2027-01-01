@@ -10,7 +10,7 @@ import { VaultsProvider } from "@/features/organization/vaults-context"
 import { fakeClient } from "@/test/fake-client"
 import { TEMPLATES } from "@/test/templates-fixture"
 import { SecurityView } from "./security-view"
-import { toFixCount } from "./security-model"
+import { readHealth } from "./health-model"
 
 const NOW = Math.floor(Date.now() / 1000)
 
@@ -151,34 +151,49 @@ const base = (over: Partial<Client>) =>
   })
 
 describe("Health", () => {
-  it("leads with the count to fix: what to fix now and soon, and the Needs attention rows, and never a score", async () => {
-    const r = report([breached, finding({}), twoStep])
+  it("says how many things need the person, worst first, each with its one fix; what can wait is one row a kind (D1059)", async () => {
+    const r = report([finding({}), twoStep, breached, finding({ id: "reused:i3:pw", kind: "reused", item_id: "i3", item_title: "Quill Notes" })])
     const securityCheck = vi.fn(() => Promise.resolve(r))
-    const rows = [row("c1", { title: "Bank (conflict copy from Sam's phone)", conflict_copy: true, views: ["attention"] }), row("x")]
+    const rows = [
+      row("c1", { title: "Bank (conflict copy from Sam's phone)", conflict_copy: true, views: ["attention"] }),
+      row("v1", { title: "Visa", kind: "card", expires_at: "2027-03-31", expires_in_days: 20, views: ["attention", "expiring"] }),
+      row("x"),
+    ]
     mount(base({ securityReport: () => Promise.resolve(r), securityCheck }), rows)
-    // 1 urgent + 1 important + 1 row in Needs attention.
-    expect(await screen.findByText("3")).toBeInTheDocument()
-    expect(toFixCount(r, rows)).toBe(3)
-    expect(screen.getByText("to fix")).toBeInTheDocument()
+    const needs = await screen.findByRole("list", { name: "Needs you" })
+    expect(screen.getByText(/^Three things need you\. Checked just now\.$/)).toBeInTheDocument()
+    expect(within(needs).getAllByRole("img").map((d) => d.getAttribute("aria-label"))).toEqual(["Urgent", "Concerning", "Important"])
+    expect(within(needs).getByRole("button", { name: "Forum's password was in a breach" })).toBeInTheDocument()
+    expect(within(needs).getByRole("button", { name: "Change password: GitHub's password is easy to guess" })).toBeInTheDocument()
+    expect(within(needs).getByRole("button", { name: "Bank has two versions" })).toBeInTheDocument()
+    const later = screen.getByRole("list", { name: "When you have time" })
+    expect(within(later).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["One login shares its password with another", "One login could use a second step", "One card expires soon"])
+    expect(within(later).getByText("Visa in March.")).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\/100|score/i)
-    // Metrics for the kinds the core reports, and no "Old".
-    const kinds = screen.getByRole("group", { name: "Findings by kind" })
-    expect(within(kinds).getByText("No second step")).toBeInTheDocument()
-    expect(within(kinds).queryByText(/^Old$/)).not.toBeInTheDocument()
-    // The lists, by D125's names, then Needs attention with its word.
-    expect(within(screen.getByRole("list", { name: "Fix now" })).getByText("Forum")).toBeInTheDocument()
-    expect(within(screen.getByRole("list", { name: "Fix soon" })).getByText("GitHub")).toBeInTheDocument()
-    expect(within(screen.getByRole("list", { name: "Worth doing" })).getByText("No second step")).toBeInTheDocument()
-    expect(within(screen.getByRole("list", { name: "Needs attention" })).getByText("Conflict")).toBeInTheDocument()
-    // A fresh report needs no network check: the counts come from the cached report.
+    // A fresh report needs no network check.
     expect(securityCheck).not.toHaveBeenCalled()
+    // The badge says the same, in the worst one's colour; with nothing that needs the person, what can wait.
+    expect(readHealth(r, rows).mark).toEqual({ count: 3, level: "urgent", label: "3 need you, 1 urgent" })
+    expect(readHealth(report([twoStep]), []).mark).toEqual({ count: 1, level: "minor", label: "1 for when you have time" })
+    expect(readHealth(report([twoStep]), rows.slice(1)).mark).toMatchObject({ count: 2, level: "important" })
+    expect(readHealth(report([]), []).mark).toBeNull()
+  })
+
+  it("acts from the row: the fix itself, and its ⋯ to put it off or open the item", async () => {
+    const securityChangePassword = vi.fn(() => Promise.resolve({ url: "https://forum.example", kind: "well_known" as const, checked: true }))
+    mount(base({ securityReport: () => Promise.resolve(report([breached])), securityChangePassword }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: /^Change password: Forum/ }))
+    await waitFor(() => expect(securityChangePassword).toHaveBeenCalledWith("i2"))
+    await user.click(screen.getByRole("button", { name: /^More: Forum/ }))
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Remind me in a week", "Remind me in a month", "Dismiss, I've dealt with it", "Open item"])
   })
 
   it("opens a finding in place: its Banner, the field with REVEAL, when it changed, where else it is used, the steps, and one primary", async () => {
     const securityChangePassword = vi.fn(() => Promise.resolve({ url: "https://github.com/.well-known/change-password", kind: "well_known" as const, checked: true }))
     const { onNotice } = mount(base({ securityReport: () => Promise.resolve(report([breached, finding({})])), securityChangePassword }))
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "GitHub" }))
+    await user.click(await screen.findByRole("button", { name: /^GitHub's password/ }))
     const detail = await screen.findByRole("article", { name: "GitHub" })
     expect(within(detail).getByText("Health · Weak password")).toBeInTheDocument()
     expect(within(detail).getByText("Easy-to-guess password")).toBeInTheDocument()
@@ -200,7 +215,7 @@ describe("Health", () => {
     const securityDismiss = vi.fn((_id: string, _key: string, _until: number | null) => Promise.resolve(report([breached])))
     const { onChanged } = mount(base({ securityReport: () => Promise.resolve(report([finding({}), breached])), securityDismiss }))
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "GitHub" }))
+    await user.click(await screen.findByRole("button", { name: /^GitHub's password/ }))
     await user.click(await screen.findByRole("button", { name: "Skip for now: GitHub" }))
     await user.click(await screen.findByRole("menuitem", { name: "Remind me in a week" }))
     await waitFor(() => expect(securityDismiss).toHaveBeenCalledTimes(1))
@@ -216,7 +231,7 @@ describe("Health", () => {
     const openSite = vi.fn(() => Promise.resolve())
     mount(base({ securityReport: () => Promise.resolve(report([twoStep])), openSite }))
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "GitHub" }))
+    await user.click(await screen.findByRole("button", { name: "One login could use a second step" }))
     await user.click(await screen.findByRole("button", { name: "Turn it on" }))
     expect(openSite).toHaveBeenCalledWith("https://docs.github.com/2fa")
   })
@@ -226,8 +241,8 @@ describe("Health", () => {
     const securityCheck = vi.fn(() => Promise.resolve(report([breached])))
     mount(base({ securityReport: () => Promise.resolve(stale), securityCheck }))
     await waitFor(() => expect(securityCheck).toHaveBeenCalledTimes(1))
-    expect(await within(await screen.findByRole("list", { name: "Fix now" })).findByText("Forum")).toBeInTheDocument()
-    expect(screen.getByText("3 of 3 passwords checked against api.pwnedpasswords.com")).toBeInTheDocument()
+    expect(await within(await screen.findByRole("list", { name: "Needs you" })).findByText(/^Forum/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Breach check of your passwords/ })).toHaveTextContent(/Today/)
   })
 
   it("keeps the report when a check fails, under a critical Banner with Try again", async () => {
@@ -239,23 +254,22 @@ describe("Health", () => {
     expect(alert).toHaveTextContent("The check didn't finish.")
     expect(alert).toHaveTextContent("The breach list didn't answer.")
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument()
-    expect(within(screen.getByRole("list", { name: "Fix now" })).getByText("Forum")).toBeInTheDocument()
+    expect(within(screen.getByRole("list", { name: "Needs you" })).getByText(/^Forum/)).toBeInTheDocument()
   })
 
   it("never says all clear when the report could not be read", async () => {
     mount(base({ securityReport: () => Promise.reject({ code: "refused", message: "The index is being rebuilt." }) }))
     expect(await screen.findByText("Couldn't read your health report.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
-    expect(screen.queryByText("All clear.")).not.toBeInTheDocument()
+    expect(screen.queryByText(/All clear/)).not.toBeInTheDocument()
   })
 
   it("says all clear in plain words, and with the breach check off, says so and offers to turn it on", async () => {
     const off = report([], { breach: { enabled: false, source: "api.pwnedpasswords.com", checked_at: null, checked: 0, unchecked: 0, message: null } })
     mount(base({ securityReport: () => Promise.resolve(off) }))
-    expect(await screen.findByText("All clear.")).toBeInTheDocument()
-    expect(screen.getByText("None of your 3 saved passwords is weak, reused or known from a breach.")).toBeInTheDocument()
-    expect(screen.getByText("Check is off")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Turn on" })).toBeInTheDocument()
+    expect(await screen.findByText(/^All clear\./)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Breach check of your passwords/ })).toHaveTextContent("Off")
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
     // How the checks work lives in Settings → Security checks now (R13).
     expect(screen.queryByRole("switch", { name: "Check my passwords against known data breaches" })).not.toBeInTheDocument()
   })

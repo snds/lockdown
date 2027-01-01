@@ -72,10 +72,10 @@ test("the Security screen waits for the old device by name, then says on once it
 
   await go(page, "security")
   const line = quantumLine(page)
-  await expect(line).toContainText(`Quantum-safe signatures: waiting for ${OLD}`, { timeout: 60_000 })
+  await expect(line).toContainText(`Waiting for ${OLD}`, { timeout: 60_000 })
   await expect(line).toContainText("This device needs the latest Lockdown")
   await expect(line).toHaveAttribute("data-state", "waiting")
-  await expect(line).not.toContainText(": on")
+  await expect(line).not.toHaveAttribute("data-state", "on")
 
   // The device is a link to it on the Devices screen.
   await lineDevices(line, OLD).click()
@@ -85,15 +85,15 @@ test("the Security screen waits for the old device by name, then says on once it
 
   // Back on Security, with the live channel open (the worker looks every three seconds at most).
   await go(page, "security")
-  await expect(line).toContainText(`waiting for ${OLD}`)
+  await expect(line).toContainText(`Waiting for ${OLD}`)
   await page.waitForTimeout(4000)
 
   // The old computer updates: its record says level 2, and the change syncs.
   older(["set", oldId, "2"])
   lockdown(["sync"])
   expect(lockdown(["security"])).toContain("Quantum-safe signatures: on")
-  await expect(line).toContainText("Quantum-safe signatures: on", { timeout: 30_000 })
-  await expect(line).toHaveAttribute("data-state", "on")
+  await expect(line).toHaveAttribute("data-state", "on", { timeout: 30_000 })
+  await expect(line).toContainText("On")
   await expect(lineDevices(line)).toHaveCount(0)
   expect(problems).toEqual([])
 })

@@ -263,3 +263,33 @@
     box-shadow: none;
   }
 }
+
+/* Health's badge takes the colour of the worst thing behind it (G13, D1059).
+   unicron's nav mark has severities for a dot, not for a count (a gap noted
+   in docs/plan/94), so the count wears Count Badge's own fills here. */
+[data-health-level] [data-slot="nav-mark"][data-kind="count"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--spacing) * 4.5);
+  height: calc(var(--spacing) * 4.5);
+  padding-inline: calc(var(--spacing) * 1.25);
+  border-radius: var(--radius-round);
+  font-size: var(--type-overline-size);
+  font-weight: var(--type-overline-weight);
+  background: var(--info-fill);
+  color: var(--info-on-fill);
+}
+[data-health-level="minor"] [data-slot="nav-mark"][data-kind="count"] {
+  background: var(--surface-ground);
+  color: var(--text-secondary);
+  box-shadow: inset 0 0 0 var(--stroke-rule) var(--line-strong);
+}
+[data-health-level="concerning"] [data-slot="nav-mark"][data-kind="count"] {
+  background: var(--severity-concerning-fill);
+  color: var(--severity-concerning-on-fill);
+}
+[data-health-level="urgent"] [data-slot="nav-mark"][data-kind="count"] {
+  background: var(--severity-urgent-fill);
+  color: var(--severity-urgent-on-fill);
+}

@@ -141,13 +141,12 @@ describe("Duplicates", () => {
       <SecurityView surface="web" onDevices={() => {}} />,
     )
     expect(await screen.findByText("Checks for weak, reused and breached passwords are in the desktop app.")).toBeInTheDocument()
-    // No hero, no metrics, no Fix groups on the web.
-    expect(screen.queryByText("to fix")).not.toBeInTheDocument()
-    expect(screen.queryByRole("list", { name: "Fix now" })).not.toBeInTheDocument()
-    const row1 = screen.getByRole("group", { name: "Duplicates" })
-    expect(row1).toHaveTextContent("Not checked")
+    // No findings on the web.
+    expect(screen.queryByRole("list", { name: "Needs you" })).not.toBeInTheDocument()
+    const find = screen.getByRole("button", { name: "Find duplicates" })
+    expect(find).toHaveTextContent("Not checked")
     const user = userEvent.setup()
-    await user.click(within(row1).getByRole("button", { name: "Find duplicates" }))
+    await user.click(find)
     const list = await screen.findByRole("list", { name: "Possible duplicates" })
     await user.click(within(list).getByRole("button", { name: "2 logins for forum.example" }))
     expect(await screen.findByRole("radiogroup", { name: /Keep which/ })).toBeInTheDocument()

@@ -32,7 +32,7 @@ import { PairingDialog } from "@/features/browsers/pairing-dialog"
 import { PasskeyApprovalDialog } from "@/features/passkeys/passkey-approval-dialog"
 import type { PasskeyUpgrade } from "@/features/passkeys/passkey-client"
 import { upgradeNews, usePasskeyUpgrades } from "@/features/passkeys/use-passkey-upgrades"
-import { toFixCount } from "@/features/security/security-model"
+import { readHealth } from "@/features/security/health-model"
 import { SecurityView } from "@/features/security/security-view"
 import { SettingsView } from "@/features/settings/settings-view"
 import { useSharingClient } from "@/features/sharing/sharing-client"
@@ -216,7 +216,7 @@ function Root() {
   const showAbout = useCallback(() => go("settings-about"), [go])
   useUpdateNotices(nav.area !== "settings" || nav.section !== "about", showAbout)
   const updateMark = useUpdateMark()
-  const toFix = useMemo(() => toFixCount(report, rows ?? []), [report, rows])
+  const health = useMemo(() => readHealth(report, rows ?? []), [report, rows])
   // What waits on the person in Sharing (brief X3): read at unlock and every minute while unlocked, and
   // not at all with no account or a vault kept on this computer only.
   const shares = status !== null && status.account != null && !status.account.local
@@ -311,9 +311,9 @@ function Root() {
   const healthLine = useMemo<StatusFact | null>(
     () =>
       report && (nav.area === "vault" || nav.area === "sharing")
-        ? { text: toFix ? `Health · ${countWords(toFix)} to fix` : "Health · all clear", onClick: () => go("health"), label: "Open Health" }
+        ? { text: health.needs.length ? `Health · ${countWords(health.needs.length)} to look at` : "Health · all clear", onClick: () => go("health"), label: "Open Health" }
         : null,
-    [report, nav.area, toFix, go],
+    [report, nav.area, health, go],
   )
   const live = useMemo<LiveStatus>(() => ({ idleLeft: idle.left, onStay: idle.stay, work }), [idle.left, idle.stay, work])
 
@@ -377,7 +377,7 @@ function Root() {
         account={status.account?.login || status.device_name}
         locks={lock ? (lockWords(lock) ?? undefined) : undefined}
         kept={keptWords(backups, status.account)}
-        toFix={toFix}
+        health={health.mark}
         sharingMark={shares ? sharingMark : 0}
         settingsMark={updateMark}
         onNotice={notice}

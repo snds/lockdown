@@ -117,7 +117,7 @@ function Harness({ surface = "desktop", onLock = () => {}, templates = TEMPLATES
               <SharingClientProvider value={fakeSharing({ overview: () => Promise.resolve(OVERVIEW) })}>
                 <VaultsProvider value={{ vaults: VAULTS, reload: () => {} }}>
                   <output data-testid="place">{placeIdOf(nav)}</output>
-                  <AppShell surface={surface} nav={nav} onNavigate={setNav} rows={ROWS} onLock={onLock} toFix={3} sharingMark={1} onSaved={() => {}}>
+                  <AppShell surface={surface} nav={nav} onNavigate={setNav} rows={ROWS} onLock={onLock} health={{ count: 3, level: "urgent", label: "3 need you, 1 urgent" }} sharingMark={1} onSaved={() => {}}>
                     <Screen />
                   </AppShell>
                 </VaultsProvider>
@@ -348,7 +348,7 @@ describe.each(SIZES)("every place, by keyboard, at the %s width (%i px)", (width
 
     await go.section("Health")
     expect(where()).toBe("health")
-    expectCurrent(/^Health, 3 to fix$/)
+    expectCurrent(/^Health, 3 need you, 1 urgent$/)
     for (const list of ["Expiring", "Needs attention"]) {
       await go.section("Health")
       await press(user, screen.getByRole("button", { name: list }))
@@ -397,7 +397,7 @@ describe("the sidebar (brief 3.2)", () => {
     expect(nav.getByRole("tree", { name: /^Vaults/ })).toBeInTheDocument()
     expect(nav.getByRole("button", { name: "All items" })).not.toHaveTextContent(/\d/)
     // Only Health counts, and Sharing says when someone waits.
-    expect(nav.getByRole("button", { name: "Health, 3 to fix" })).toHaveTextContent("3")
+    expect(nav.getByRole("button", { name: "Health, 3 need you, 1 urgent" })).toHaveTextContent("3")
     expect(nav.getByRole("button", { name: "Sharing, 1 waiting on you" })).toBeInTheDocument()
     expect(nav.getByRole("button", { name: starts("Settings") })).toBeInTheDocument()
     expect(nav.queryByRole("button", { name: "Lock" })).toBeNull()
@@ -435,7 +435,7 @@ describe("the sidebar (brief 3.2)", () => {
     await user.keyboard("{Meta>}\\{/Meta}")
     expect(sidebar()).toHaveAttribute("data-state", "rail")
     // The rail: the three sections, with Health's count, between Search and Settings; the page head is the switcher now.
-    expect(within(sidebar()).getByRole("button", { name: "Health, 3 to fix" })).toBeInTheDocument()
+    expect(within(sidebar()).getByRole("button", { name: "Health, 3 need you, 1 urgent" })).toBeInTheDocument()
     expect(within(sidebar()).queryByRole("tree")).toBeNull()
     expect(screen.getByRole("button", { name: /Switch vault$/ })).toBeInTheDocument()
     first.unmount()
@@ -453,9 +453,12 @@ describe("the sidebar (brief 3.2)", () => {
     // The list names itself, so the vault has no line over it (D1054).
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull()
     await press(user, within(sidebar()).getByRole("button", { name: starts("Health") }))
-    // The screen named its deeper place through useCrumb.
+    // Nor has Health (D1059), until the sidebar is folded away; then the screen's deeper place is there, through useCrumb.
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull()
+    await user.keyboard("{Meta>}\\{/Meta}")
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Tools / Health / Ticketmaster")
     expect(crumbs().getByText("Ticketmaster")).toHaveAttribute("aria-current", "page")
+    await user.keyboard("{Meta>}\\{/Meta}")
     await press(user, within(sidebar()).getByRole("treeitem", { name: starts("Personal") }))
     await press(user, within(sidebar()).getByRole("treeitem", { name: starts("Finance") }))
     // With the sidebar folded away the way back shows.
@@ -485,7 +488,7 @@ describe("the phone's rows (brief 3.3)", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull()
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
     const tabs = within(screen.getByRole("tablist", { name: "Sections" })).getAllByRole("tab")
-    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Items", "Codes", "Health, 3 to fix"])
+    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Items", "Codes", "Health, 3 need you, 1 urgent"])
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "New item" })).toHaveAttribute("aria-keyshortcuts", "Shift+F10 ContextMenu")
   })
