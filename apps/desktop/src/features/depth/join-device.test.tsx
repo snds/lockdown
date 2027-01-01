@@ -102,11 +102,11 @@ describe("screen J's ways in (brief F3)", () => {
     await user.click(await screen.findByRole("button", { name: "I already use Lockdown" }))
     expect(await screen.findByRole("radiogroup", { name: "How to add this computer" })).toBeInTheDocument()
     // The other two ways are one step: no folio.
-    expect(screen.queryByText(/^Step \d\d \/\/ \d\d$/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Step \d\d · \d\d$/)).not.toBeInTheDocument()
     await user.click(screen.getByRole("radio", { name: /Approve from another device/ }))
     expect(await screen.findByLabelText("Server")).toBeInTheDocument()
     expect(screen.getByLabelText("Code from the other device")).toBeInTheDocument()
-    expect(screen.getByText("Step 01 // 03")).toBeInTheDocument()
+    expect(screen.getByText("Step 01 · 03")).toBeInTheDocument()
     // One way to name the server, not two.
     expect(screen.queryByRole("button", { name: "Type address" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "Join" })).toHaveLength(1)

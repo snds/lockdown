@@ -138,7 +138,7 @@ export function GeneratorOptions({ id, recipe, onChange, url, rule, onUsualRule 
       )}
       <div className="flex items-baseline gap-3">
         <p role="status" aria-live="polite" className="type-caption text-text-secondary min-w-0 flex-1">
-          {error ?? (preview ? `${preview.words} // about ${Math.round(preview.bits)} bits${siteWords(preview) ? `. ${siteWords(preview)}` : ""}` : "Working it out…")}
+          {error ?? (preview ? `${preview.words} · about ${Math.round(preview.bits)} bits${siteWords(preview) ? `. ${siteWords(preview)}` : ""}` : "Working it out…")}
           {/* The word once, as the Badge; said with the line. */}
           {preview && !error && (
             <>

@@ -195,7 +195,7 @@ export function JoinWithDevice({
         {join.sas ? (
           // The digits stay plain text the web's device-link test reads ("418 902"); DigitGroups
           // splits them into spans with no space, so the swap waits for the integrator (doc 78 §4).
-          <p className="type-code-display text-text-body tabular-nums" aria-label="Digits to compare">
+          <p className="type-number-count font-mono text-text-body tabular-nums" aria-label="Digits to compare">
             {join.sas}
           </p>
         ) : (

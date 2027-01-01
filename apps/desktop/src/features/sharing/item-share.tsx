@@ -78,7 +78,7 @@ export function ItemShare({ item, title, onNotice, open, onOpenChange }: ItemSha
           open={open}
           onOpenChange={(o) => onOpenChange?.(o)}
           size="question"
-          overline={`${title} // share`}
+          overline={`${title} · share`}
           title={`Share ${title}`}
           footer={
             <Button type="button" variant="ghost" onClick={() => onOpenChange?.(false)}>
@@ -116,7 +116,7 @@ export function ItemShare({ item, title, onNotice, open, onOpenChange }: ItemSha
 }
 
 /** "bob@example.com // not compared" in the With select (brief I7). */
-const withWords = (c: ContactView) => (c.verified ? c.login : `${c.login} // not compared`)
+const withWords = (c: ContactView) => (c.verified ? c.login : `${c.login} · not compared`)
 
 /**
  * With someone (brief I7), a Form: With (the people pinned on this
@@ -171,7 +171,7 @@ function SharePerson({ open, item, title, onClose, onNotice }: { open: boolean; 
     <ShareLayer
       open={open}
       onClose={close}
-      overline={`${title} // share`}
+      overline={`${title} · share`}
       title={`Share ${title}`}
       footer={
         <>
@@ -190,7 +190,7 @@ function SharePerson({ open, item, title, onClose, onNotice }: { open: boolean; 
       {nobody ? (
         <EmptyState
           size="sm"
-          overline={`People // ${count(0)}`}
+          overline={`People · ${count(0)}`}
           title="Look someone up first."
           body="Only people whose keys checked out can get an item."
           actionLabel="Open people"
@@ -239,7 +239,7 @@ function ShareLink({ open, item, title, onClose }: { open: boolean; item: ItemDe
     <LinkLayer
       open={open}
       onClose={onClose}
-      overline={`${title} // link`}
+      overline={`${title} · link`}
       title={`A link to ${title}`}
       formId="share-link"
       caption="Anyone with the link can open a copy of this item as it is now."
@@ -279,7 +279,7 @@ export function StopSharing({ share, title, onClose, onStop }: {
           onClose()
         }
       }}
-      overline={`${title} // shared`}
+      overline={`${title} · shared`}
       title={`Stop sharing with ${share?.login ?? ""}?`}
       description="The item moves to a new key. What they already saw, they may have kept."
       confirmLabel="Stop sharing"

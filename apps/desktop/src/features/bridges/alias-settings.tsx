@@ -92,7 +92,7 @@ export function AliasSettings({ onNotice, onChanged }: { onNotice: (text: string
             key={c.item_id}
             size={size}
             label={c.service_name}
-            description={[c.domain, c.base].filter(Boolean).join(" // ") || undefined}
+            description={[c.domain, c.base].filter(Boolean).join(" · ") || undefined}
             action={
               <FieldRowAction
                 onClick={() => {

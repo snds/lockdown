@@ -80,7 +80,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Your name and master password: the expectations, plainly.
     expect(await screen.findByRole("heading", { level: 1, name: "Choose your master password" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 01 // 04")
+    expect(folio()).toContain("Step 01 · 04")
     expect(screen.getByText(/the one password to remember: it opens your vault, and Lockdown can't see it or reset it/)).toBeInTheDocument()
     expect(screen.getByText(/A long phrase beats a clever word/)).toBeInTheDocument()
     expect(screen.getByText(/only your recovery kit gets you back in/)).toBeInTheDocument()
@@ -115,7 +115,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // The kit: saved, and Continue only once the person says so, with the reason in words.
     expect(await screen.findByRole("heading", { level: 1, name: "Save your recovery kit" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 02 // 04")
+    expect(folio()).toContain("Step 02 · 04")
     expect(screen.getByRole("heading", { level: 2, name: "Recovery kit for Sean" })).toBeInTheDocument()
     expect(screen.getByText(/such as a drawer at home or with your important papers/)).toBeInTheDocument()
     const kitContinue = screen.getByRole("button", { name: "Continue" })
@@ -134,7 +134,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Quick unlock: this computer has Touch ID, not working yet, so its yes is disabled with the core's reason.
     expect(await screen.findByRole("heading", { level: 1, name: "Unlock with Touch ID?" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 03 // 04")
+    expect(folio()).toContain("Step 03 · 04")
     const touch = screen.getByRole("button", { name: "Use Touch ID" })
     expect(touch).toHaveAttribute("aria-disabled", "true")
     expect(touch).toHaveAccessibleDescription("Touch ID unlock needs the signed Lockdown app.")
@@ -145,7 +145,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Bring your passwords: only importers that exist; Continue waits for something brought in; Not now skips.
     expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 04 // 04")
+    expect(folio()).toContain("Step 04 · 04")
     expect(await screen.findByRole("button", { name: /^1Password \(\.1pux\)/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^Other apps and authenticator files/ })).toBeInTheDocument()
     expect(screen.queryByText("A list of otpauth:// links")).not.toBeInTheDocument()
@@ -169,18 +169,18 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     mount(fakeFirstRun({ create, quickUnlock: () => Promise.resolve({ kind: "none", available: false, why: null }) }))
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "New vault" }))
-    expect(folio()).toContain("Step 01 // 03")
+    expect(folio()).toContain("Step 01 · 03")
     await user.type(screen.getByLabelText("Your name"), "Sean")
     await user.type(screen.getByLabelText("Master password"), PASSWORD)
     await user.type(screen.getByLabelText("Type it again"), PASSWORD)
     await user.click(screen.getByRole("button", { name: "Create my vault" }))
     expect(await screen.findByRole("heading", { level: 1, name: "Save your recovery kit" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 02 // 03")
+    expect(folio()).toContain("Step 02 · 03")
     await user.click(screen.getByRole("checkbox", { name: "I saved, printed or wrote down the kit" }))
     await user.click(screen.getByRole("button", { name: "Continue" }))
     // No quick unlock step: straight to the last one.
     expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
-    expect(folio()).toContain("Step 03 // 03")
+    expect(folio()).toContain("Step 03 · 03")
     expect(screen.queryByRole("button", { name: /skip/i })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Not now" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /next/i })).not.toBeInTheDocument()

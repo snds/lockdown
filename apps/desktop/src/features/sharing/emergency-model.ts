@@ -28,12 +28,12 @@ export const daysWords = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
 export function grantLine(g: EmergencyView): string {
   // Someone who named you: the vaults are theirs to pick, and none show until they are sealed to you.
   if (g.vaults.length === 0) return `wait ${daysWords(g.wait_days)}`
-  return `wait ${daysWords(g.wait_days)} // ${countName(g.vaults.length, "vault")}`
+  return `wait ${daysWords(g.wait_days)} · ${countName(g.vaults.length, "vault")}`
 }
 
 /** `NOV 20`, as a needs-you title writes a date ahead (brief X3 row 4). */
 export function monthDay(secs: number): string {
-  return new Date(secs * 1000).toLocaleDateString("en-US", { month: "short", day: "2-digit" }).toUpperCase()
+  return new Date(secs * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
 /** `2026.11.20 14:00`, a date and its local time. */
@@ -47,7 +47,7 @@ export const asksForYours = (g: EmergencyView) => g.mine && g.state === "request
 
 /** The needs-you's overline for row 4: `Emergency access // opens NOV 20`. */
 export function requestTitle(g: EmergencyView): string {
-  return g.release_at ? `Emergency access // opens ${monthDay(g.release_at)}` : "Emergency access // asked"
+  return g.release_at ? `Emergency access · opens ${monthDay(g.release_at)}` : "Emergency access · asked"
 }
 
 /** Row 4's line. */

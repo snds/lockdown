@@ -74,7 +74,7 @@ interface DuplicatesListProps {
  * group, its words as the title, how many items, why they match.
  */
 export function DuplicatesList({ groups, failed, chosen, onChoose, onTryAgain }: DuplicatesListProps) {
-  if (failed && !groups) return <EmptyState tone="critical" overline="Duplicates // not read" title="Couldn't look for duplicates." body={failed} actionLabel="Try again" onAction={onTryAgain} />
+  if (failed && !groups) return <EmptyState tone="critical" overline="Duplicates · not read" title="Couldn't look for duplicates." body={failed} actionLabel="Try again" onAction={onTryAgain} />
   if (!groups)
     return (
       <div aria-busy="true" aria-label="Looking for duplicates" className="flex flex-col">
@@ -82,7 +82,7 @@ export function DuplicatesList({ groups, failed, chosen, onChoose, onTryAgain }:
         <Skeleton variant="row" />
       </div>
     )
-  if (groups.length === 0) return <EmptyState overline={`Duplicates // ${count(0)}`} title="No duplicates." body="Nothing shares a website and username, a password or a code set-up." />
+  if (groups.length === 0) return <EmptyState overline={`Duplicates · ${count(0)}`} title="No duplicates." body="Nothing shares a website and username, a password or a code set-up." />
   return (
     <section aria-labelledby="possible-duplicates" className="flex flex-col">
       <SectionHeader id="possible-duplicates" title="Possible duplicates" count={groups.length} />
@@ -159,7 +159,7 @@ export function DuplicateDetail({ group, rows, onChanged, onOpen }: DuplicateDet
     }
   }
   const line = (r: ItemSummary | undefined) =>
-    r ? [vaults.length > 1 ? vaultName(vaults, r.vault_id) : null, `changed ${fullDate(r.edited_at)}`].filter(Boolean).join(" // ") : undefined
+    r ? [vaults.length > 1 ? vaultName(vaults, r.vault_id) : null, `changed ${fullDate(r.edited_at)}`].filter(Boolean).join(" · ") : undefined
 
   // On a phone MERGE sits at the end of the pushed screen's bottom row (brief V3).
   const mergeFloat = useMemo(
@@ -170,7 +170,7 @@ export function DuplicateDetail({ group, rows, onChanged, onOpen }: DuplicateDet
   return (
     <article aria-labelledby="duplicates-title" className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="type-overline text-muted-foreground">{`Duplicates // ${REASON_WORDS[group.reason]}`}</p>
+        <p className="type-overline text-muted-foreground">{`Duplicates · ${REASON_WORDS[group.reason]}`}</p>
         <h2 id="duplicates-title" className="type-title">
           {group.words}
         </h2>

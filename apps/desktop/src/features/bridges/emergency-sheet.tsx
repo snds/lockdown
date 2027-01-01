@@ -46,7 +46,7 @@ export function EmergencySheetViewer({ sheet, onClose }: { sheet: EmergencySheet
         {sheet && (
           <>
             <DialogHeader>
-              <DialogOverline>Emergency sheet // no secrets on it</DialogOverline>
+              <DialogOverline>Emergency sheet · no secrets on it</DialogOverline>
               <DialogTitle>
                 {sheet.title}
               </DialogTitle>

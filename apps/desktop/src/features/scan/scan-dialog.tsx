@@ -29,7 +29,7 @@ const HEADINGS: Record<ScanOutcome["kind"], string> = {
 }
 
 /** Both layers' overline, so the two read as one flow. */
-const SCAN_OVERLINE = "Codes // TV sign-in"
+const SCAN_OVERLINE = "Codes · TV sign-in"
 
 /** The Form's one sentence (brief C2). */
 const SCAN_SENTENCE = "Point your camera at the code the TV shows. Codes sent to you, pasted or in a picture are how attackers get sign-ins approved."

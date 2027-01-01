@@ -60,7 +60,7 @@ describe("the editor files, tags and keeps several websites", () => {
     const user = userEvent.setup()
     expect(await screen.findByRole("heading", { name: "shop.example.com" })).toBeInTheDocument()
     // The overline names the vault the item goes to; its row offers CHANGE (brief E2).
-    expect(screen.getByText("New login // Personal vault")).toBeInTheDocument()
+    expect(screen.getByText("New login · Personal vault")).toBeInTheDocument()
     // Everything past the essentials, the organization block included, is under More options.
     expect(screen.queryByLabelText("Folder")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /More options/ }))
@@ -106,7 +106,7 @@ describe("the editor files, tags and keeps several websites", () => {
     await screen.findByRole("heading", { name: "New login" })
     await user.click(screen.getByRole("button", { name: "Change vault" }))
     await user.click(await screen.findByRole("menuitemradio", { name: /Family/ }))
-    expect(screen.getByText("New login // Family vault")).toBeInTheDocument()
+    expect(screen.getByText("New login · Family vault")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Save login" }))
     await waitFor(() => expect(addItemIn).toHaveBeenCalled())
     const [vault, input] = addItemIn.mock.calls[0]!

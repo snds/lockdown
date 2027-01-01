@@ -168,7 +168,7 @@ export function DevicesView({ status, onChanged, onNotice, focus }: DevicesViewP
           ))}
           {server &&
             sessions?.sessions?.map((s) => (
-              <FieldRow size={rowSize} key={s.id} label={`Session // ${sessionDevice(s)}`}>
+              <FieldRow size={rowSize} key={s.id} label={`Session · ${sessionDevice(s)}`}>
                 {s.id}
               </FieldRow>
             ))}
@@ -177,7 +177,7 @@ export function DevicesView({ status, onChanged, onNotice, focus }: DevicesViewP
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(o) => !o && setRevoking(null)}
-        overline={revoking ? `${revoking.name} // ${platformName(revoking.platform)}` : "Device"}
+        overline={revoking ? `${revoking.name} · ${platformName(revoking.platform)}` : "Device"}
         title={`Revoke ${revoking?.name ?? "this device"}?`}
         description="It can't open the vault or sync from now on. What it signed before still verifies. A revocation never comes back."
         confirmLabel="Revoke"

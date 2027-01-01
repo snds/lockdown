@@ -196,7 +196,7 @@ function PeopleList({ overview, selected, onSelect, onLookedUp, onChanged, onCop
       </form>
       <PhraseIncomingList online={online} onVerified={onChanged} />
       {overview.contacts.length === 0 ? (
-        <EmptyState size="sm" overline={`People // ${count(0)}`} title="Nobody yet." body="Look someone up to share with them or name them an emergency contact." />
+        <EmptyState size="sm" overline={`People · ${count(0)}`} title="Nobody yet." body="Look someone up to share with them or name them an emergency contact." />
       ) : (
         <section aria-label="People pinned here" className="flex flex-col">
           <SectionHeader title="People" count={overview.contacts.length} />
@@ -226,7 +226,7 @@ function PeopleList({ overview, selected, onSelect, onLookedUp, onChanged, onCop
         open={showing}
         onOpenChange={setShowing}
         size="question"
-        overline="Sharing // your fingerprint"
+        overline="Sharing · your fingerprint"
         title="Your code"
         description="Read this out when someone compares fingerprints with you."
         footer={
@@ -294,7 +294,7 @@ function PersonDetail({ contact, reset, online, offline, onCompare, onChanged, o
   }
   return (
     <div className="flex flex-col gap-6">
-      {paneHeading(`Person // ${contact.verified ? "compared" : "not compared"}`, contact.login)}
+      {paneHeading(`Person · ${contact.verified ? "compared" : "not compared"}`, contact.login)}
       {reset && <Banner tone="info" size="compact" icon="user--follow" title="Waiting on you." body={RESET_HINT} />}
       <div className="flex flex-col">
         <FieldRow size={stacked ? "stacked" : "default"} label="Fingerprint" rule="none" badge={contact.verified ? <Badge tone="success">Compared</Badge> : <Badge>Not compared</Badge>}>
@@ -345,7 +345,7 @@ function PersonDetail({ contact, reset, online, offline, onCompare, onChanged, o
             setError(null)
           }
         }}
-        overline={`Person // ${contact.login}`}
+        overline={`Person · ${contact.login}`}
         title={`Forget ${contact.login}?`}
         description="Their pinned keys are dropped from this device. What you already share with them stays shared; remove them from a vault to stop that. Looking them up again pins whatever keys the log has then."
         confirmLabel="Forget"
@@ -404,7 +404,7 @@ function CompareFingerprints({ contact, onClose, onVerified }: { contact: Contac
       open={contact !== null}
       onOpenChange={(o) => !o && close()}
       size="form"
-      overline="People // compare"
+      overline="People · compare"
       title={`Compare fingerprints with ${contact?.login ?? ""}`}
       description="Ask them to read out their fingerprint, in person or on a call you trust."
       closeOnOutsideClick={false}

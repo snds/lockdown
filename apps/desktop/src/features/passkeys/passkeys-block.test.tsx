@@ -53,7 +53,7 @@ describe("the passkeys on an item", () => {
   it("a row as the frames draw it (who made it, when, its account); the details name the provider and its ID, the backup flag, the dates, and never a key", async () => {
     mount(fake({ list: () => Promise.resolve([view()]) }))
     const row = await screen.findByRole("listitem", { name: "Passkey for example.com" })
-    expect(row).toHaveTextContent(`Lockdown // ${fullDate(1_760_000_000)}`)
+    expect(row).toHaveTextContent(`Lockdown · ${fullDate(1_760_000_000)}`)
     expect(row).toHaveTextContent("sean@example.com (Sean)")
     const dialog = await details(userEvent.setup())
     expect(dialog).toHaveTextContent("Lockdown")
@@ -68,7 +68,7 @@ describe("the passkeys on an item", () => {
     mount(fake({ list: () => Promise.resolve([view({ backed_up: false, last_used: 1_760_000_500 })]) }))
     const dialog = await details(userEvent.setup())
     expect(dialog).toHaveTextContent("This device only")
-    expect(dialog).toHaveTextContent(`${fullDate(1_760_000_500)} // on this computer`)
+    expect(dialog).toHaveTextContent(`${fullDate(1_760_000_500)} · on this computer`)
     expect(dialog).not.toHaveTextContent(/devices/)
   })
 

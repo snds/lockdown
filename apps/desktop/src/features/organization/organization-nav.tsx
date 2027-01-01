@@ -129,7 +129,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
     })
   const newFolder = (v: VaultView, parent: FolderView | null) =>
     setName({
-      overline: parent ? `${v.name} // ${parent.path}` : v.name,
+      overline: parent ? `${v.name} · ${parent.path}` : v.name,
       title: parent ? "New folder inside" : `New folder in ${v.name}`,
       description: "Folders belong to one vault and can sit inside each other.",
       label: "Name",
@@ -138,7 +138,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
     })
   const renameFolder = (v: VaultView, f: FolderView) =>
     setName({
-      overline: `${v.name} // ${f.path}`,
+      overline: `${v.name} · ${f.path}`,
       title: "Rename folder",
       description: "Everything filed in it stays filed in it.",
       label: "Name",
@@ -149,7 +149,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
   const moveToTop = (v: VaultView, f: FolderView) => run(() => client.changeFolder(v.id, f.id, f.name, null).then(() => done(`Moved ${f.name} to the top`)))
   const removeFolder = (v: VaultView, f: FolderView) =>
     setConfirm({
-      overline: `${v.name} // ${f.path}`,
+      overline: `${v.name} · ${f.path}`,
       title: `Remove "${f.name}"?`,
       description: "The folders and items inside it move up one level. No item is deleted.",
       confirm: "Remove folder",
@@ -356,7 +356,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
                     mark={count(counts.byFolder.get(f.id))}
                     current={current === folderPlace(f.id)}
                     onClick={() => go({ folder: f.id })}
-                    menuOverline={`Folder // ${v.name}`}
+                    menuOverline={`Folder · ${v.name}`}
                     menuTitle={f.name}
                     menu={canFileInVault(v) ? folderMenu(v, f) : undefined}
                   />,
@@ -422,7 +422,7 @@ export function OrganizationNav({ rows, nav, onNavigate, variant = "sidebar", sh
                 role="listitem"
                 size="compact"
                 title={v.name}
-                meta={`${countName(v.sharing?.people ?? 0, "member")} // ${v.sharing?.owned ? "you own it" : (v.sharing?.owner ?? "shared with you")}`}
+                meta={`${countName(v.sharing?.people ?? 0, "member")} · ${v.sharing?.owned ? "you own it" : (v.sharing?.owner ?? "shared with you")}`}
                 metaStyle="plain"
                 status={v.sharing?.owned ? "Owner" : undefined}
                 onClick={() => goPlace(membersPlace(v.id))}
@@ -529,7 +529,7 @@ function OrgEntry({ label, icon, description, mark, current, expanded, onExpande
             <AdaptiveMenu
               open={page !== null}
               onOpenChange={(next) => !next && closePage()}
-              overline={sheet ? menuTitle : `${menuTitle} // ${pageTitle}`}
+              overline={sheet ? menuTitle : `${menuTitle} · ${pageTitle}`}
               title={pageTitle}
               align="end"
               trigger={<span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" />}

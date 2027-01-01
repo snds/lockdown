@@ -32,12 +32,12 @@ interface LinksTabProps {
 /** The row of a share link (brief S4): `expires NOV 20 // opened 1 of 3 // password`. */
 export function sendLine(s: SendView, nowSecs: number = Date.now() / 1000): string {
   const opens = s.max_views === null ? `opened ${s.views}` : `opened ${s.views} of ${s.max_views}`
-  return [`${s.expires_at < nowSecs ? "expired" : "expires"} ${monthDay(s.expires_at)}`, opens, ...(s.password ? ["password"] : [])].join(" // ")
+  return [`${s.expires_at < nowSecs ? "expired" : "expires"} ${monthDay(s.expires_at)}`, opens, ...(s.password ? ["password"] : [])].join(" · ")
 }
 
 /** The row of a request link: `waiting // expires NOV 08`, or `answered NOV 03`. */
 export function requestLine(r: RequestView): string {
-  return r.answered_at ? `answered ${monthDay(r.answered_at)}` : `waiting // expires ${monthDay(r.expires_at)}`
+  return r.answered_at ? `answered ${monthDay(r.answered_at)}` : `waiting · expires ${monthDay(r.expires_at)}`
 }
 
 /** A request link's path is `/r/`; anything else pasted is taken for a share link. */
@@ -133,7 +133,7 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
         </p>
       )}
       {sends !== null && requests !== null && sends.length + requests.length === 0 && (
-        <EmptyState size="sm" overline={`Links // ${count(0)}`} title="No links yet." body="Share some text as a link, or ask someone for a secret." />
+        <EmptyState size="sm" overline={`Links · ${count(0)}`} title="No links yet." body="Share some text as a link, or ask someone for a secret." />
       )}
       {sends !== null && sends.length > 0 && (
         <section aria-label="Share links" className="flex flex-col">
@@ -223,7 +223,7 @@ export function LinksTab({ online, onNotice, onShareLink, canKeep = true, onCoun
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
-        overline={deleting?.kind === "send" ? `Share link // ${sendLine(deleting.send)}` : deleting ? `Request // ${requestLine(deleting.request)}` : "Links"}
+        overline={deleting?.kind === "send" ? `Share link · ${sendLine(deleting.send)}` : deleting ? `Request · ${requestLine(deleting.request)}` : "Links"}
         title={deleting?.kind === "request" ? "Delete this request?" : "Delete this link?"}
         description={
           deleting?.kind === "request"
@@ -312,7 +312,7 @@ function ShareTextLayer({ open, onClose }: { open: boolean; onClose: () => void 
     <LinkLayer
       open={open}
       onClose={onClose}
-      overline="Links // share text"
+      overline="Links · share text"
       title="Share text"
       formId="send-text"
       onReset={() => setPassword("")}
@@ -344,7 +344,7 @@ function AskLayer({ open, onClose }: { open: boolean; onClose: () => void }) {
     <LinkLayer
       open={open}
       onClose={onClose}
-      overline="Links // ask for a secret"
+      overline="Links · ask for a secret"
       title="Ask for a secret"
       formId="request-make"
       note="Send it to them. It works once, until it expires."
@@ -394,7 +394,7 @@ function AnswerLayer({ answering, onClose, onSent }: { answering: { link: string
     <ShareLayer
       open={answering !== null}
       onClose={close}
-      overline="Links // answer a request"
+      overline="Links · answer a request"
       title="Answer a request"
       footer={
         <>

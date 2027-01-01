@@ -311,7 +311,7 @@ export function rowWords(row: ItemSummary, ctx: RowWordsContext): string {
   if (row.access) parts.push("shared")
   const finding = findings?.get(row.id)
   if (finding) parts.push(finding)
-  return parts.join(" // ")
+  return parts.join(" · ")
 }
 
 /** The marker a conflict copy's title carries (`lockdown_app::views::CONFLICT_MARK`, D58). */

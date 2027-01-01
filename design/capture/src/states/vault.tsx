@@ -91,7 +91,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Search",
     state: "No results",
     brief_row: "Vault",
-    notes: "Mobile / 14, Desktop / 11: SEARCH // 00, No item for {words}., NEW LOGIN with the words as the website (the drawn RESULTS // 00 and ITEMS // SEARCH change, undrawn 6.3).",
+    notes: "Mobile / 14, Desktop / 11: SEARCH · 00, No item for {words}., NEW LOGIN with the words as the website (the drawn RESULTS · 00 and ITEMS · SEARCH change, undrawn 6.3).",
     steps: [...open, ...go("search"), { fill: /^Search/, value: "zebra" }, { pause: 200 }],
   }),
   d({
@@ -108,7 +108,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Search",
     state: "From a vault",
     brief_row: "Vault",
-    notes: "Opened from the Family vault: EVERYWHERE and FAMILY; FAMILY chosen, SEARCH // FAMILY in the breadcrumb (brief X4).",
+    notes: "Opened from the Family vault: EVERYWHERE and FAMILY; FAMILY chosen, SEARCH · FAMILY in the breadcrumb (brief X4).",
     steps: [...open, ...go("vault-family"), ...go("search"), { click: /^Family/, role: "radio" }, { fill: /^Search/, value: "home" }, { pause: 200 }],
   }),
   d({ id: "desktop-vault-sort-menu", built: { area: "items", screen: "sort-menu", kind: "undrawn" }, screen: "Vault", state: "Sort and group", brief_row: "Vault", notes: "Sort A to Z, recently changed or used; group by letter (A to Z only), by type or none. Kept on this device.", steps: [...open, { click: "Sort and group" }, { wait: "By type" }] }),
@@ -149,7 +149,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Health",
     state: "Duplicates",
     brief_row: "Vault",
-    notes: "Brief V3: TOOLS // HEALTH // DUPLICATES. The groups, and a group that can merge: Keep which? with the newest chosen, what joins it, one MERGE that asks first (D152).",
+    notes: "Brief V3: TOOLS · HEALTH · DUPLICATES. The groups, and a group that can merge: Keep which? with the newest chosen, what joins it, one MERGE that asks first (D152).",
     steps: [...open, ...go("health"), ...healthPlace("Find duplicates"), { click: starts("Home Wi-Fi and Home router"), within: "main" }, { wait: "Keep which?" }, restFocus()],
   }),
   d({ id: "desktop-vault-organize", built: { area: "item", screen: "organize", kind: "undrawn" }, screen: "Vault", state: "Folder and tags", brief_row: "Vault", notes: "Folder and tags (brief I4's first Form): the folder from its vault's tree, tags as chips, Favorite, SAVE. From a row's menu, as from Details' CHANGE.", steps: [...open, { click: /^More for Bluefin Bank/ }, { click: /Folder and tags/ }, DIALOG] }),
@@ -267,7 +267,7 @@ export const VAULT_STATES: StateDef[] = [
     notes: "Brief H1, Q7: the Needs attention and Expiring lists on Health, under the findings, with their words (CONFLICT, EXPIRES SOON, IN 3 WEEKS).",
     steps: [...open, ...go("security"), { wait: "Needs attention" }, { run: () => document.getElementById("needs-attention")?.scrollIntoView({ block: "start" }) }, { pause: 300 }, restFocus()],
   }),
-  d({ id: "desktop-security-empty", built: { area: "health", screen: "all-clear", kind: "undrawn" }, screen: "Health", state: "Nothing to fix", brief_row: null, notes: "Brief H1: HEALTH // 00, All clear., the hero at 00 and still green (Q9); Protections still show.", setup: only((i) => ["Bluefin Bank", "Home Wi-Fi", "Spare keys and the alarm"].includes(i.title)), answers: (world) => ({ security_report: () => ({ findings: [], dismissed: [], counts: { urgent: 0, important: 0, suggested: 0 }, passwords: world.items.filter((i) => i.fields.pw).length, breach: { enabled: true, source: "Pwned Passwords (k-anonymity range API)", checked_at: Math.floor(Date.now() / 1000) - 600, checked: world.items.filter((i) => i.fields.pw).length, unchecked: 0, message: null }, alerts: { account: true, checked_at: Math.floor(Date.now() / 1000) - 600, message: null }, directory: { source: "2fa.directory", licence: "MIT", date: "2026-10-01", sites: 3412 }, generated_at: Math.floor(Date.now() / 1000) }) }), steps: [...open, ...go("security"), restFocus()] }),
+  d({ id: "desktop-security-empty", built: { area: "health", screen: "all-clear", kind: "undrawn" }, screen: "Health", state: "Nothing to fix", brief_row: null, notes: "Brief H1: HEALTH · 00, All clear., the hero at 00 and still green (Q9); Protections still show.", setup: only((i) => ["Bluefin Bank", "Home Wi-Fi", "Spare keys and the alarm"].includes(i.title)), answers: (world) => ({ security_report: () => ({ findings: [], dismissed: [], counts: { urgent: 0, important: 0, suggested: 0 }, passwords: world.items.filter((i) => i.fields.pw).length, breach: { enabled: true, source: "Pwned Passwords (k-anonymity range API)", checked_at: Math.floor(Date.now() / 1000) - 600, checked: world.items.filter((i) => i.fields.pw).length, unchecked: 0, message: null }, alerts: { account: true, checked_at: Math.floor(Date.now() / 1000) - 600, message: null }, directory: { source: "2fa.directory", licence: "MIT", date: "2026-10-01", sites: 3412 }, generated_at: Math.floor(Date.now() / 1000) }) }), steps: [...open, ...go("security"), restFocus()] }),
   d({ id: "desktop-palette", screen: "Quick-access palette", state: "Open", brief_row: "Quick-access palette", notes: "⌘K / Ctrl+K: recent items first. Not offered on a phone.", widths: NOT_PHONE, steps: [...open, { key: "Control+k" }, DIALOG] }),
   d({
     id: "desktop-palette-search",
@@ -339,7 +339,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Vaults and tags trees",
     state: "Switch vault",
     brief_row: "Vaults and tags trees",
-    notes: "Mobile / 12, extended (brief V2): VAULTS // 03, Switch vault; All vaults with its count, each vault with its count and folder chevron, Tags, New vault; SHARED WITH; Sharing with its mark. Seen as a finger leaves it: no keyboard ring.",
+    notes: "Mobile / 12, extended (brief V2): VAULTS · 03, Switch vault; All vaults with its count, each vault with its count and folder chevron, Tags, New vault; SHARED WITH; Sharing with its mark. Seen as a finger leaves it: no keyboard ring.",
     steps: [...open, ...openSwitcher(), { run: () => (document.activeElement as HTMLElement | null)?.blur() }, { pause: 200 }],
   }),
   d({
@@ -358,7 +358,7 @@ export const VAULT_STATES: StateDef[] = [
     screen: "Vaults and tags trees",
     state: "The sidebar's trees",
     brief_row: "Vaults and tags trees",
-    notes: "VAULTS // 03 with its +, Personal open on Finance (current), Tags open; a folder's ⋯ shown as it is on hover and focus.",
+    notes: "VAULTS · 03 with its +, Personal open on Finance (current), Tags open; a folder's ⋯ shown as it is on hover and focus.",
     steps: [...open, ...go("folder-finance"), besideSidebar([openBranch("Tags"), focusOrgRow("Taxes")])],
   }),
   d({
@@ -428,7 +428,7 @@ export const VAULT_STATES: StateDef[] = [
   d({ id: "desktop-item-tier", built: { area: "item", screen: "tier", kind: "undrawn" }, screen: "Item detail", state: "Risk tier badge", brief_row: "Item detail", notes: "The RiskTierBadge seam: no item carries a tier in the vault model yet, so this one is given one by the fixture.", setup: (w) => {
     w.items.find((i) => i.title === "Cobalt Cloud console")!.tier = "official"
   }, steps: [...open, { click: starts("Cobalt Cloud console"), within: "main" }, { wait: /^Cobalt Cloud console/, role: "heading" }] }),
-  d({ id: "desktop-security-checking", built: { area: "health", screen: "checking", kind: "undrawn" }, screen: "Health", state: "Checking", brief_row: "Security", notes: "Brief H1: the check runs (the report is a day old, or CHECK NOW): HEALTH // CHECKING over the hero, CHECKING on the status line, CHECK NOW busy with its words.", answers: () => ({ security_check: () => forever() }), steps: [...open, ...go("security"), { wait: /checking/i }, restFocus()] }),
+  d({ id: "desktop-security-checking", built: { area: "health", screen: "checking", kind: "undrawn" }, screen: "Health", state: "Checking", brief_row: "Security", notes: "Brief H1: the check runs (the report is a day old, or CHECK NOW): HEALTH · CHECKING over the hero, CHECKING on the status line, CHECK NOW busy with its words.", answers: () => ({ security_check: () => forever() }), steps: [...open, ...go("security"), { wait: /checking/i }, restFocus()] }),
   d({ id: "desktop-security-dismissed", built: { area: "health", screen: "dismissed", kind: "undrawn" }, screen: "Health", state: "Dismissed and snoozed", brief_row: "Security", notes: "Brief H1: DISMISSED opened: each finding says when, or until when, with BRING BACK.", steps: [...open, ...go("security"), { click: /^Dismissed/, role: "button" }, { run: () => document.querySelector('[aria-label="Dismissed and snoozed"]')?.scrollIntoView({ block: "center" }) }, { pause: 300 }, restFocus()] }),
   d({ id: "desktop-security-playbook", built: { area: "health", screen: "weak-password", kind: "drawn" }, screen: "Health", state: "A weak password", brief_row: "Playbook (\"What to do\")", notes: "Mobile / 10, Desktop / 08 (brief H2): the finding beside the lists (pushed on a phone), its Banner, the password with REVEAL, when it changed, where else it is used, WHAT TO DO, one primary and SKIP FOR NOW.", steps: [...open, ...go("security"), ...healthRow("Meadowlark Streaming"), restFocus()] }),
   d({ id: "desktop-security-dismiss-menu", screen: "Health", state: "Skip for now", brief_row: "Security", notes: "Brief H2: SKIP FOR NOW's menu (a sheet on a phone): remind me in a week or a month, or dismiss.", steps: [...open, ...go("security"), ...healthRow("Meadowlark Streaming"), skipForNow()] }),

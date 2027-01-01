@@ -63,7 +63,7 @@ beforeEach(() => localStorage.clear())
 describe("an item by the person's right in it", () => {
   it("fill only: no reveal, no copy, no edit, no menu, no share; the right is said", async () => {
     mount(login("fill-only"))
-    expect(await screen.findByText(/shared with you \/\/ fill only/)).toBeInTheDocument()
+    expect(await screen.findByText(/shared with you · fill only/)).toBeInTheDocument()
     await openDetails()
     expect(screen.getByText("Shared with you")).toBeInTheDocument()
     expect(screen.getByText(/Fill only: Lockdown fills it in the browser/)).toBeInTheDocument()

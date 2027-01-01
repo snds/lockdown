@@ -11,7 +11,7 @@ import { ClosedFrame } from "./closed-frame"
  */
 export function stepFolio([n, of]: [number, number]): string {
   const two = (x: number) => String(x).padStart(2, "0")
-  return `Step ${two(n)} // ${two(of)}`
+  return `Step ${two(n)} · ${two(of)}`
 }
 
 /**

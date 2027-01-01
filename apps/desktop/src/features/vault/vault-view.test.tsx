@@ -99,7 +99,7 @@ describe("the vault list's structure (design review R18)", () => {
     const { container } = mount({ rows: [row("n1", "note", "Passport checklist"), row("n2", "note", "Alarm codes"), row("l1", "login", "Mail"), row("l2", "login", "mail backup")] })
     const m = screen.getByRole("region", { name: "M, 2 items" })
     expect(within(m).getAllByRole("listitem")).toHaveLength(2)
-    expect(within(m).getByRole("heading", { level: 2 })).toHaveTextContent(/M.*02/)
+    expect(within(m).getByRole("heading", { level: 2 })).toHaveTextContent(/M.*2/)
     expect(screen.getByRole("region", { name: "A, 1 item" })).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "P, 1 item" })).toBeInTheDocument()
     // The pane's name is a heading only a screen reader reads (brief 4.0).
@@ -159,7 +159,7 @@ describe("what a row shows (brief V1)", () => {
     expect(screen.getByRole("img", { name: "Favorite" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Copy/ })).not.toBeInTheDocument()
     // The cached report's finding, on a desktop.
-    expect(await screen.findByText("Login // weak")).toBeInTheDocument()
+    expect(await screen.findByText("Login · weak")).toBeInTheDocument()
     // A crown jewel: its title and mark, nothing under it (D113).
     const wallet = screen.getByRole("button", { name: "Cold wallet" })
     expect(wallet).toHaveAccessibleDescription("Crypto wallet")
@@ -171,7 +171,7 @@ describe("what a row shows (brief V1)", () => {
     expect(screen.getByRole("button", { name: "Everyday card" })).toHaveAccessibleDescription("Personal")
     expect(screen.getByRole("button", { name: "Family card" })).toHaveAccessibleDescription("Family")
     // A kind's list has its Section Header with the count and SORT; no search field.
-    expect(screen.getByRole("heading", { level: 2, name: /Cards\s*002/ })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: /Cards\s*2/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sort" })).toBeInTheDocument()
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
   })
@@ -212,12 +212,12 @@ describe("a list that could not load (cross-app decisions §9)", () => {
 describe("the empty states (brief 5.2)", () => {
   it.each<[ListView, string, string, string | null]>([
     // Beside the sidebar, its NEW ITEM is the way in; the Empty State repeats it only where the sidebar's groups don't show.
-    ["all", "Items // 000", "Nothing saved yet.", null],
-    ["favourites", "Favorites // 000", "No favorites yet.", null],
-    ["passkeys", "Passkeys // 000", "No passkeys yet.", null],
-    ["archived", "Archived // 000", "Nothing archived.", null],
-    ["card", "Cards // 000", "No cards yet.", "New card"],
-    ["contacts", "Contacts // 000", "No contacts yet.", null],
+    ["all", "Items · 0", "Nothing saved yet.", null],
+    ["favourites", "Favorites · 0", "No favorites yet.", null],
+    ["passkeys", "Passkeys · 0", "No passkeys yet.", null],
+    ["archived", "Archived · 0", "Nothing archived.", null],
+    ["card", "Cards · 0", "No cards yet.", "New card"],
+    ["contacts", "Contacts · 0", "No contacts yet.", null],
   ])("%s says %s, %s", async (view, overline, title, action) => {
     mount({ view, rows: [] })
     expect(screen.getByText(overline)).toBeInTheDocument()
@@ -245,11 +245,11 @@ describe("the empty states (brief 5.2)", () => {
 
   it("says a scope has nothing filed, and a kind inside a scope names both", () => {
     const { unmount } = mount({ view: "all", rows: [row("a", "login", "Alpha", { vault_id: "v1" })], scope: { vault: "v2" } })
-    expect(screen.getByText("Family // 000")).toBeInTheDocument()
+    expect(screen.getByText("Family · 0")).toBeInTheDocument()
     expect(screen.getByText("Nothing is filed here yet.")).toBeInTheDocument()
     unmount()
     mount({ view: "card", rows: [row("a", "login", "Alpha", { vault_id: "v2" })], scope: { vault: "v2" } })
-    expect(screen.getByText("Family // Cards // 000")).toBeInTheDocument()
+    expect(screen.getByText("Family · Cards · 0")).toBeInTheDocument()
     expect(screen.getByText("No cards in Family.")).toBeInTheDocument()
   })
 

@@ -471,7 +471,7 @@ function FixView({ tabId, onBack, say }: { tabId?: number; onBack: () => void; s
                   size="compact"
                   metaStyle="plain"
                   title={<label htmlFor={`fix-role-${i}`}>{fieldName(f)}</label>}
-                  meta={monoRow(`${f.type} // now ${ROLES.find(([v]) => v === (f.role ?? ""))?.[1].toLowerCase() ?? "an ordinary field"}`)}
+                  meta={monoRow(`${f.type} · now ${ROLES.find(([v]) => v === (f.role ?? ""))?.[1].toLowerCase() ?? "an ordinary field"}`)}
                   // The Select sits under the words, not at the row's end: at
                   // 336 px a trailing one leaves the field's name three lines
                   // and its mono line cut (doc 87 §2).
@@ -548,8 +548,8 @@ function Aliases({ site, say }: { site: Site; say: Say }) {
 
 /** A result's mono line: `kestrel04 // github.com`, or `card // protected`. */
 function resultLine(item: SearchItem): string {
-  if (item.crown_jewel) return `${item.kind} // protected`
-  return [item.username, item.host || item.subtitle].filter(Boolean).join(" // ") || item.kind
+  if (item.crown_jewel) return `${item.kind} · protected`
+  return [item.username, item.host || item.subtitle].filter(Boolean).join(" · ") || item.kind
 }
 
 function Search({ lookalike, say }: { lookalike: string[]; say: Say }) {

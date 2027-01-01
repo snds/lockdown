@@ -50,7 +50,7 @@ describe("Settings → Server (brief T5, doc 82; doc 39 §1.11)", () => {
     // Unicron's radio is a focusable-off span: it says so with aria-disabled, not the disabled attribute.
     expect(screen.getByRole("radio", { name: /studio\.local/ })).toHaveAttribute("aria-disabled", "true")
     expect(screen.getByText(/Needs https/)).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: /Servers found/ })).toHaveTextContent("02")
+    expect(screen.getByRole("heading", { name: /Servers found/ })).toHaveTextContent("2")
     await user.click(ready)
     const sheet = await screen.findByRole("dialog", { name: "Use nas.example:8443?" })
     // Moving the vault asks first: the server's key, focus on Cancel, the yes repeats the verb.

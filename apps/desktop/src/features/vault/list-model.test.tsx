@@ -119,7 +119,7 @@ describe("letter groups and the sort and group menu (brief V1, D780)", () => {
     ])
     expect(groups.find((g) => g.label === "S")!.rows.map((r) => r.title)).toEqual(["spotify", "Steam", "Stripe"])
     // A header's count is written as every count is (decisions §13): `S // 03`.
-    expect(count(groups.find((g) => g.label === "S")!.rows.length)).toBe("003")
+    expect(count(groups.find((g) => g.label === "S")!.rows.length)).toBe("3")
     expect(letterOf("  émile")).toBe("E")
     expect(letterOf("")).toBe("#")
   })
@@ -187,8 +187,8 @@ describe("what a row says (brief V1)", () => {
     // Inside one vault the vault goes without saying.
     expect(rowWords(card, { view: "card", vaults, oneVault: true })).toBe("Card")
     expect(rowWords(login, { view: "all", vaults })).toBe("Passkey + code")
-    expect(rowWords({ ...login, conflict_copy: true, access: "view" }, { view: "all" })).toBe("Passkey + code // conflict // shared")
-    expect(rowWords({ ...card, state: "archived" }, { view: "favourites" })).toBe("Card // archived")
+    expect(rowWords({ ...login, conflict_copy: true, access: "view" }, { view: "all" })).toBe("Passkey + code · conflict · shared")
+    expect(rowWords({ ...card, state: "archived" }, { view: "favourites" })).toBe("Card · archived")
     // A state the view already names is said once.
     expect(rowWords({ ...card, state: "archived" }, { view: "archived" })).toBe("Card")
     expect(rowWords({ ...card, state: "trashed" }, { view: "deleted" })).toBe("Card")
@@ -201,7 +201,7 @@ describe("what a row says (brief V1)", () => {
     expect(words.get("x")).toBe("reused")
     expect(words.has("y")).toBe(false)
     expect(words.has("z")).toBe(false)
-    expect(rowWords(login, { view: "all", findings: words })).toBe("Passkey + code // breached")
+    expect(rowWords(login, { view: "all", findings: words })).toBe("Passkey + code · breached")
     expect(findingWords(null).size).toBe(0)
   })
 })

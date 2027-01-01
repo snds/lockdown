@@ -55,7 +55,7 @@ describe("Settings → Recovery (brief T3)", () => {
     expect(within(checks).getAllByRole("listitem")).toHaveLength(4)
     expect(within(checks).getAllByText("OK")).toHaveLength(3)
     expect(within(checks).getAllByText("Check")).toHaveLength(1)
-    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("04")
+    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("4")
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull()
     expect(malformedLists(container)).toEqual([])
   })
@@ -91,7 +91,7 @@ describe("Settings → Recovery (brief T3)", () => {
     await user.click(yes)
     await waitFor(() => expect(kitCreate).toHaveBeenCalledWith({ replace: true }))
     // Then the kit page, shown once.
-    expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toHaveTextContent("Recovery kit // shown once")
+    expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toHaveTextContent("Recovery kit · shown once")
     expect(onChanged).toHaveBeenCalled()
   })
 

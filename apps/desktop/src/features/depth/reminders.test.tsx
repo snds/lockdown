@@ -44,10 +44,10 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     expect(dueReminders(reminders({ drill: { due: true, kit: "none" } }))).toEqual([])
   })
 
-  it("is a block, not a dialog, and shows one at a time with `// +1`", async () => {
+  it("is a block, not a dialog, and shows one at a time with `· +1`", async () => {
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ drill: { kit_test_pending: true, due: true } })) }))
-    const block = await screen.findByRole("region", { name: /Recovery kit \/\/ not tested/ })
-    expect(block).toHaveTextContent("// +1")
+    const block = await screen.findByRole("region", { name: /Recovery kit · not tested/ })
+    expect(block).toHaveTextContent("· +1")
     expect(block).toHaveTextContent("Test your recovery kit.")
     expect(screen.queryByRole("dialog")).toBeNull()
   })
@@ -58,7 +58,7 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     )
     mount(fakeDepth({ reminders: () => Promise.resolve(kitPending), kitTestSkip }))
     const user = userEvent.setup()
-    const block = await screen.findByRole("region", { name: /Recovery kit \/\/ not tested/ })
+    const block = await screen.findByRole("region", { name: /Recovery kit · not tested/ })
     expect(within(block).getByRole("button", { name: "Test it now" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull()
 
@@ -84,7 +84,7 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     const passwordCheck = vi.fn(() => Promise.resolve(reminders({})))
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ password: { due: true } })), passwordCheck }))
     const user = userEvent.setup()
-    const block = await screen.findByRole("region", { name: /Master password \/\/ 14 days/ })
+    const block = await screen.findByRole("region", { name: /Master password · 14 days/ })
     await user.click(within(block).getByRole("button", { name: "Type it" }))
     const form = await screen.findByRole("dialog", { name: "Your master password, once more" })
     await user.type(within(form).getByLabelText("Master password"), "a long password")
@@ -99,7 +99,7 @@ describe("the reminders, as needs-you rows 7 to 9", () => {
     mount(fakeDepth({ reminders: () => Promise.resolve(reminders({ password: { due: true }, drill: { due: true } })), passwordSnooze, drillSnooze }))
     const user = userEvent.setup()
     await user.click(within(await screen.findByRole("region", { name: /Master password/ })).getByRole("button", { name: "Tomorrow" }))
-    const drill = await screen.findByRole("region", { name: /Recovery drill \/\/ due/ })
+    const drill = await screen.findByRole("region", { name: /Recovery drill · due/ })
     expect(passwordSnooze).toHaveBeenCalledTimes(1)
     expect(within(drill).getByRole("button", { name: "Run drill" })).toBeInTheDocument()
     await user.click(within(drill).getByRole("button", { name: "Next week" }))
@@ -143,7 +143,7 @@ describe("the drill's part of Recovery (brief T3)", () => {
     expect(kit).toHaveTextContent("Your kit passed its last test 45 days ago.")
     expect(kit).toHaveTextContent("OK")
     expect(crown).toHaveTextContent("Check")
-    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("02")
+    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("2")
   })
 
   it("asks how often for the master password with three chips, and saves a pick at once", async () => {

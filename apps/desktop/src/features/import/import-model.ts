@@ -61,7 +61,7 @@ export function nothingReason(p: ImportPreview): string | null {
 
 /** The wizard's place in its steps, for the overline: `Import // Step 01 // 03` (brief T7). */
 export function stepOverline(step: 1 | 2 | 3): string {
-  return `Import // Step ${String(step).padStart(2, "0")} // 03`
+  return `Import · Step ${String(step).padStart(2, "0")} · 03`
 }
 
 /** The report, in one sentence. */
@@ -83,5 +83,5 @@ export function madeAtWords(secs: number): string {
 
 /** A restore's overline: `Restore // 2026.11.13 09:00`, or `Restore` when the backup's time isn't known. */
 export function restoreOverline(madeAt?: number | null): string {
-  return madeAt ? `Restore // ${madeAtWords(madeAt)}` : "Restore"
+  return madeAt ? `Restore · ${madeAtWords(madeAt)}` : "Restore"
 }

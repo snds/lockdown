@@ -38,7 +38,7 @@ export function Frame({ children, end }: { children: ReactNode; end?: ReactNode 
 export function webVaultLine(server: string): ReactNode {
   return (
     <>
-      Web vault // <span>{new URL(server).host}</span>
+      Web vault · <span>{new URL(server).host}</span>
     </>
   )
 }

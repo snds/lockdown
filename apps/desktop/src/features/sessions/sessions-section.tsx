@@ -136,7 +136,7 @@ function Sessions({ list, onNotice, end: live }: { list: SessionList; onNotice: 
               size={rowSize}
               label={sessionDevice(s)}
               badge={s.current ? <Badge>This device</Badge> : undefined}
-              description={[clientWords(s.client), s.address ? `from ${s.address}` : null, `signed in ${fullDate(s.created_at)}`].filter(Boolean).join(" // ")}
+              description={[clientWords(s.client), s.address ? `from ${s.address}` : null, `signed in ${fullDate(s.created_at)}`].filter(Boolean).join(" · ")}
               action={
                 s.current ? undefined : (
                   <FieldRowAction

@@ -43,7 +43,7 @@ function mount(client: PasskeyClient, { route = { route: "password", method: "pa
 }
 
 /** The needs-you block, once the poll found the request. */
-const block = () => screen.findByText("Sign-in request // 01:50 left", { exact: false })
+const block = () => screen.findByText("Sign-in request · 01:50 left", { exact: false })
 
 afterEach(() => {
   act(() => {

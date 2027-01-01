@@ -74,7 +74,7 @@ export function OpenedPanel({ opened, onNotice, canKeep = true }: OpenedPanelPro
 
   return (
     <section aria-label={`Opened: ${title}`} className="flex flex-col gap-6">
-      {paneHeading("Opened // shared with you", title)}
+      {paneHeading("Opened · shared with you", title)}
       <div role="list" aria-label={`What ${title} holds`} className="flex w-full flex-col">
         {opened.values.map((v, index) => (
           <div role="listitem" key={index}>

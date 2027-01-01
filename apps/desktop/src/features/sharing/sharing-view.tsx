@@ -43,7 +43,7 @@ interface SharingViewProps {
 
 /** The page head's overline (brief S1): `SHARING // 03 PEOPLE // 02 SHARED VAULTS`. */
 function overlineOf(o: SharingOverview, sharedVaults: number): string {
-  return `Sharing // ${count(o.contacts.length)} ${o.contacts.length === 1 ? "person" : "people"} // ${count(sharedVaults)} shared ${sharedVaults === 1 ? "vault" : "vaults"}`
+  return `Sharing · ${count(o.contacts.length)} ${o.contacts.length === 1 ? "person" : "people"} · ${count(sharedVaults)} shared ${sharedVaults === 1 ? "vault" : "vaults"}`
 }
 
 /**

@@ -31,7 +31,7 @@ export function dismissedLine(f: Finding): string {
 export function FindingRow({ finding: f, selected = false, onOpen, onRestore, busy = false }: FindingRowProps) {
   const title = f.item_title ?? f.title
   const host = hostOf(f.site)
-  const meta = f.dismissed ? [host, dismissedLine(f)].filter(Boolean).join(" // ") : host || undefined
+  const meta = f.dismissed ? [host, dismissedLine(f)].filter(Boolean).join(" · ") : host || undefined
   return (
     <ListRow
       layout="inline"

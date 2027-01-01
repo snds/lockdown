@@ -58,7 +58,7 @@ describe("the import wizard", () => {
     const onImported = mount(fakeClient({ importFormats: formats, importPreview, importCommit, importCancel: () => Promise.resolve() }), null, vi.fn(), onFindDuplicates)
     const user = userEvent.setup()
     // Step 1 of 3, and CHECK FILE waits for a file with its reason (#37).
-    expect(await screen.findByText("Import // Step 01 // 03")).toBeInTheDocument()
+    expect(await screen.findByText("Import · Step 01 · 03")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Check file" })).toHaveAccessibleDescription("Choose the file first.")
     // The format's own how-to shows once it is picked.
     await user.selectOptions(await screen.findByLabelText("Where is it from?"), "lastpass")
@@ -69,10 +69,10 @@ describe("the import wizard", () => {
     const region = await screen.findByRole("region", { name: "What the file holds" })
     // The core's summary is the step's title; one row per kind, the largest first.
     expect(screen.getByRole("dialog", { name: "5 items ready to bring in." })).toBeInTheDocument()
-    expect(screen.getByText("Import // Step 02 // 03")).toBeInTheDocument()
+    expect(screen.getByText("Import · Step 02 · 03")).toBeInTheDocument()
     const kinds = within(region).getAllByRole("listitem")
     expect(kinds[0]).toHaveTextContent("Login")
-    expect(within(kinds[0]!).getByLabelText("3 items")).toHaveTextContent("03")
+    expect(within(kinds[0]!).getByLabelText("3 items")).toHaveTextContent("3")
     expect(region).toHaveTextContent("1 item will be kept as a crown jewel")
     expect(screen.getByRole("region", { name: "What can't come along" })).toHaveTextContent("linked field")
     const sent = importPreview.mock.calls[0]![0]
@@ -84,7 +84,7 @@ describe("the import wizard", () => {
     await user.click(screen.getByRole("button", { name: "Bring in 5 items" }))
     await waitFor(() => expect(importCommit).toHaveBeenCalledWith(7))
     expect(await screen.findByRole("status")).toHaveTextContent("5 items brought in.")
-    expect(screen.getByText("Import // Step 03 // 03")).toBeInTheDocument()
+    expect(screen.getByText("Import · Step 03 · 03")).toBeInTheDocument()
     expect(onImported).toHaveBeenCalled()
     // The last step offers the duplicates review in Health.
     await user.click(screen.getByRole("button", { name: "Find duplicates" }))
@@ -125,7 +125,7 @@ describe("the import wizard", () => {
     expect(await screen.findByText("5 items in this file: 1 new, 1 changed since the backup was made, 3 already here as they are.")).toBeInTheDocument()
     expect(backupRestorePreview).toHaveBeenCalledWith("lockdown-backup-20261018-000000.lockdown", undefined)
     expect(screen.getByRole("button", { name: "Bring in 2 items" })).toBeEnabled()
-    expect(screen.getByText("Restore // 2026.11.13 09:00")).toBeInTheDocument()
+    expect(screen.getByText("Restore · 2026.11.13 09:00")).toBeInTheDocument()
   })
 
   it("nothing new: BRING IN stays off with its reason under it (#37)", async () => {
@@ -146,7 +146,7 @@ describe("the import wizard", () => {
     const user = userEvent.setup()
     await pickFile(user)
     expect(await screen.findByRole("alert")).toHaveTextContent("This isn't a file Lockdown can read.")
-    expect(screen.getByText("Import // Step 01 // 03")).toBeInTheDocument()
+    expect(screen.getByText("Import · Step 01 · 03")).toBeInTheDocument()
   })
 
   it("the first run gives no FIND DUPLICATES: there is nowhere to go yet", async () => {
@@ -169,7 +169,7 @@ describe("the import wording", () => {
     expect(confirmWords({ ...preview, new: 0, updated: 0 })).toBe("Bring in")
     expect(nothingReason({ ...preview, new: 0, updated: 0 })).toBe("Nothing to bring in")
     expect(nothingReason(preview)).toBeNull()
-    expect(stepOverline(2)).toBe("Import // Step 02 // 03")
+    expect(stepOverline(2)).toBe("Import · Step 02 · 03")
     expect(restoreOverline(null)).toBe("Restore")
     expect(doneLine({ imported: 0, updated: 2, unchanged: 1, notes: [] })).toBe("2 items updated from the backup, 1 item already here.")
   })

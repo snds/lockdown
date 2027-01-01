@@ -31,32 +31,31 @@ body {
    the host element keeps its shadow (content/host.ts). */
 body.frame { overflow: hidden; height: 100vh; border: var(--stroke-rule) solid var(--text-label); border-radius: var(--radius); }
 
-/* --- buttons: the label role of unicron's Button, mono caps -------------- */
+/* --- buttons: the label role of unicron's Button, sentence case, round ---- */
 button {
   position: relative;
-  font-family: var(--type-overline-family);
-  font-weight: var(--type-overline-weight);
-  font-size: var(--type-overline-size);
-  letter-spacing: var(--type-overline-tracking);
+  font-family: var(--type-ui-emphasis-family);
+  font-weight: var(--type-ui-emphasis-weight);
+  font-size: var(--type-ui-emphasis-size);
+  letter-spacing: var(--type-ui-emphasis-tracking);
   line-height: 1;
-  text-transform: uppercase;
   color: var(--text-body);
   background: transparent;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 9999px;
   padding: 0 12px;
   min-height: 32px;
   white-space: nowrap;
   cursor: pointer;
 }
-/* The focus ring: a 2 px ink outline, 2 px clear of the control. */
+/* The focus ring: a 2 px outline in the accent, 2 px clear of the control. */
 button:focus-visible { outline: var(--stroke-emphasis) solid var(--ring); outline-offset: var(--stroke-emphasis); }
 button:hover { background: var(--state-hover); }
 button:active { background: var(--state-pressed); }
 button.primary { background: var(--primary-fill); color: var(--primary-on-fill); }
 button.primary:hover, button.primary:active { background: color-mix(in oklab, var(--primary-fill) 90%, var(--text-body)); }
-/* Secondary: transparent, a 1 px ink edge drawn inside the box. */
-button.secondary { box-shadow: inset 0 0 0 var(--stroke-rule) var(--text-body); }
+/* Secondary: transparent, a 1 px field edge drawn inside the box. */
+button.secondary { box-shadow: inset 0 0 0 var(--stroke-rule) var(--line-field); }
 /* A text button: no box until the pointer is on it, and a little shorter, so
    it fits under a row of boxed buttons in the 150 px frames. */
 button.link { min-height: 28px; }
@@ -83,7 +82,7 @@ button[data-arming]::after {
   button[data-arming]::after { animation: none; transform: none; }
 }
 
-/* --- the header: 32 px, the mark, LOCKDOWN, the host, close -------------- */
+/* --- the header: 32 px, the mark, Lockdown, the host, close -------------- */
 .head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 12px; border-bottom: var(--stroke-rule) solid var(--line-rule); }
 .mark {
   display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px;
@@ -92,11 +91,11 @@ button[data-arming]::after {
 }
 .brand {
   margin: 0; flex: none;
-  font-family: var(--type-brand-wordmark-family); font-weight: var(--type-brand-wordmark-weight);
-  font-size: var(--type-brand-wordmark-size); letter-spacing: var(--type-brand-wordmark-tracking);
-  line-height: 1; text-transform: uppercase; color: var(--text-body);
+  font-family: var(--type-control-strong-family); font-weight: var(--type-control-strong-weight);
+  font-size: var(--type-control-strong-size); letter-spacing: var(--type-control-strong-tracking);
+  line-height: 1; color: var(--text-body);
 }
-/* The host in mono: the subdomains give way from the left (an ellipsis at the
+/* The host in the meta role: the subdomains give way from the left (an ellipsis at the
    start) and the registrable domain stays whole (Lockdown 26). The start runs
    right to left only so its ellipsis sits on the left; its text is an
    isolated left-to-right run, so the labels keep their order. */
@@ -122,17 +121,17 @@ button[data-arming]::after {
 /* A stop: the sentence on the critical soft fill, in critical ink. */
 .msg.stop { background: var(--critical-soft); color: var(--critical-text); border-radius: var(--radius); padding: 8px 12px; }
 .stop-word { font-weight: 600; }
-/* A mono line under the words: a username, the passkey's account. */
+/* A quiet line under the words: a username, the passkey's account. */
 .sub {
   font-family: var(--type-meta-family); font-weight: var(--type-meta-weight);
   font-size: var(--type-meta-size); letter-spacing: var(--type-meta-tracking); color: var(--text-label);
 }
 .sub.block { display: block; margin-top: 4px; }
-/* The pairing code, in the code display role. */
+/* The pairing code: the large count role, in mono so 1, l and I differ. */
 .msg.code {
   margin: 4px 12px;
-  font-family: var(--type-code-display-family); font-weight: var(--type-code-display-weight);
-  font-size: var(--type-code-display-size); letter-spacing: var(--type-code-display-tracking); line-height: 1.2;
+  font-family: var(--font-mono); font-weight: var(--type-number-count-weight);
+  font-size: var(--type-number-count-size); letter-spacing: var(--type-number-count-tracking); line-height: 1.2;
 }
 /* Buttons side by side; a long text button wraps to its own line. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; padding: 0 12px 6px; }
@@ -141,7 +140,7 @@ button[data-arming]::after {
 .list { overflow-y: auto; max-height: calc(100vh - 34px); }
 .item {
   display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 2px;
-  width: 100%; height: 48px; padding: 0 12px; text-align: left; text-transform: none; letter-spacing: 0;
+  width: 100%; height: 48px; padding: 0 12px; text-align: left; letter-spacing: 0;
   border-radius: 0; border-bottom: var(--stroke-rule) solid var(--line-rule);
 }
 .item::after { left: 12px; right: 12px; }
@@ -153,11 +152,11 @@ button[data-arming]::after {
   font-size: var(--type-ui-emphasis-size); letter-spacing: var(--type-ui-emphasis-tracking); line-height: 20px; color: var(--text-body);
 }
 .title-text { overflow: hidden; text-overflow: ellipsis; }
-/* One mono caps word after the title: PASSKEY, RELATED SITE, SAME SITE. */
+/* One quiet word after the title: Passkey, Related site, Same site. */
 .badge {
   flex: none;
-  font-family: var(--type-overline-family); font-weight: var(--type-overline-weight);
-  font-size: var(--type-overline-size); letter-spacing: var(--type-overline-tracking); text-transform: uppercase; color: var(--text-label);
+  font-family: var(--type-meta-family); font-weight: var(--type-meta-weight);
+  font-size: var(--type-meta-size); letter-spacing: var(--type-meta-tracking); color: var(--text-label);
 }
 .item .sub { line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "Use another device or security key", under the list. */

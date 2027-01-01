@@ -60,7 +60,7 @@ describe("the kit page as a viewer (brief T3)", () => {
     expect(dialog.getAttribute("data-size-asked") ?? dialog.getAttribute("data-size")).toBe("viewer")
     // It opens at its top, not on a control far down the page (brief 4.0).
     await waitFor(() => expect(dialog).toHaveFocus())
-    expect(dialog).toHaveTextContent("Recovery kit // shown once")
+    expect(dialog).toHaveTextContent("Recovery kit · shown once")
     expect(dialog).toHaveTextContent("Shown once and never kept. Print it, save it as a file or write it down.")
     // Black on white in both themes, and the page as written goes to the paper whole.
     const paper = within(dialog).getByRole("article", { name: "Your recovery kit page" })

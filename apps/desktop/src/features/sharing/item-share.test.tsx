@@ -89,13 +89,13 @@ describe("sharing an item", () => {
     expect(notices).toEqual(["Shared Router with bob@example.com"])
   })
 
-  it("someone not compared yet reads // not compared in the With select", async () => {
+  it("someone not compared yet reads · not compared in the With select", async () => {
     const unverified = { ...overview.contacts[0]!, verified: false }
     mount(login(), fakeSharing({ overview: () => Promise.resolve({ ...overview, contacts: [unverified] }) }))
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await user.click(await screen.findByRole("button", { name: "Share" }))
     await user.click(await screen.findByRole("menuitem", { name: "With someone…" }))
-    expect(await screen.findByRole("option", { name: "bob@example.com // not compared" })).toBeInTheDocument()
+    expect(await screen.findByRole("option", { name: "bob@example.com · not compared" })).toBeInTheDocument()
   })
 
   it("nobody pinned: an Empty State with OPEN PEOPLE, and no Share", async () => {

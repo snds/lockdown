@@ -296,8 +296,8 @@ function GeneratedLine({ recipe, custom, site, words }: { recipe: ReturnType<typ
   const rules = preview.site ? (preview.site.source === "saved" ? " This login's own rules apply." : ` ${preview.site.host}'s published rules apply.`) : ""
   return (
     <>
-      {preview.words} // {STRENGTH_WORDS[preview.strength].toUpperCase()}
-      {custom ? " // your options" : ""}
+      {preview.words} · {STRENGTH_WORDS[preview.strength]}
+      {custom ? " · your options" : ""}
       {rules}
     </>
   )

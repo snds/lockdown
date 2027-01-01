@@ -71,7 +71,7 @@ export function SecondFactorPage({ link, id, credentials }: KeyPageProps) {
   if (lookup)
     return (
       <RequestGone
-        overline="Security key // sign-in"
+        overline="Security key · sign-in"
         words={lookup}
         onTryAgain={() => {
           setLookup(null)
@@ -82,7 +82,7 @@ export function SecondFactorPage({ link, id, credentials }: KeyPageProps) {
   if (state === "done")
     return (
       <Frame>
-        <ClosedHeading overline="Security key // sign-in" title="Done." focusTitle />
+        <ClosedHeading overline="Security key · sign-in" title="Done." focusTitle />
         <p role="status" className="type-body text-text-secondary">
           Go back to the Lockdown app; it carries on by itself. You can close this tab.
         </p>
@@ -90,7 +90,7 @@ export function SecondFactorPage({ link, id, credentials }: KeyPageProps) {
     )
   return (
     <Frame>
-      <ClosedHeading overline="Security key // sign-in" title="Confirm a new sign-in.">
+      <ClosedHeading overline="Security key · sign-in" title="Confirm a new sign-in.">
         {request ? `${request.device_label} is signing in to your account and asks for your security key. Use it only if that's you, right now.` : null}
       </ClosedHeading>
       {request === null ? (
@@ -159,7 +159,7 @@ export function SecurityKeyPage({ link, id, credentials }: KeyPageProps) {
   if (lookup)
     return (
       <RequestGone
-        overline="Security key // add"
+        overline="Security key · add"
         words={lookup}
         onTryAgain={() => {
           setLookup(null)
@@ -170,7 +170,7 @@ export function SecurityKeyPage({ link, id, credentials }: KeyPageProps) {
   if (state === "done")
     return (
       <Frame>
-        <ClosedHeading overline="Security key // add" title="Added." focusTitle />
+        <ClosedHeading overline="Security key · add" title="Added." focusTitle />
         <p role="status" className="type-body text-text-secondary">
           A new device now asks for this key after your password. You can close this tab.
         </p>
@@ -178,7 +178,7 @@ export function SecurityKeyPage({ link, id, credentials }: KeyPageProps) {
     )
   return (
     <Frame>
-      <ClosedHeading overline="Security key // add" title="Add a security key.">
+      <ClosedHeading overline="Security key · add" title="Add a security key.">
         {request ? `For ${request.user_name}. Keep a second key somewhere safe: with every key lost, only the server's operator can clear them.` : null}
       </ClosedHeading>
       {request === null ? (

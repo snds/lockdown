@@ -53,7 +53,7 @@ export function ShowFieldLargeType({ itemId, fieldId, title }: { itemId: string;
 
 /** The title over a code in large type: what it is, and for a timed code the seconds it has left. */
 export function codeLargeTitle(named: string, now: number, expiresAt: number | null): string {
-  return expiresAt === null ? `Code · ${named}` : `Code · ${named} // ${countdown(expiresAt - now)} left`
+  return expiresAt === null ? `Code · ${named}` : `Code · ${named} · ${countdown(expiresAt - now)} left`
 }
 
 interface CodeLargeTypeProps {

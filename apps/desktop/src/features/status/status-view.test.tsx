@@ -72,7 +72,7 @@ describe("the Status screen (brief T4, doc 82)", () => {
     expect(screen.queryByText(status.device_id)).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole("button", { name: /Details/ }))
     expect(screen.getByText(status.device_id)).toBeInTheDocument()
-    expect(screen.getByText(`3 // ${"ab".repeat(32)}`)).toBeInTheDocument()
+    expect(screen.getByText(`3 · ${"ab".repeat(32)}`)).toBeInTheDocument()
   })
 
   it("shows the audit's words when a sync is refused, and keeps the verified log", async () => {

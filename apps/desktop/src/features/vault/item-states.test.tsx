@@ -55,7 +55,7 @@ describe("a conflict on the open item (brief I8, X3 row 5)", () => {
     await waitFor(() => expect(blocks()).toHaveLength(1))
     const block = blocks()[0] as HTMLElement
     expect(block.getAttribute("data-needs-you-row")).toBe("5")
-    expect(block).toHaveTextContent("Conflict // 2 copies")
+    expect(block).toHaveTextContent("Conflict · 2 copies")
     expect(block).toHaveTextContent("Two devices changed this item at the same time.")
     expect(block).toHaveTextContent(/The other copy: edited 2026\.11\.0[23]/)
     // Not twice: the notice slot draws no second yellow shape and no warning Banner for it.
@@ -85,8 +85,8 @@ describe("a conflict on the open item (brief I8, X3 row 5)", () => {
       const waiting = await screen.findByRole("region", { name: "Waiting on you" })
       expect(blocks()).toHaveLength(1)
       expect((blocks()[0] as HTMLElement).getAttribute("data-needs-you-row")).toBe("1")
-      expect(blocks()[0]).toHaveTextContent("// +1")
-      expect(within(waiting).getByText("Conflict // 2 copies")).toBeInTheDocument()
+      expect(blocks()[0]).toHaveTextContent("· +1")
+      expect(within(waiting).getByText("Conflict · 2 copies")).toBeInTheDocument()
       expect(within(waiting).getByRole("button", { name: "Keep this copy" })).toBeInTheDocument()
       expect(within(waiting).getByRole("button", { name: "Keep other copy" })).toBeInTheDocument()
     } finally {

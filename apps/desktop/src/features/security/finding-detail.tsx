@@ -109,12 +109,12 @@ export function FindingDetail({ finding: f, playbook, place, busy, onDismiss, on
   )
   const inTopBar = useDetailTopBar(more)
 
-  const overline = frame.phone && place ? `Health // fix ${place.at} of ${place.of}` : `Health // ${KIND_NAMES[f.kind]}`
+  const overline = frame.phone && place ? `Health · fix ${place.at} of ${place.of}` : `Health · ${KIND_NAMES[f.kind]}`
   return (
     <article aria-labelledby="finding-title" className="flex flex-col gap-6 pb-12">
       <header className="flex flex-col gap-1">
         <p className="type-overline text-muted-foreground">{overline}</p>
-        <h2 id="finding-title" className={`min-w-0 break-words text-foreground ${frame.phone ? "type-display-compact" : "type-display"}`}>
+        <h2 id="finding-title" className={`min-w-0 break-words text-foreground ${frame.phone ? "type-large-title" : "type-title"}`}>
           {title}
         </h2>
         {host && <p className="type-meta text-muted-foreground">{host}</p>}

@@ -150,7 +150,7 @@ export function WifiCard({ itemId, ssid, hasPassword }: WifiCardProps) {
         onOpenChange={(o) => !o && close()}
         size="viewer"
         height="full"
-        overline="Wi-Fi // Guest card"
+        overline="Wi-Fi · Guest card"
         title={`Join ${ssid}`}
         initialFocus={done}
         footer={
@@ -180,7 +180,7 @@ export function WifiCard({ itemId, ssid, hasPassword }: WifiCardProps) {
         {rows && printed !== null && (
           // The paper, drawn only while it prints: black on white, alone (app-extension.css [data-print-card]).
           <div data-print-card hidden className="print:block">
-            <p className="type-display-compact">Wi-Fi: {ssid}</p>
+            <p className="type-lead">Wi-Fi: {ssid}</p>
             {printed && <DigitGroups value={printed} size="lg" label="Password" />}
             <QrCode modules={rows} label={guestCodeLabel(ssid)} />
             <p className="type-body">Scan with a phone camera to join.</p>

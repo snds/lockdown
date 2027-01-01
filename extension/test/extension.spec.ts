@@ -411,7 +411,7 @@ test("the popup's quick access forgives a typo and shows a code, never its set-u
 // Review R16 and brief B1: every result is one compact row, the title, one
 // mono line under it and one action at the trailing edge, which never wraps
 // under the words however long they run; reading text is 13 px or more, and
-// the only smaller text is the overline (the mono line is one).
+// nothing is under 12.
 test("every popup result has one row anatomy with its action trailing, at 13 px or more", async () => {
   await desktop.ask(
     "login http://long.test someone.with.a.long.address@example.com long-pass-6 A login whose title runs well past the width of the popup",
@@ -442,11 +442,8 @@ test("every popup result has one row anatomy with its action trailing, at 13 px 
   // It shows the username as it is stored, letter for letter, in the case it was saved in.
   const shown = await row.locator('[data-slot="list-row-meta"]').evaluate((el) => (el as HTMLElement).innerText);
   expect(shown.startsWith("someone.with.a.long.address@example.com")).toBe(true);
-  // Every word the popup reads as text is 13 px or more. The one smaller
-  // size is unicron's label role, its overline (Geist Mono, capitals,
-  // 11 px): from unicron 1.0 a button's label and a field's label are set
-  // in it, as a badge always was (docs/plan/62-unicron-1-0.md §6). So a
-  // word under 13 px must be in that role, and nothing is under 11 px.
+  // Reading text is 13 px or more. Unicron 2 sets its two quiet roles, meta
+  // and caption, at 12, so nothing is under that.
   // The screen-reader-only heading is not drawn.
   await p.getByRole("searchbox").fill("local");
   await expect(results.getByRole("listitem").first()).toBeVisible();
@@ -455,16 +452,15 @@ test("every popup result has one row anatomy with its action trailing, at 13 px 
       .filter((el) => !el.closest('[aria-hidden="true"], .sr-only') && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent!.trim()))
       .map((el) => {
         const css = getComputedStyle(el);
-        return { text: el.textContent!.trim(), px: parseFloat(css.fontSize), label: css.textTransform === "uppercase" && /Geist Mono/.test(css.fontFamily) };
+        return { text: el.textContent!.trim(), px: parseFloat(css.fontSize) };
       }),
   );
   // At least one result's title, its line and its action's label.
   expect(words.length).toBeGreaterThanOrEqual(3);
-  expect(words.filter((w) => w.px < 11)).toEqual([]);
-  expect(words.filter((w) => w.px < 13 && !w.label)).toEqual([]);
+  expect(words.filter((w) => w.px < 12)).toEqual([]);
   // A result's title is reading text, never a label; the line under it is
   // mono, at 13 px, and drawn as written: a username is the person's own
-  // words, never put in capitals (brief B1, `kestrel04 // github.com`).
+  // words, never put in capitals (brief B1, `kestrel04 · github.com`).
   const reading = await results.evaluate((list) =>
     Array.from(list.querySelectorAll('[data-slot="list-row-title"]')).map((el) => parseFloat(getComputedStyle(el).fontSize)),
   );
