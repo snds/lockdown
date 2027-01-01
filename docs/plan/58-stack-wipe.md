@@ -178,7 +178,8 @@ cargo test -p lockdown-vault --lib nothing_on_the_secret_stack -- --nocapture
 - **WASI scrubs, best effort.** The compiler decides where frames go, so the scrub covers the closure's frames only if they lie within 64 or 256 KiB below the caller. On WASI the engine's own stack, with return addresses and most locals, can't be reached at all. The web vault's keys live under its export-key seal (doc 17), and its device keys are the identity crate's `FileKeystore`, above.
 - **Signal handlers** that run while a thread is on a block use the block, and are wiped with it.
 - **Settings' page count rises** by the blocks' pages: 12, or 268 once a deep call has run. The words are unchanged (D669).
-- **Unchanged from doc 53 §6:** pending OPAQUE logins (`LoginServerState`, plain bytes in `AppState::pending`), the core-pattern pipe handler, low lock limits (D607), `Revealed`, the extension's JSON frame, and Argon2id's working memory.
+- **Pending OPAQUE logins** (`LoginServerState`) were plain bytes here; closed since by SEA-222 (doc 53 §6).
+- **Unchanged from doc 53 §6:** the core-pattern pipe handler, low lock limits (D607), `Revealed`, the extension's JSON frame, and Argon2id's working memory.
 
 ## 7. The wipe-off switch (fix chosen)
 

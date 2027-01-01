@@ -227,12 +227,17 @@ pub struct PendingLogin {
     pub account: Option<Account>,
     /// The OPAQUE server state.
     pub state: LoginServerState,
-    /// When it started; dropped after [`PENDING_TTL`].
+    /// When it started; dropped after [`PENDING_TTL`], by the next login or
+    /// by the sweep ([`SWEEP_EVERY`]).
     pub started: Instant,
 }
 
 /// How long the server waits for the second round trip of a login.
 pub const PENDING_TTL: Duration = Duration::from_secs(120);
+
+/// How often a serving server drops sign-ins nobody finished, so one left
+/// on a quiet server goes on time and not at the next sign-in.
+pub const SWEEP_EVERY: Duration = Duration::from_secs(30);
 
 /// The most logins kept between round trips.
 pub const PENDING_MAX: usize = 10_000;
@@ -321,6 +326,17 @@ impl AppState {
             ServerKeys::generate()?,
             config,
         ))
+    }
+
+    /// Drops the sign-ins nobody finished in time: logins between their
+    /// round trips (as of `at`) and those waiting for a key or an email.
+    /// Their secrets are wiped as they drop.
+    pub fn sweep(&self, at: Instant) {
+        self.pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|_, p| at.duration_since(p.started) < PENDING_TTL);
+        self.relays.second_factor.sweep(self.now());
     }
 
     /// The time now, by this state's clock.
@@ -527,6 +543,21 @@ pub fn app(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
+/// Runs `serving` to its end, sweeping unfinished sign-ins beside it.
+async fn with_sweep<T>(state: Arc<AppState>, serving: impl Future<Output = T>) -> T {
+    let sweep = async {
+        let mut tick = tokio::time::interval(SWEEP_EVERY);
+        loop {
+            tick.tick().await;
+            state.sweep(Instant::now());
+        }
+    };
+    tokio::select! {
+        done = serving => done,
+        () = sweep => unreachable!("the sweep never ends"),
+    }
+}
+
 /// Serves `app(state)` on `listener` until `shutdown` resolves.
 pub async fn serve(
     listener: tokio::net::TcpListener,
@@ -538,12 +569,12 @@ pub async fn serve(
         shutdown.await;
         live.shut_down();
     };
-    axum::serve(
+    let serving = axum::serve(
         listener,
-        app(state).into_make_service_with_connect_info::<SocketAddr>(),
+        app(state.clone()).into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown)
-    .await
+    .with_graceful_shutdown(shutdown);
+    with_sweep(state, serving.into_future()).await
 }
 
 /// TLS for [`serve_tls`]: the configuration and where the handshake
@@ -566,7 +597,7 @@ pub async fn serve_tls(
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
     let state_live = state.live.clone();
-    let mut router = app(state);
+    let mut router = app(state.clone());
     if tls.hsts_max_age > 0 {
         let value = tls::hsts_value(tls.hsts_max_age);
         router = router.layer(axum::middleware::from_fn(move |req, next| {
@@ -579,12 +610,12 @@ pub async fn serve_tls(
         shutdown.await;
         live.shut_down();
     };
-    axum::serve(
+    let serving = axum::serve(
         axum::serve::ListenerExt::tap_io(listener, |_| {}),
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown)
-    .await
+    .with_graceful_shutdown(shutdown);
+    with_sweep(state, serving.into_future()).await
 }
 
 /// A server running on its own thread, for tests and tools that drive it
@@ -696,5 +727,94 @@ fn run_on_thread(state: Arc<AppState>, tls: Option<TlsServing>) -> std::io::Resu
         Err(_) => Err(std::io::Error::other(
             "the server thread stopped before it listened",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lockdown_crypto::auth::LoginClient;
+
+    fn waiting(state: &AppState, started: Instant) -> Id {
+        let (_, request) = LoginClient::start("a long password").unwrap();
+        let (_, server_state) = state
+            .opaque
+            .login_response(b"me@example.com", None, &request)
+            .unwrap();
+        let id = Id::new();
+        state.pending.lock().unwrap().insert(
+            id,
+            PendingLogin {
+                login: "me@example.com".into(),
+                account: None,
+                state: server_state,
+                started,
+            },
+        );
+        id
+    }
+
+    #[test]
+    fn a_sweep_drops_only_the_logins_nobody_finished_in_time() {
+        let state = AppState::in_memory(Config::default()).unwrap();
+        let now = Instant::now();
+        let old = waiting(&state, now);
+        let fresh = waiting(&state, now + Duration::from_secs(1));
+        state.sweep(now + PENDING_TTL - Duration::from_secs(1));
+        assert_eq!(state.pending.lock().unwrap().len(), 2);
+        state.sweep(now + PENDING_TTL);
+        let left = state.pending.lock().unwrap();
+        assert!(!left.contains_key(&old) && left.contains_key(&fresh));
+    }
+
+    #[test]
+    fn a_quiet_server_sweeps_by_itself() {
+        // Nobody else signs in here, so only the server's own sweep can
+        // drop it. The first one runs as the server starts.
+        let state = Arc::new(AppState::in_memory(Config::default()).unwrap());
+        let Some(long_ago) = Instant::now().checked_sub(PENDING_TTL) else {
+            return; // a clock that started less than two minutes ago
+        };
+        waiting(&state, long_ago);
+        let server = run_on_thread(state.clone(), None).unwrap();
+        let until = Instant::now() + Duration::from_secs(10);
+        while !state.pending.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "never swept");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(server);
+    }
+
+    #[test]
+    fn a_flood_of_logins_locks_few_pages_and_gives_them_back() {
+        // The most the server keeps ([`PENDING_MAX`]), each in a login's
+        // own block. A refused lock is counted and the login still works.
+        let bytes = [7u8; 128];
+        let before = lockdown_crypto::locked::report();
+        let flood: Vec<PendingLogin> = (0..PENDING_MAX)
+            .map(|i| PendingLogin {
+                login: format!("someone-{i}@example.com"),
+                account: None,
+                state: LoginServerState::from_bytes(&bytes),
+                started: Instant::now(),
+            })
+            .collect();
+        let during = lockdown_crypto::locked::report();
+        println!(
+            "{PENDING_MAX} waiting logins: {} pages of {} bytes locked, {} locks refused",
+            during.pages_locked.saturating_sub(before.pages_locked),
+            during.page_size,
+            during.refused - before.refused,
+        );
+        assert!(flood.iter().all(|p| p.state.to_bytes() == bytes));
+        assert!(during.pages_locked > before.pages_locked || during.refused > before.refused);
+        drop(flood);
+        // Other tests lock pages beside this one, so "given back" allows
+        // for theirs.
+        let after = lockdown_crypto::locked::report();
+        assert!(
+            after.pages_locked < during.pages_locked || during.refused > before.refused,
+            "{after:?}"
+        );
     }
 }
