@@ -11,8 +11,8 @@
 # - A push to `main` (every merge) builds the "main" channel
 #   (docs/plan/60-auto-update.md): the same builds as a dry run, then the
 #   `main-channel` job signs the update bundles' manifest and replaces the
-#   assets of the one GitHub pre-release `main-build`, which the desktop app
-#   follows. Only that job may write, and only on a push to `main` with the
+#   assets of the GitHub pre-release `main-build`, which desktop apps from
+#   before the shared feed (below) follow. Only that job may write, and only on a push to `main` with the
 #   updater's signing key present; a pull request never publishes.
 # - The same push also publishes the server image (docs/plan/61-server-updates.md):
 #   `server-image` pushes the `server` job's reproducible OCI archive, digest
@@ -25,8 +25,9 @@
 #   copies the signed update files to `lockdown-main`, and `server-feed`
 #   names the pushed image in `lockdown-server-main`. Both need the secret
 #   RELEASES_TOKEN and are skipped with a notice without it. `main-build`
-#   on this repository is still published first, and never removed: it is
-#   what installed apps and running servers read.
+#   on this repository is still published first, and never removed: copies
+#   installed before the move read it, servers read it beside their own
+#   feed, and it is the page people download from by hand.
 # - Every build but a tag's carries the version `<x.y.z>-main.<commit time,
 #   UTC, YYYYMMDDHHMMSS>`, stamped into every manifest that has one
 #   (packaging/update/stamp-version.py); a tag keeps its plain version.
@@ -822,8 +823,8 @@ jobs:
   # reproducible build's) to ghcr.io/<owner>/lockdown-server, tagged with
   # the main-channel version and the rolling `main`, and its build
   # provenance is attested to the registry. A running server reads the
-  # same version from main-build's latest.json and says when a newer one
-  # is out; nothing here reaches a running server. Its own concurrency
+  # same version from its feed (`server-feed` below) and from main-build's
+  # latest.json, and says when a newer one is out; nothing here reaches a running server. Its own concurrency
   # group keeps two runs from moving `main` at once.
   server-image:
     name: server image · ghcr.io (main channel)
@@ -889,8 +890,8 @@ jobs:
   # of snds/releases, in the shape every server's feed has (app, version,
   # commit, pubDate, images). Last, so it never names an image that isn't in
   # the registry; packaging/update/write-server-manifest.py never takes it
-  # backwards. No running server reads it yet: servers still read
-  # `server_image` in main-build's latest.json, which stays (the bridge).
+  # backwards. Servers read it beside `server_image` in main-build's
+  # latest.json, which stays (the bridge), and go by the newer build.
   # It needs the secret RELEASES_TOKEN; without it the job says so and
   # passes. The token is in no other step of this job, and this job can
   # write nothing in this repository or the registry.
@@ -1178,7 +1179,7 @@ jobs:
         if: env.HAVE_KEY == 'true'
         run: |
           repo="$GITHUB_REPOSITORY"
-          notes="The newest build of main ($VERSION, $GITHUB_SHA). Lockdown's desktop app updates itself from here. Not a release: tagged releases are drafts Sean publishes by hand."
+          notes="The newest build of main ($VERSION, $GITHUB_SHA). The page to download Lockdown from by hand. Copies installed before 2027 also update themselves from here. Not a release: tagged releases are drafts Sean publishes by hand."
           if gh release view main-build --repo "$repo" > /dev/null 2>&1; then
             gh api -X PATCH "repos/$repo/git/refs/tags/main-build" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release edit main-build --repo "$repo" --prerelease --latest=false --title "Lockdown main ($VERSION)" --notes "$notes"

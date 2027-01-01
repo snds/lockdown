@@ -355,7 +355,7 @@ mod plugin_tests {
 
     fn manifest(version: &str, signature: &str) -> serde_json::Value {
         let entry = serde_json::json!({
-            "url": "https://github.com/snds/lockdown/releases/download/main-build/Lockdown.app.tar.gz",
+            "url": "https://github.com/snds/releases/releases/download/lockdown-main/Lockdown.app.tar.gz",
             "signature": signature,
         });
         serde_json::json!({

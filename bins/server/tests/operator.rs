@@ -625,7 +625,7 @@ async fn signed_in_router(state: AppState) -> (Router, String) {
 
 #[tokio::test]
 async fn the_admin_page_checks_for_updates_and_shows_the_command_for_a_newer_build() {
-    use lockdown_server::updates::{FEED, UPDATE_COMMAND, Updates};
+    use lockdown_server::updates::{BRIDGE, FEED, UPDATE_COMMAND, Updates};
     let source = Arc::new(Manifest(
         r#"{"version":"0.1.0-main.20261109120000","platforms":{}}"#,
         Mutex::default(),
@@ -668,7 +668,7 @@ async fn the_admin_page_checks_for_updates_and_shows_the_command_for_a_newer_bui
     assert_eq!(s, StatusCode::UNAUTHORIZED);
     assert!(source.1.lock().unwrap().is_empty());
 
-    // Check for updates: one read of the main channel's manifest.
+    // Check for updates: one read of each manifest.
     page(
         &router,
         "POST",
@@ -679,7 +679,7 @@ async fn the_admin_page_checks_for_updates_and_shows_the_command_for_a_newer_bui
     .await;
     assert_eq!(
         *source.1.lock().unwrap(),
-        vec![FEED.main_endpoint.to_string()]
+        vec![FEED.main_endpoint.to_string(), BRIDGE.to_string()]
     );
     let (_, _, html) = page(&router, "GET", "/admin", Some(&cookie), "").await;
     assert!(html.contains("Version 0.1.0-main.20261109120000 is out."));
