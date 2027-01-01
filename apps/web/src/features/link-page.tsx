@@ -229,7 +229,7 @@ function OpenedLink({ view, rpc, clipboard }: { view: OpenedView; rpc: Link; cli
   }
   return (
     <Frame>
-      <ClosedHeading overline="Shared link // opened" title={view.title || "Shared with you"} />
+      <ClosedHeading overline="Shared link · opened" title={view.title || "Shared with you"} />
       <Banner tone="info" size="compact" title="Keep what you need now. The link may not open again." body="Nothing here is saved in this browser." />
       <ul className="flex flex-col gap-4" aria-label="What the link holds">
         {view.values.map((v, i) => (
@@ -299,7 +299,7 @@ function RequestPage({ link, rpc }: { link: string; rpc: Link }) {
   if (sent) {
     return (
       <Frame>
-        <ClosedHeading overline="Request link // sent" title="Sent." focusTitle>
+        <ClosedHeading overline="Request link · sent" title="Sent." focusTitle>
           Only the person who asked can open it. The link takes no more answers.
         </ClosedHeading>
       </Frame>

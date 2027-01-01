@@ -57,7 +57,7 @@ export const SCREENS_STATES: StateDef[] = [
     setup: (w) => {
       w.lock = { ...w.lock, reason: "idle" }
     },
-    steps: [{ wait: /^Locked \/\/ Idle 10:00/ }],
+    steps: [{ wait: /^Locked · Idle 10:00/ }],
   }),
   d({
     id: "desktop-unlock-error",
@@ -370,7 +370,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Join from another device",
     state: "Code or QR",
     brief_row: "Join from another device",
-    notes: "Brief F3: Approve from another device, Step 01 // 03: the server discovery chose, the code from the other device with its hint, Join (D246).",
+    notes: "Brief F3: Approve from another device, Step 01 · 03: the server discovery chose, the code from the other device with its hint, Join (D246).",
     built: { area: "join", screen: "device-code", kind: "undrawn" },
     setup: fresh,
     steps: [{ click: "I already use Lockdown" }, { wait: /nas\.rivera\.example/ }, { click: /^Approve from another device/ }, { wait: "Code from the other device" }, { pause: 400 }],
@@ -391,7 +391,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Join from another device",
     state: "Compare six digits",
     brief_row: "Join from another device",
-    notes: "Brief F3: Step 02 // 03, the core's words and the six digits to compare with the other device, Cancel.",
+    notes: "Brief F3: Step 02 · 03, the core's words and the six digits to compare with the other device, Cancel.",
     built: { area: "join", screen: "compare", kind: "undrawn" },
     setup: fresh,
     answers: () => ({ join_poll: () => ({ state: "compare", sas: "418 902", server: PERSON.server, secret_key: "sent", words: "Check the other device shows the same six digits." }) }),
@@ -409,7 +409,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Join from another device",
     state: "Approved: finish",
     brief_row: "Join from another device",
-    notes: "Brief F3: Step 03 // 03, approved on the other device: Login name, the master password, Finish.",
+    notes: "Brief F3: Step 03 · 03, approved on the other device: Login name, the master password, Finish.",
     built: { area: "join", screen: "finish", kind: "undrawn" },
     setup: fresh,
     steps: [
@@ -551,7 +551,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Settings → Recovery",
     state: "The kit page, shown once",
     brief_row: "Kit page (D69)",
-    notes: "Brief T3: after REPLACE KIT and the master password, the kit page as a viewer (960; the whole window on a phone): RECOVERY KIT // SHOWN ONCE, the core's note, the Secret Key and the recovery code in large type on paper (black on white in both themes), \"The page as text\" shut, PRINT and SAVE AS PDF… secondary, I HAVE IT primary.",
+    notes: "Brief T3: after REPLACE KIT and the master password, the kit page as a viewer (960; the whole window on a phone): RECOVERY KIT · SHOWN ONCE, the core's note, the Secret Key and the recovery code in large type on paper (black on white in both themes), \"The page as text\" shut, PRINT and SAVE AS PDF… secondary, I HAVE IT primary.",
     built: { area: "settings-recovery", screen: "once-page", kind: "undrawn" },
     setup: onMac,
     answers: settingsAnswers,
@@ -669,7 +669,7 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Import / export",
     state: "Import: choose",
     brief_row: "Import / export",
-    notes: "Brief T7 step 1: IMPORT // STEP 01 // 03, \"Where is it from?\" (Let Lockdown tell from the file), the chosen file as a FileChip, CHOOSE ANOTHER FILE…, the plain-text caption, CANCEL and CHECK FILE. A 640 dialog; full screen on a phone.",
+    notes: "Brief T7 step 1: IMPORT · STEP 01 · 03, \"Where is it from?\" (Let Lockdown tell from the file), the chosen file as a FileChip, CHOOSE ANOTHER FILE…, the plain-text caption, CANCEL and CHECK FILE. A 640 dialog; full screen on a phone.",
     built: { area: "settings-import", screen: "choose", kind: "undrawn" },
     setup: onMac,
     steps: [...settingsAt("settings-import-export"), { click: /^Import…/ }, DIALOG, ...pickImportFile, { pause: 300 }],
@@ -729,10 +729,10 @@ export const SCREENS_STATES: StateDef[] = [
     screen: "Settings → Backups",
     state: "Restore from a backup",
     brief_row: "Settings → Backups",
-    notes: "Brief T7: RESTORE… on a file in the folder opens the import Form at its preview, with the overline RESTORE // the backup's time.",
+    notes: "Brief T7: RESTORE… on a file in the folder opens the import Form at its preview, with the overline RESTORE · the backup's time.",
     built: { area: "settings-import", screen: "restore", kind: "undrawn" },
     setup: onMac,
-    steps: [...settingsAt("settings-backups"), { click: /^Restore…/ }, DIALOG, { wait: /Restore \/\// }, { wait: "What the file holds" }, { pause: 300 }],
+    steps: [...settingsAt("settings-backups"), { click: /^Restore…/ }, DIALOG, { wait: /Restore ·/ }, { wait: "What the file holds" }, { pause: 300 }],
   }),
   d({
     id: "desktop-settings-backups-off",
@@ -952,7 +952,7 @@ export const SCREENS_STATES: StateDef[] = [
   }),
 
   // --- the web vault -----------------------------------------------------------------
-  w({ id: "web-sign-in", screen: "Sign in", state: "Password and Secret Key", brief_row: "Sign in", notes: "Brief W1: the focus frame, WEB VAULT // the host, \"Sign in.\", the three tabs; login name, master password, Secret Key, Sign in.", built: { area: "sign-in", screen: "password", kind: "undrawn" }, setup: signedOut, steps: [{ wait: "Login name" }] }),
+  w({ id: "web-sign-in", screen: "Sign in", state: "Password and Secret Key", brief_row: "Sign in", notes: "Brief W1: the focus frame, WEB VAULT · the host, \"Sign in.\", the three tabs; login name, master password, Secret Key, Sign in.", built: { area: "sign-in", screen: "password", kind: "undrawn" }, setup: signedOut, steps: [{ wait: "Login name" }] }),
   w({ id: "web-sign-in-device", screen: "Sign in", state: "With a device", brief_row: "Sign in", notes: "Join with a code or QR from a signed-in device (today's JoinWithDevice; screens-3 restyles it).", setup: signedOut, steps: [{ click: "With a device", role: "tab" }, { pause: 300 }] }),
   w({ id: "web-sign-in-new", screen: "Sign in", state: "No account yet?", brief_row: "Sign in", notes: "The web vault never creates accounts (D176): two paragraphs, no button.", built: { area: "sign-in", screen: "no-account", kind: "undrawn" }, setup: signedOut, steps: [{ click: "No account yet?", role: "tab" }, { pause: 300 }] }),
   w({

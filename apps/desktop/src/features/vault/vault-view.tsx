@@ -146,32 +146,32 @@ function emptyWords(view: ListView, scopeName: string | null, trashDays: number 
   const single = kind === "identity/contact" ? "contact" : kind ? inSentence(kindWord(kind)) : ""
   if (view === "deleted")
     return {
-      overline: `${scopeName ? `${scopeName} // ` : ""}Recently deleted // ${count(0)}`,
+      overline: `${scopeName ? `${scopeName} · ` : ""}Recently deleted · ${count(0)}`,
       title: "Nothing here.",
       body: trashDays === null ? "Each vault keeps deleted items for its own time." : `Deleted items stay here for ${trashDays} days, then go for good.`,
     }
-  if (scopeName && view === "all") return { overline: `${scopeName} // ${count(0)}`, title: "Nothing here.", body: "Nothing is filed here yet.", create: { label: "New item", template: "menu" } }
-  if (scopeName && kind) return { overline: `${scopeName} // ${name} // ${count(0)}`, title: `No ${inSentence(name)} in ${scopeName}.`, create: { label: `New ${single}`, template: kind } }
-  if (scopeName) return { overline: `${scopeName} // ${name} // ${count(0)}`, title: "Nothing here." }
+  if (scopeName && view === "all") return { overline: `${scopeName} · ${count(0)}`, title: "Nothing here.", body: "Nothing is filed here yet.", create: { label: "New item", template: "menu" } }
+  if (scopeName && kind) return { overline: `${scopeName} · ${name} · ${count(0)}`, title: `No ${inSentence(name)} in ${scopeName}.`, create: { label: `New ${single}`, template: kind } }
+  if (scopeName) return { overline: `${scopeName} · ${name} · ${count(0)}`, title: "Nothing here." }
   switch (view) {
     case "all":
-      return { overline: `Items // ${count(0)}`, title: "Nothing saved yet.", body: "Save a login from your browser, or add one here.", create: { label: "New item", template: "menu" } }
+      return { overline: `Items · ${count(0)}`, title: "Nothing saved yet.", body: "Save a login from your browser, or add one here.", create: { label: "New item", template: "menu" } }
     case "favourites":
-      return { overline: `Favorites // ${count(0)}`, title: "No favorites yet.", body: "Star an item to keep it here." }
+      return { overline: `Favorites · ${count(0)}`, title: "No favorites yet.", body: "Star an item to keep it here." }
     case "passkeys":
-      return { overline: `Passkeys // ${count(0)}`, title: "No passkeys yet.", body: "Save one with Lockdown when a site offers it in your browser." }
+      return { overline: `Passkeys · ${count(0)}`, title: "No passkeys yet.", body: "Save one with Lockdown when a site offers it in your browser." }
     case "codes":
-      return { overline: `Codes // ${count(0)}`, title: "No codes yet.", body: "Add one from the set-up link a site gives you." }
+      return { overline: `Codes · ${count(0)}`, title: "No codes yet.", body: "Add one from the set-up link a site gives you." }
     case "contacts":
-      return { overline: `Contacts // ${count(0)}`, title: "No contacts yet.", body: "Contacts are never used to fill a form.", create: { label: "New contact", template: "identity/contact" } }
+      return { overline: `Contacts · ${count(0)}`, title: "No contacts yet.", body: "Contacts are never used to fill a form.", create: { label: "New contact", template: "identity/contact" } }
     case "archived":
-      return { overline: `Archived // ${count(0)}`, title: "Nothing archived.", body: "Archive an item to keep it without it getting in your way." }
+      return { overline: `Archived · ${count(0)}`, title: "Nothing archived.", body: "Archive an item to keep it without it getting in your way." }
     case "expiring":
-      return { overline: `Expiring // ${count(0)}`, title: "Nothing expiring.", body: "Items with an expiry date within 30 days show here." }
+      return { overline: `Expiring · ${count(0)}`, title: "Nothing expiring.", body: "Items with an expiry date within 30 days show here." }
     case "attention":
-      return { overline: `Needs attention // ${count(0)}`, title: "Nothing needs you.", body: "Conflict copies, expiring items and codes that protect this account itself show here." }
+      return { overline: `Needs attention · ${count(0)}`, title: "Nothing needs you.", body: "Conflict copies, expiring items and codes that protect this account itself show here." }
     default:
-      return { overline: `${name} // ${count(0)}`, title: `No ${inSentence(name)} yet.`, body: "Add one and it shows here.", create: kind ? { label: `New ${single}`, template: kind } : undefined }
+      return { overline: `${name} · ${count(0)}`, title: `No ${inSentence(name)} yet.`, body: "Add one and it shows here.", create: kind ? { label: `New ${single}`, template: kind } : undefined }
   }
 }
 
@@ -519,7 +519,7 @@ export function VaultView({ view, rows, error, onChanged, onNotice, selected, on
       )}
       {!rows && error && (
         <AppFrameInset>
-          <EmptyState tone="critical" overline="Items // Not loaded" title="Couldn't load your items." body={error} actionLabel="Try again" onAction={onChanged} />
+          <EmptyState tone="critical" overline="Items · Not loaded" title="Couldn't load your items." body={error} actionLabel="Try again" onAction={onChanged} />
         </AppFrameInset>
       )}
       {!rows && !error && (

@@ -26,7 +26,7 @@ function fromFields(fields: FieldView[]): { rp: string; user: string }[] {
 }
 
 /** The row's value, as Mobile / 02 draws it: who made it, then when ("Lockdown // 2026.10.02"). */
-const madeWords = (p: PasskeyView) => (p.created ? `${p.provider} // ${fullDate(p.created)}` : p.provider)
+const madeWords = (p: PasskeyView) => (p.created ? `${p.provider} · ${fullDate(p.created)}` : p.provider)
 
 /** "With your vault" when it syncs (BS), otherwise "This device only" (brief I3; no device names, W9). */
 const syncWords = (p: PasskeyView) => (p.backed_up ? "With your vault" : "This device only")
@@ -171,7 +171,7 @@ export function PasskeysBlock({
             {open.aaguid && <FieldRow label="Provider ID">{open.aaguid}</FieldRow>}
             <FieldRow label="Syncs">{syncWords(open)}</FieldRow>
             {open.created && <FieldRow label="Made">{fullDate(open.created)}</FieldRow>}
-            <FieldRow label="Last used">{open.last_used ? `${fullDate(open.last_used)} // on this computer` : "Never on this computer"}</FieldRow>
+            <FieldRow label="Last used">{open.last_used ? `${fullDate(open.last_used)} · on this computer` : "Never on this computer"}</FieldRow>
             <FieldRow label="Algorithm">{open.algorithm}</FieldRow>
             {canEdit && (
               <div className="pt-4">

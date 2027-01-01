@@ -51,11 +51,11 @@ export function shareableVaults(vaults: VaultView[]): VaultView[] {
 /** A vault's mono line, in today's words: "Only you // 231 items", "Yours // shared with 3 people", "alice's // 3 people". */
 function vaultLine(v: VaultView): string {
   const s = v.sharing
-  const household = s?.kind === "family" ? " // household" : ""
-  if (!s) return `Only you // ${countName(v.items, "item")}`
+  const household = s?.kind === "family" ? " · household" : ""
+  if (!s) return `Only you · ${countName(v.items, "item")}`
   const people = countName(s.people, "person", "people")
-  if (s.owned) return `Yours // shared with ${people}${household}`
-  return `${s.owner ?? "Someone"}'s // ${people}${household}`
+  if (s.owned) return `Yours · shared with ${people}${household}`
+  return `${s.owner ?? "Someone"}'s · ${people}${household}`
 }
 
 interface VaultsTabProps {
@@ -134,7 +134,7 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
                 role="listitem"
                 size="compact"
                 title={titleOf(s.item_id)}
-                meta={`With ${s.login} // ${RIGHT_WORD[s.right].toLowerCase()} // since ${fullDate(s.created_at)}`}
+                meta={`With ${s.login} · ${RIGHT_WORD[s.right].toLowerCase()} · since ${fullDate(s.created_at)}`}
                 action={
                   <Button type="button" size="sm" variant="ghost" disabled={!online} disabledReason={!online ? OFFLINE_REASON : undefined} onClick={() => setStopping(s)}>
                     Stop sharing
@@ -149,7 +149,7 @@ export function VaultsTab({ overview, vaults, rows, selected, onSelect, onOpenIt
                 role="listitem"
                 size="compact"
                 title={titleOf(r.item_id)}
-                meta={`From ${r.from} // ${RIGHT_WORD[r.right].toLowerCase()}`}
+                meta={`From ${r.from} · ${RIGHT_WORD[r.right].toLowerCase()}`}
                 action={
                   <Button type="button" size="sm" variant="ghost" onClick={() => onOpenItem(r.item_id)}>
                     Open
@@ -215,7 +215,7 @@ function NewHousehold({ open, onClose, onMade }: { open: boolean; onClose: () =>
         }
       }}
       size="question"
-      overline="Sharing // vaults"
+      overline="Sharing · vaults"
       title="New household"
       footer={
         <>
@@ -309,7 +309,7 @@ export function VaultMembers({ vault, contacts, online, onChanged, onNotice, onO
   const candidates = contacts.filter((c) => !members.some((m) => m.account_id === c.account_id))
   const others = members.filter((m) => !m.you).length
   const shared = view?.shared ?? false
-  const overline = shared ? `Vault // shared // ${countName(members.length, "person", "people")}` : "Vault // only you"
+  const overline = shared ? `Vault · shared · ${countName(members.length, "person", "people")}` : "Vault · only you"
   const held = view?.held ?? null
   const manages = view !== null && !held && !view.blocked && (!view.shared || view.can_manage)
   const reason = !online ? OFFLINE_REASON : undefined
@@ -440,7 +440,7 @@ export function VaultMembers({ vault, contacts, online, onChanged, onNotice, onO
         open={changing !== null}
         onOpenChange={(o) => !o && setChanging(null)}
         size="question"
-        overline={`${vault.name} // ${changing?.login ?? ""}`}
+        overline={`${vault.name} · ${changing?.login ?? ""}`}
         title={`What can ${changing?.login ?? ""} do?`}
         footer={
           <Button type="button" variant="ghost" onClick={() => setChanging(null)}>
@@ -468,7 +468,7 @@ export function VaultMembers({ vault, contacts, online, onChanged, onNotice, onO
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
-        overline={`${vault.name} // ${count(others)} ${others === 1 ? "other" : "others"}`}
+        overline={`${vault.name} · ${count(others)} ${others === 1 ? "other" : "others"}`}
         title={`Remove ${removing?.login ?? ""}?`}
         description={`"${vault.name}" moves to a new key now and everyone else gets it. What they already saw, they may have kept.`}
         confirmLabel="Remove and change key"

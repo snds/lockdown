@@ -1,11 +1,11 @@
 import { registerIcons } from "@unicron/ui"
 
 /*
- * Two of IBM Carbon's drawings Lockdown uses that left unicron's curated set
- * in 1.1 (decision Unicron 98: 47 extras were cut so every app stops paying
- * for icons it never draws). Registered here, as unicron's
- * docs/08-migrating-to-1.1.md says, with the exact markup 1.0 drew, so
- * nothing looks different. Carbon's icons are Apache-2.0 (NOTICE).
+ * Two drawings Lockdown uses that Unicron's curated set doesn't hold, from
+ * the same family as the rest: Material Symbols Rounded, weight 400
+ * (@material-symbols/svg-400 0.51.0, Apache-2.0, see NOTICE), scaled from
+ * Material's 960 grid onto the Icon component's 32 as Unicron's own build
+ * does. The names keep their Carbon spelling, as Unicron's do.
  *
  *   star--filled   a favorite, as a mark and as the pressed star
  *   data-backup    Settings → Backups
@@ -14,9 +14,9 @@ import { registerIcons } from "@unicron/ui"
  * design/capture/src/app-main.tsx) before the first render.
  */
 registerIcons({
-  "star--filled": '<path d="M16,2l-4.55,9.22L1.28,12.69l7.36,7.18L6.9,30,16,25.22,25.1,30,23.36,19.87l7.36-7.17L20.55,11.22Z"/>',
+  "star--filled": '<g transform="matrix(.0333333 0 0 .0333333 0 32)"><path d="M480-269 294-157q-8 5-17 4.5t-16-5.5q-7-5-10.5-13t-1.5-18l49-212-164-143q-8-7-9.5-15.5t.5-16.5q2-8 9-13.5t17-6.5l217-19 84-200q4-9 12-13.5t16-4.5q8 0 16 4.5t12 13.5l84 200 217 19q10 1 17 6.5t9 13.5q2 8 .5 16.5T826-544L662-401l49 212q2 10-1.5 18T699-158q-7 5-16 5.5t-17-4.5L480-269Z"/></g>',
   "data-backup":
-    '<circle cx="7" cy="7" r="1"/><circle cx="7" cy="15" r="1"/><circle cx="7" cy="23" r="1"/><path d="M12,26H4V20h8V18H4V12H22V4a2,2,0,0,0-2-2H4A2,2,0,0,0,2,4V26a2,2,0,0,0,2,2h8ZM4,4H20v6H4Z"/><path d="M28,17v2.4131A6.996,6.996,0,1,0,22,30V28a5,5,0,1,1,4.5762-7H24v2h6V17Z"/>',
+    '<g transform="matrix(.0333333 0 0 .0333333 0 32)"><path d="M480-120q-143 0-245.5-95.5T121-451q-1-12 7.5-21t21.38-9q12.12 0 20.62 8.5Q179-464 181-451q11 115 96 193t203 78q125.36 0 212.68-87.32Q780-354.64 780-480q0-125.36-87.32-212.68Q605.36-780 480-780q-69 0-129 30.5T246-667h74q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H172q-12.75 0-21.37-8.63Q142-624.25 142-637v-148q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v76q53-62 125.22-96.5Q399.43-840 480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm-.04-285Q449-405 427-427.04q-22-22.05-22-53Q405-511 427.04-533q22.05-22 53-22Q511-555 533-532.96q22 22.05 22 53Q555-449 532.96-427q-22.05 22-53 22Z"/></g>',
 })
 
 declare module "@unicron/ui" {

@@ -18,10 +18,9 @@ export function shortId(id: string): string {
 
 /**
  * A count in an overline, a chip, a badge or a mark, as every list writes
- * one (the cross-app settlement, Unicron 13): three digits (`012`), a comma
- * from 1,000 (`1,204`), through unicron 1.1's own formatter so the app and
- * its parts never disagree. `cap` is a mark at an icon's corner: two digits,
- * stopping at `99+`. A count inside a sentence is a plain number (`countName`).
+ * one: a plain number (`7`, `146`), a comma from 1,000 (`1,204`), through
+ * Unicron's own formatter so the app and its parts never disagree. `cap` is
+ * a mark at an icon's corner, stopping at `99+`.
  */
 export function count(n: number, { cap = false }: { cap?: boolean } = {}): string {
   return formatNavCount(Math.max(0, Math.floor(n)), { cap })
@@ -32,11 +31,11 @@ export function countName(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`
 }
 
-/** A countdown (cross-app decisions §13): `NN S` under a minute, `MM:SS` from one. Never below zero. */
+/** A countdown, as Unicron's parts write one: `8s` under a minute, `4:12` from one. Never below zero. */
 export function countdown(secs: number): string {
   const left = Math.max(0, Math.ceil(secs))
-  if (left < 60) return `${String(left).padStart(2, "0")} S`
-  return `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`
+  if (left < 60) return `${left}s`
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
 }
 
 const two = (n: number) => String(n).padStart(2, "0")

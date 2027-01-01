@@ -106,7 +106,10 @@ function wrongIcon(i: IconMeasure): string | null {
 }
 
 async function measure(page: Page): Promise<{ fontFaces: StateReport["fontFaces"]; icons: IconMeasure[] }> {
-  return page.evaluate(async () => {
+  return page.evaluate(async (families) => {
+    // A screen asks only for the faces it draws (code is the one thing in Geist Mono), so ask for both here:
+    // the check is that each file ships with the page and loads in this engine.
+    await Promise.all(families.map((family) => document.fonts.load(`16px "${family}"`).catch(() => [])))
     await document.fonts.ready
     const fontFaces: Array<{ family: string; status: string }> = []
     document.fonts.forEach((f) => fontFaces.push({ family: f.family.replace(/["']/g, ""), status: f.status }))
@@ -135,7 +138,7 @@ async function measure(page: Page): Promise<{ fontFaces: StateReport["fontFaces"
       })
     }
     return { fontFaces, icons }
-  })
+  }, TEXT_FACES)
 }
 
 /** The open page under print media: whether the app behind it is gone and the page shown, and how it would look on paper. */
@@ -192,7 +195,7 @@ async function runEngine(name: string, site: string): Promise<{ engine: string; 
       await page.screenshot({ path: path.join(dir, screenshot), animations: "disabled" })
       states.push({ state, ready, fontFaces: m.fontFaces, facesLoaded, icons: m.icons, wrong, print, screenshot, errors })
       if (!ready) failures.push(`${state}: the state did not report ready`)
-      // Every screen sets words in Geist and labels in Geist Mono; the faces ship as files with the page (no CDN, no data: URL).
+      // Words are set in Geist and codes in Geist Mono; the faces ship as files with the page (no CDN, no data: URL).
       for (const family of TEXT_FACES) if (!facesLoaded.includes(family)) failures.push(`${state}: the ${family} font did not load`)
       if (wrong.length) {
         const sample = wrong.slice(0, 4).map((i) => `${i.name}: ${i.why}`)

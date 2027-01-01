@@ -7,8 +7,8 @@ describe("a code in large type (Lockdown 28)", () => {
   afterEach(() => vi.useRealTimers())
 
   it("counts down the live code's seconds in its title", () => {
-    expect(codeLargeTitle("Northwind · sam", 100, 112)).toBe("Code · Northwind · sam // 12 S left")
-    expect(codeLargeTitle("Northwind · sam", 100, 190)).toBe("Code · Northwind · sam // 01:30 left")
+    expect(codeLargeTitle("Northwind · sam", 100, 112)).toBe("Code · Northwind · sam · 12s left")
+    expect(codeLargeTitle("Northwind · sam", 100, 190)).toBe("Code · Northwind · sam · 1:30 left")
     // A counter-based code has no clock.
     expect(codeLargeTitle("Bank", 100, null)).toBe("Code · Bank")
   })

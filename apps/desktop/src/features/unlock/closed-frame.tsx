@@ -48,7 +48,7 @@ export function ClosedHeading({ overline, title, children, focusTitle = false }:
   return (
     <div className="flex flex-col gap-4">
       {overline ? <p className="type-overline text-text-label">{overline}</p> : null}
-      <h1 ref={heading} tabIndex={-1} className="type-display-compact text-text-body outline-none">
+      <h1 ref={heading} tabIndex={-1} className="type-lead text-text-body outline-none">
         {title}
       </h1>
       {children ? <p className="type-body text-text-secondary">{children}</p> : null}
@@ -75,5 +75,5 @@ export function lockedLine(reason: LockReason | null | undefined, idleSecs: numb
   const why = reason ? REASON_WORDS[reason] : null
   if (why) parts.push(reason === "idle" && idleSecs ? `${why} ${countdown(idleSecs)}` : why)
   if (name) parts.push(name)
-  return parts.join(" // ")
+  return parts.join(" · ")
 }

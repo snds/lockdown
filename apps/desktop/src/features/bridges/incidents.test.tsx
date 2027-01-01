@@ -78,7 +78,7 @@ describe("Something happened?", () => {
     expect(within(flows).getByText("Start")).toBeInTheDocument()
     await user.click(within(flows).getByRole("button", { name: "A site I use was breached" }))
     const dialog = await screen.findByRole("article", { name: "A site I use was breached" })
-    expect(within(dialog).getByText("Something happened // 0 of 2 done")).toBeInTheDocument()
+    expect(within(dialog).getByText("Something happened · 0 of 2 done")).toBeInTheDocument()
     // The first open step carries NEXT.
     expect(within(dialog).getByText("Next")).toBeInTheDocument()
     const first = within(dialog).getByRole("checkbox", { name: "Done: Change the password on that site" })

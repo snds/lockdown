@@ -292,7 +292,7 @@ function renderMenu(data: MenuData) {
   if (data.suggest) {
     const s = data.suggest
     list.push(
-      row("Use a strong password", s.site ? `Follows ${s.site.host}'s rules` : `Made by Lockdown // ${Math.round(s.bits)} bits, ${s.strength}`, (e) => {
+      row("Use a strong password", s.site ? `Follows ${s.site.host}'s rules` : `Made by Lockdown · ${Math.round(s.bits)} bits, ${s.strength}`, (e) => {
         if (deliberate(e)) void suggestPick(data)
       }),
     )
@@ -302,22 +302,22 @@ function renderMenu(data: MenuData) {
     list.push(
       row(p.title, p.user_name || p.user_display_name, (e) => {
         if (deliberate(e)) void pick(data, p.item_id, "passkey", p.credential_id, false)
-      }, "passkey"),
+      }, "Passkey"),
     )
   }
   if (what === "login" || what === "code") {
     for (const c of data.logins as LoginCandidate[]) {
-      const sub = c.crown_jewel ? "PROTECTED" : what === "code" ? `One-time code // ${c.username}` : c.username || c.saved || ""
+      const sub = c.crown_jewel ? "Protected" : what === "code" ? `One-time code · ${c.username}` : c.username || c.saved || ""
       list.push(
         row(c.title, sub, (e) => {
           if (deliberate(e)) void pick(data, c.item_id, what, what === "code" ? c.code_field : null, false)
-        }, c.decision === "exact" ? undefined : c.decision === "equivalent" ? "related site" : "same site"),
+        }, c.decision === "exact" ? undefined : c.decision === "equivalent" ? "Related site" : "Same site"),
       )
     }
   } else {
     for (const w of data.wallet as WalletEntry[]) {
       list.push(
-        row(w.title, w.crown_jewel ? "PROTECTED" : w.subtitle, (e) => {
+        row(w.title, w.crown_jewel ? "Protected" : w.subtitle, (e) => {
           if (deliberate(e)) void pick(data, w.item_id, what, null, false)
         }),
       )
@@ -537,7 +537,7 @@ function renderSheet(d: SheetData) {
   const rows = d.options.map((o) =>
     row(o.title, o.user_name || o.user_display_name, (e) => {
       if (deliberate(e)) void sheetPick(d, o, false)
-    }, "passkey"),
+    }, "Passkey"),
   )
   root.append(lead, choices(`Passkeys for ${d.rp_id}`, rows, [anotherDevice()]))
   size(true)

@@ -195,7 +195,7 @@ describe("Search (brief X4)", () => {
     const family = section(/^Family, 2 results/)
     expect(titles(personal)).toEqual(["GitHub", "GitLab"])
     expect(titles(family)).toEqual(["Git seed", "Gitea at home"])
-    expect(within(personal).getByRole("heading", { name: /Personal/ })).toHaveTextContent(/02/)
+    expect(within(personal).getByRole("heading", { name: /Personal/ })).toHaveTextContent(/2/)
     // Archived items stay out of Search (D149).
     expect(screen.queryByText("Old git")).not.toBeInTheDocument()
     const github = itemRows(personal)[0]!
@@ -215,12 +215,12 @@ describe("Search (brief X4)", () => {
     expect(screen.queryByRole("heading", { name: /^Personal/ })).not.toBeInTheDocument()
   })
 
-  it("says SEARCH // 000 when nothing matches, and NEW LOGIN starts a login with the words as its website", async () => {
+  it("says SEARCH · 0 when nothing matches, and NEW LOGIN starts a login with the words as its website", async () => {
     mount()
     const user = userEvent.setup()
     await user.type(await screen.findByRole("searchbox", { name: "Search Personal and Family" }), "netflix")
     expect(await screen.findByText("No item for netflix.")).toBeInTheDocument()
-    expect(screen.getByText(/^Search \/\/ 000$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Search · 0$/i)).toBeInTheDocument()
     expect(screen.getByText(/^Nothing in Personal or Family matches\./)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "New login" }))
     const editor = await screen.findByRole("dialog")

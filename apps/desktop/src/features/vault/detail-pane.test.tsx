@@ -51,18 +51,18 @@ describe("the detail frame (brief I1)", () => {
     mount(shows(item("login", [plain("user", "username", "sam"), hidden("pw", "password", "password"), plain("url.0", "website", "https://store.example.test/", "url")], { edited_at: edited })))
     expect(await screen.findByRole("heading", { name: "Thing" })).toBeInTheDocument()
     expect(screen.getByText("Login")).toBeInTheDocument()
-    expect(screen.getByText(/^store\.example\.test \/\/ edited 2026\.11\.0[78]$/)).toBeInTheDocument()
+    expect(screen.getByText(/^store\.example\.test · edited 2026\.11\.0[78]$/)).toBeInTheDocument()
     expect(screen.queryByText(/added/)).not.toBeInTheDocument()
   })
 
   it("says the methods, a variant, a brand and the state in the overline", () => {
     const facts = { passkeys: true, codes: true }
-    expect(overlineOf(item("login", [hidden("pw", "p")]), null, facts)).toBe("Login // passkey + code")
-    expect(overlineOf(item("login", []), null, facts)).toBe("Login // passkey + code // no password")
-    expect(overlineOf(item("card", [plain("card.type", "Brand", "Visa")]), null, { passkeys: false, codes: false })).toBe("Card // Visa")
-    expect(overlineOf(item("identity", [], { access: "view" }), TEMPLATES.kinds.find((k) => k.variant === "passport")!, { passkeys: false, codes: false })).toMatch(/^Identity \/\/ passport \/\/ shared with you \/\/ view$/)
-    expect(overlineOf(item("login", [], { state: "trashed" }), null, { passkeys: false, codes: false })).toBe("Login // recently deleted")
-    expect(overlineOf(item("code", []), null, { passkeys: false, codes: true, code: { variant: "steam", digits: 5 } })).toBe("Code // Steam")
+    expect(overlineOf(item("login", [hidden("pw", "p")]), null, facts)).toBe("Login · passkey + code")
+    expect(overlineOf(item("login", []), null, facts)).toBe("Login · passkey + code · no password")
+    expect(overlineOf(item("card", [plain("card.type", "Brand", "Visa")]), null, { passkeys: false, codes: false })).toBe("Card · Visa")
+    expect(overlineOf(item("identity", [], { access: "view" }), TEMPLATES.kinds.find((k) => k.variant === "passport")!, { passkeys: false, codes: false })).toMatch(/^Identity · passport · shared with you · view$/)
+    expect(overlineOf(item("login", [], { state: "trashed" }), null, { passkeys: false, codes: false })).toBe("Login · recently deleted")
+    expect(overlineOf(item("code", []), null, { passkeys: false, codes: true, code: { variant: "steam", digits: 5 } })).toBe("Code · Steam")
   })
 
   it("loading draws skeleton rows; a failed open is a critical Empty State with the core's words, the id and Try again", async () => {
@@ -293,7 +293,7 @@ describe("one rule for every kind (brief I2)", () => {
     mount(shows(item("passkey", [plain("passkey.0.rp_id", "relying party", "example.com"), hidden("passkey.0.key", "private key", "passkey")])))
     expect(await screen.findByText(/made by a site and used from the browser/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument()
-    expect(screen.getByText("Passkey // no password")).toBeInTheDocument()
+    expect(screen.getByText("Passkey · no password")).toBeInTheDocument()
   })
 
   it("a note: its body in Prose from the Markdown", async () => {

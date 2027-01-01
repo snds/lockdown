@@ -183,7 +183,7 @@ export function TemplatesManager({ open, onOpenChange, onNotice }: TemplatesMana
         }}
         size="form"
         height="full"
-        overline={designing ? (editing === "new" ? "Your templates // new" : "Your templates // change") : `Your templates ${count(list)}`}
+        overline={designing ? (editing === "new" ? "Your templates · new" : "Your templates · change") : `Your templates ${count(list)}`}
         title={designing ? (editing === "new" ? "New template" : editing.name) : "Your templates"}
         footer={
           designing ? (
@@ -214,7 +214,7 @@ export function TemplatesManager({ open, onOpenChange, onNotice }: TemplatesMana
           <TemplateDesigner key={editing === "new" ? "new" : editing.id} template={editing === "new" ? null : editing} onDone={done} onCancel={() => setEditing(null)} onBusy={setBusy} />
         ) : list === 0 ? (
           <EmptyState
-            overline={`Your templates // ${count(0)}`}
+            overline={`Your templates · ${count(0)}`}
             title="No templates yet."
             body="A template is a form of your own: a gym locker, a pet's microchip, a club's door codes."
             actionLabel="New template"

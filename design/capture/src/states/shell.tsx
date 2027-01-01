@@ -126,7 +126,7 @@ export const SHELL_STATES: StateDef[] = [
     screen: "Shell",
     state: "Idle lock warning",
     brief_row: null,
-    notes: "Ten seconds before an idle lock: LOCKING IN // 08 S in the live tone with ten segments and STAY UNLOCKED, in the status line on a desktop and the live strip on a phone; said once (brief X2, D750). The id is kept from the toast it replaced.",
+    notes: "Ten seconds before an idle lock: LOCKING IN · 08 S in the live tone with ten segments and STAY UNLOCKED, in the status line on a desktop and the live strip on a phone; said once (brief X2, D750). The id is kept from the toast it replaced.",
     built: { area: "messages", screen: "idle-lock", kind: "undrawn" },
     steps: [...open, { wait: /^Stay( unlocked)?$/, role: "button" }, rest],
     answers: (w) => ({ lock_state: () => ({ ...w.lock, idle_secs: 592, idle_timeout_secs: 600 }) }),
@@ -143,16 +143,16 @@ export const SHELL_STATES: StateDef[] = [
     steps: [...open, { wait: "Dismiss" }, rest],
   }),
   // The reminders are needs-you rows 7 to 9 (brief X3, Q4, doc 68): the block on a desktop, the strip on a phone. Ids kept from the dialog they replaced.
-  d({ id: "desktop-reminder-kit-test", screen: "Reminders", state: "Test your recovery kit", brief_row: "Reminders", notes: "Right after the first run: RECOVERY KIT // NOT TESTED, TEST IT NOW, and SKIP, which asks with one yes, \"I understand an untested kit can fail\" (D251, D760).", answers: () => ({ reminders: () => reminders(false, false, true) }), steps: [...open, NEEDS_YOU, rest] }),
-  d({ id: "desktop-reminder-password", screen: "Reminders", state: "Your password, once more", brief_row: "Reminders", notes: "Every 14 days where unlock never asks for the password: MASTER PASSWORD // 14 DAYS, TYPE IT and TOMORROW (D252, D760).", answers: () => ({ reminders: () => reminders(true, false, false) }), steps: [...open, NEEDS_YOU, rest] }),
-  d({ id: "desktop-reminder-drill", screen: "Reminders", state: "Time for the drill", brief_row: "Reminders", notes: "The yearly drill: RECOVERY DRILL // DUE, RUN DRILL and NEXT WEEK (D253, D760).", answers: () => ({ reminders: () => reminders(false, true, false) }), steps: [...open, NEEDS_YOU, rest] }),
+  d({ id: "desktop-reminder-kit-test", screen: "Reminders", state: "Test your recovery kit", brief_row: "Reminders", notes: "Right after the first run: RECOVERY KIT · NOT TESTED, TEST IT NOW, and SKIP, which asks with one yes, \"I understand an untested kit can fail\" (D251, D760).", answers: () => ({ reminders: () => reminders(false, false, true) }), steps: [...open, NEEDS_YOU, rest] }),
+  d({ id: "desktop-reminder-password", screen: "Reminders", state: "Your password, once more", brief_row: "Reminders", notes: "Every 14 days where unlock never asks for the password: MASTER PASSWORD · 14 DAYS, TYPE IT and TOMORROW (D252, D760).", answers: () => ({ reminders: () => reminders(true, false, false) }), steps: [...open, NEEDS_YOU, rest] }),
+  d({ id: "desktop-reminder-drill", screen: "Reminders", state: "Time for the drill", brief_row: "Reminders", notes: "The yearly drill: RECOVERY DRILL · DUE, RUN DRILL and NEXT WEEK (D253, D760).", answers: () => ({ reminders: () => reminders(false, true, false) }), steps: [...open, NEEDS_YOU, rest] }),
   d({
     id: "shell-needs-you-block",
     widths: WIDE,
     screen: "Needs you",
     state: "The block, with one more waiting",
     brief_row: null,
-    notes: "The kit test and the password are both due: one block at the top of the detail pane, RECOVERY KIT // NOT TESTED // +1, TEST IT NOW solid and SKIP as text, over an open login (brief X3, Desktop / 01's place; D761).",
+    notes: "The kit test and the password are both due: one block at the top of the detail pane, RECOVERY KIT · NOT TESTED · +1, TEST IT NOW solid and SKIP as text, over an open login (brief X3, Desktop / 01's place; D761).",
     built: { area: "needs-you", screen: "block", kind: "undrawn" },
     answers: () => ({ reminders: () => reminders(true, false, true) }),
     steps: [...open, ...openItem("Northwind Mail"), NEEDS_YOU, rest],
@@ -174,7 +174,7 @@ export const SHELL_STATES: StateDef[] = [
     state: "A sign-in request under an open layer",
     brief_row: null,
     notes:
-      "A request that runs out arrives while a layer is open: the compact line, SIGN-IN REQUEST // 01:57 LEFT and REVIEW, stands on the layer's top edge, and the block (or strip) behind the scrim hides (brief X3, LA8; D762). The request is the fixture's own (PASSKEY_REQUEST), added by the harness: the sign-in source is edges-1's, not yet wired.",
+      "A request that runs out arrives while a layer is open: the compact line, SIGN-IN REQUEST · 01:57 LEFT and REVIEW, stands on the layer's top edge, and the block (or strip) behind the scrim hides (brief X3, LA8; D762). The request is the fixture's own (PASSKEY_REQUEST), added by the harness: the sign-in source is edges-1's, not yet wired.",
     built: { area: "needs-you", screen: "under-dialog", kind: "undrawn" },
     answers: () => ({ reminders: () => reminders(false, false, true) }),
     steps: [

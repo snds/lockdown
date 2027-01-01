@@ -53,13 +53,13 @@ it("opens with five kinds first, then the four groups, and picks one by its temp
   expect(onPick).toHaveBeenCalledWith("login")
 })
 
-it("counts each kind's items in two digits, said as the plain number", async () => {
+it("counts each kind's items", async () => {
   renderMenu(vi.fn(), { rows: [row("a", "login"), row("b", "login"), row("c", "login", "trashed"), row("d", "wi-fi")] })
   await userEvent.click(screen.getByRole("button", { name: "New item" }))
   const login = await screen.findByRole("menuitem", { name: /^Login/ })
-  expect(login).toHaveTextContent("02")
+  expect(login).toHaveTextContent("2")
   expect(login).toHaveAccessibleName(/Login, 2$/)
-  expect(screen.getByRole("menuitem", { name: /^Wi-Fi network/ })).toHaveTextContent("01")
+  expect(screen.getByRole("menuitem", { name: /^Wi-Fi network/ })).toHaveTextContent("1")
   expect(screen.getByRole("menuitem", { name: /^Secure note/ })).not.toHaveTextContent(/\d/)
 })
 
@@ -81,7 +81,7 @@ it("lists a kind's variants in its group and the person's own templates (D231, D
   await userEvent.click(within(ids).getByRole("menuitem", { name: /^Passport/ }))
   expect(onPick).toHaveBeenLastCalledWith("identity/passport")
   await userEvent.click(screen.getByRole("button", { name: "New item" }))
-  const mine = await screen.findByRole("group", { name: "Your templates 001" })
+  const mine = await screen.findByRole("group", { name: "Your templates 1" })
   await userEvent.click(within(mine).getByRole("menuitem", { name: /Gym locker/ }))
   expect(onPick).toHaveBeenLastCalledWith(`user:${GYM.id}`)
   // "Your templates" at the foot opens the manager with the template listed.

@@ -311,7 +311,7 @@ function Root() {
   const healthLine = useMemo<StatusFact | null>(
     () =>
       report && (nav.area === "vault" || nav.area === "sharing")
-        ? { text: toFix ? `Health // ${countWords(toFix)} to fix` : "Health // all clear", onClick: () => go("health"), label: "Open Health" }
+        ? { text: toFix ? `Health · ${countWords(toFix)} to fix` : "Health · all clear", onClick: () => go("health"), label: "Open Health" }
         : null,
     [report, nav.area, toFix, go],
   )

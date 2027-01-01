@@ -99,7 +99,7 @@ export function leftWords(secs: number): string {
 
 /** The overline as drawn: the entry's title, then the time left for one that runs out. */
 export function titleOf(e: NeedsYouEntry, now: number): string {
-  return e.expiresAt === undefined ? e.title : `${e.title} // ${leftWords((e.expiresAt - now) / 1000)} left`
+  return e.expiresAt === undefined ? e.title : `${e.title} · ${leftWords((e.expiresAt - now) / 1000)} left`
 }
 
 /** When the time left is said again, once (brief X3, keys and screen reader). */
@@ -395,7 +395,7 @@ export function NeedsYouStrip() {
     <>
       <AppFrameAccessory
         tone="needs-you"
-        meta={more ? `${title} // +${more}` : title}
+        meta={more ? `${title} · +${more}` : title}
         title={top.line}
         action={{ label: stripActionWord(top), onClick: open }}
         onOpen={open}
@@ -560,7 +560,7 @@ function NeedsYouOverLayer() {
   return createPortal(
     <div ref={root} data-needs-you-layer="" style={style}>
       {full ? (
-        <Accessory tone="needs-you" meta={more ? `${title} // +${more}` : title} title={top.line} action={{ label: stripActionWord(top), onClick: top.action.onClick }} onOpen={top.action.onClick} openLabel={stripActionWord(top)} announce={announceOf(top, now)} />
+        <Accessory tone="needs-you" meta={more ? `${title} · +${more}` : title} title={top.line} action={{ label: stripActionWord(top), onClick: top.action.onClick }} onOpen={top.action.onClick} openLabel={stripActionWord(top)} announce={announceOf(top, now)} />
       ) : (
         <NeedsYou size="compact" title={title} more={more || undefined} announce={false} action={actionNode(top.action, true, "sm")} />
       )}

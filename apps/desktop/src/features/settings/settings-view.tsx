@@ -61,7 +61,7 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
   const { settings, save, busy, errorOf } = useSettingSave()
 
   // The status line's end on Settings: the version that runs (Desktop / 12's "Lockdown 1.8").
-  useStatusItem(updates ? { text: `Lockdown // ${updates.version}` } : null)
+  useStatusItem(updates ? { text: `Lockdown · ${updates.version}` } : null)
 
   const thisDevice = <ThisDevice status={status} onLock={onLock} onChanged={onChanged} onNotice={onNotice} />
 

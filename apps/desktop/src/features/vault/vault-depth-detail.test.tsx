@@ -101,7 +101,7 @@ describe("vault depth in the detail (docs/plan/21-vault-depth.md)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Guest card" }))
     expect(await screen.findByRole("img", { name: "QR code to join home-net" })).toBeInTheDocument()
     expect(wifiQr.mock.calls[0]![0]).toBe("i1")
-    expect(screen.getByText("Hides in 01:00")).toBeInTheDocument()
+    expect(screen.getByText("Hides in 1:00")).toBeInTheDocument()
     relock(true)
     await waitFor(() => expect(screen.queryByRole("img", { name: "QR code to join home-net" })).toBeNull())
     expect(Array.from(held!).every((b) => b === 0)).toBe(true)
@@ -152,7 +152,7 @@ describe("vault depth in the detail (docs/plan/21-vault-depth.md)", () => {
     const block = await screen.findByRole("region", { name: "Signed in elsewhere" })
     // One Field Row per sign-in: where, when it reminds, and DUE once the reminder is due.
     const row = within(block).getByRole("group", { name: "Signed in elsewhere" })
-    expect(row).toHaveTextContent("Hotel TV // reminds")
+    expect(row).toHaveTextContent("Hotel TV · reminds")
     expect(row).toHaveTextContent("Due")
     await userEvent.click(within(row).getByRole("button", { name: "Signed out" }))
     await waitFor(() => expect(clearAway.mock.calls[0]!.slice(0, 2)).toEqual(["i1", 100]))

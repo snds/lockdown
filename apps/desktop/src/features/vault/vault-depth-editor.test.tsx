@@ -97,7 +97,7 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     // A new login makes its password on save by default (Lockdown 29): no Generate press needed.
     // Made when you save, with the core's words and its strength; never a value.
     expect(screen.getByText("Made when you save")).toBeInTheDocument()
-    expect(await screen.findByText(/20 characters \/\/ STRONG/)).toBeInTheDocument()
+    expect(await screen.findByText(/20 characters · Strong/)).toBeInTheDocument()
     // OPTIONS opens the picker: a popover with its header (brief E3), and no DONE.
     await user.click(screen.getByRole("button", { name: "Options for password" }))
     const picker = await screen.findByRole("dialog", { name: "Password options" })

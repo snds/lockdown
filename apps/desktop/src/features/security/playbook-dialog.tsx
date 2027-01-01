@@ -52,7 +52,7 @@ export function WhatToDo({ finding, playbook, onClose, onNotice, onOpenItem, onD
       open={finding !== null}
       onOpenChange={(open) => !open && onClose()}
       size="review"
-      overline={finding ? `Health // ${KIND_NAMES[finding.kind]}` : undefined}
+      overline={finding ? `Health · ${KIND_NAMES[finding.kind]}` : undefined}
       title={playbook?.title ?? finding?.title ?? ""}
       description={finding ? `${finding.item_title ? `${finding.item_title}: ` : ""}${finding.detail}` : undefined}
       footer={

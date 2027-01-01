@@ -163,7 +163,7 @@ export function AwayBlock({ itemId, title, away, canEdit, onChanged, size = "def
               ) : undefined
             }
           >
-            <FieldRowValue truncate="wrap">{`${a.place} // reminds ${fullDate(a.remind_at)}`}</FieldRowValue>
+            <FieldRowValue truncate="wrap">{`${a.place} · reminds ${fullDate(a.remind_at)}`}</FieldRowValue>
           </FieldRow>
         ))
       )}

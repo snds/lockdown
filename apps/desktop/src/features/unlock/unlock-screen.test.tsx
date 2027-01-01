@@ -55,7 +55,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
     const user = userEvent.setup()
     // Brief F1 and Q15: the frame's title, the person's name in the small line above, the timer that fired.
     expect(await screen.findByRole("heading", { level: 1, name: "Lockdown is locked." })).toBeInTheDocument()
-    expect(await screen.findByText("Locked // Idle 05:00 // Sean")).toBeInTheDocument()
+    expect(await screen.findByText("Locked · Idle 5:00 · Sean")).toBeInTheDocument()
     // Focus is in the field.
     expect(screen.getByLabelText("Master password")).toHaveFocus()
     // No server words, ever, on this screen.
@@ -227,7 +227,7 @@ describe("the unlock screen (doc 39 §1.10)", () => {
 
   it("says why it locked without a timer it doesn't know", async () => {
     mount(fakeFirstRun(), {}, "hidden")
-    expect(await screen.findByText("Locked // Out of view // Sean")).toBeInTheDocument()
+    expect(await screen.findByText("Locked · Out of view · Sean")).toBeInTheDocument()
   })
 
   // Replaces the wash's test (brief §4, Q15): behind Locked nothing readable is drawn, and nothing of the vault is read.

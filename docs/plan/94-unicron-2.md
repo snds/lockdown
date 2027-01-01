@@ -1,0 +1,62 @@
+# 94: Unicron 2 and the bronze accent
+
+_First step of the redesign Sean approved on 2026-11-23 and started on 2026-12-31. Builds on doc 92 (Unicron 1.1). It changes how Lockdown looks, and no flow. Decisions D1046 to D1050._
+
+## For future agent
+
+- **TL;DR:** Lockdown draws with Unicron 2 (`@unicron/ui` 2.35.0, `@unicron/tokens` 2.7.0). Its theme is its accent alone, Radix Bronze, 10 slots. Every gray, line, status color and count color is Unicron's. The screens still have their old layouts; they follow the approved boards in later pull requests.
+- **Do not:**
+  - Change the theme in one place only. `extension/src/popup/lockdown-theme.css` and `apps/desktop/src/styles/lockdown-theme.css` must be identical, and a test checks it.
+  - Point `--surface-selected` at the accent again. Selection is Unicron's neutral 8% fill with the 2 px accent bar.
+  - Write " // " between the parts of a line, pad a count with zeros, or set a label in capitals. Write " · ", a plain number and sentence case.
+  - Use a type role Unicron retired (`display`, `display-compact`, `code-display`, `brand-wordmark`, `number-*` except `number-count`, `icon-glyph`).
+
+## 1. The theme
+
+| Slot | Graphite (dark) | Stone (light) |
+|---|---|---|
+| `primary-fill` | `#8A6A5E` | `#7D5E54` |
+| `primary-on-fill` | `#FFFFFF` | `#FFFFFF` |
+| `primary-text` | `#D4B3A5` | `#7D5E54` |
+| `primary-soft` | `#A18072` at 18% | `#7D5E54` at 10% |
+| `primary-display` | `#D4B3A5` | `#7D5E54` |
+
+These are the published Figma values (`lockdown / graphite`, `lockdown / stone`), the same ones Unicron's own playground holds.
+
+`pnpm contrast` passes with six named exceptions, down from Lockdown's 50. Two are on graphite: the focus ring over the accent wash (2.90 to 1, under 3) and body ink on that wash while hovered (Lc 89.7, under 90). Four are one case on stone: white on the main button while it is held down (Lc 74.3, under 75).
+
+## 2. The packages
+
+The tarballs are the ones attached to Unicron's GitHub releases, vendored at the repo root:
+
+```
+vendor/unicron/unicron-ui-2.35.0.tgz      sha256 faf7dc49ef377f3ea3cde4bd4eb06ce5b1d449d4e949060a6f60d58150f5357c
+vendor/unicron/unicron-tokens-2.7.0.tgz   sha256 3bec2a4c427ab9f4ca4820c845881002b4802e387fe89954dda7d89bbb063bd1
+```
+
+`apps/desktop`, `apps/web`, `design/capture` and `extension` name them in `package.json` and in the override in `pnpm-workspace.yaml`. The lockfiles changed only in these two packages.
+
+## 3. What changed in Lockdown's own code
+
+| Change | Where |
+|---|---|
+| Selected rows take the neutral fill; the stand-in for a selected row's faint meta line is gone | `apps/desktop/src/styles/app-extension.css` |
+| " // " became " · ", counts are plain, countdowns read `8s` and `4:12`, breadcrumbs keep their case | `lib/format.ts` and the screens |
+| Page and item titles use `title` (20 px), or `large-title` on a phone; the closed screens use `lead`; compare codes use `number-count` in mono | the screens that named a retired role |
+| The two icons Lockdown registers are Material Symbols, like the rest | `app/app-icons.ts` |
+| The in-page frames: round buttons, sentence case, Unicron's field edge | `extension/static/ui.css`, `scripts/tokens-css.mjs` |
+
+## 4. Gaps for Unicron
+
+- Its `NOTICE` still credits IBM Carbon for the icons. They are Material Symbols since 2.0.
+- `apca-w3` still brings `colorparsley` (AGPL) into every install. It runs only in `unicron-contrast` and ships in no build.
+
+## 5. Decisions
+
+| ID | Decision | Status |
+|---|---|---|
+| D1046 | **The accent is bronze.** Green no longer marks Lockdown; it means Verified. | Built (Sean, 2026-11-23). The green for Verified arrives with the Status board |
+| D1047 | **Lockdown runs on Unicron 2**, from the release tarballs, vendored. | Built |
+| D1048 | **Selection is neutral**, with the accent bar. | Built (Sean, 2026-11-24) |
+| D1049 | **No "//", no padded counts, no capitals** in labels. Replaces the count and countdown formats of doc 93. | Built (Sean, 2026-11-23) |
+| D1050 | **Retired type roles are not used.** | Built |

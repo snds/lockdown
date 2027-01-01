@@ -149,7 +149,7 @@ export function AddDevice({ onNotice, onChanged }: AddDeviceProps) {
         open={offering}
         onOpenChange={(o) => !o && close()}
         size="review"
-        overline={closed ? "Device link // closed" : `Device link // ${countdown(left)} left`}
+        overline={closed ? "Device link · closed" : `Device link · ${countdown(left)} left`}
         title="Add a device"
         description={closed ? "This link closed before a device joined. Make a new one to try again." : ADD_DEVICE_SENTENCE}
         footer={
@@ -161,7 +161,7 @@ export function AddDevice({ onNotice, onChanged }: AddDeviceProps) {
         {link && !closed && (
           <div className="flex flex-col items-center gap-4">
             <QrCode modules={link.qr_rows ?? []} label="QR code to add a device" />
-            <p aria-label="Device code" className="type-code-display text-text-body tabular-nums">
+            <p aria-label="Device code" className="type-number-count font-mono text-text-body tabular-nums">
               {link.code}
             </p>
             <Button variant="ghost" onClick={() => void copy()}>
@@ -209,7 +209,7 @@ export function AddDevice({ onNotice, onChanged }: AddDeviceProps) {
                 <span className="type-body text-text-body block">Approve only if {name} shows these six digits.</span>
                 {/* Plain labelled text, as the joining side shows them (doc 78): DigitGroups has no
                     character between its groups, so the two sides' text would not compare (doc 85, gap 1). */}
-                <span aria-label="Digits to compare" className="type-code-display text-text-body block py-3 tabular-nums">
+                <span aria-label="Digits to compare" className="type-number-count font-mono text-text-body block py-3 tabular-nums">
                   {link.sas}
                 </span>
               </>

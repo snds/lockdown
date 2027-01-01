@@ -4,12 +4,12 @@ import { count, countName, countdown, fullDate, rowDate } from "./format"
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime() / 1000
 
 describe("counts (cross-app decisions §13)", () => {
-  it("writes three digits, a comma from 1,000 (the cross-app settlement, Unicron 13)", () => {
-    expect([0, 4, 61, 99, 100, 248, 999, 1000, 1204, 12045].map((n) => count(n))).toEqual(["000", "004", "061", "099", "100", "248", "999", "1,000", "1,204", "12,045"])
+  it("writes a plain number, with a comma from 1,000", () => {
+    expect([0, 4, 61, 99, 100, 248, 999, 1000, 1204, 12045].map((n) => count(n))).toEqual(["0", "4", "61", "99", "100", "248", "999", "1,000", "1,204", "12,045"])
   })
 
   it("stops at 99+ on a mark", () => {
-    expect([4, 99, 100, 1204].map((n) => count(n, { cap: true }))).toEqual(["04", "99", "99+", "99+"])
+    expect([4, 99, 100, 1204].map((n) => count(n, { cap: true }))).toEqual(["4", "99", "99+", "99+"])
   })
 
   it("is named by the plain number and its noun", () => {
@@ -22,13 +22,13 @@ describe("counts (cross-app decisions §13)", () => {
 })
 
 describe("countdowns", () => {
-  it("is NN S under a minute and MM:SS from one", () => {
-    expect([0, 8, 59, 60, 100, 605, 3599].map(countdown)).toEqual(["00 S", "08 S", "59 S", "01:00", "01:40", "10:05", "59:59"])
+  it("is `8s` under a minute and `1:40` from one", () => {
+    expect([0, 8, 59, 60, 100, 605, 3599].map(countdown)).toEqual(["0s", "8s", "59s", "1:00", "1:40", "10:05", "59:59"])
   })
 
   it("rounds a part of a second up and never goes below zero", () => {
-    expect(countdown(7.2)).toBe("08 S")
-    expect(countdown(-3)).toBe("00 S")
+    expect(countdown(7.2)).toBe("8s")
+    expect(countdown(-3)).toBe("0s")
   })
 })
 

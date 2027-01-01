@@ -69,7 +69,7 @@ describe("live status: one at a time, the first that is true (X2 table 1)", () =
   function Line({ status, phone = false, children }: { status: LiveStatus; phone?: boolean; children?: ReactNode }) {
     return (
       <AppFrame layout={phone ? "phone" : "expanded"}>
-        <StatusProvider live={status} fallback={{ text: "Health // 03 to fix" }}>
+        <StatusProvider live={status} fallback={{ text: "Health · 03 to fix" }}>
           <div data-slot="app-frame-status-line-status">
             <StatusLineItems />
           </div>
@@ -87,7 +87,7 @@ describe("live status: one at a time, the first that is true (X2 table 1)", () =
     const item = statusLine()!.querySelector<HTMLElement>('[data-slot="status-item"]')!
     expect(item).toHaveAttribute("data-tone", "live")
     expect(item).toHaveTextContent("Locking in")
-    expect(item).toHaveTextContent("// 08 S")
+    expect(item).toHaveTextContent("· 8s")
     expect(item.querySelector('[data-slot="status-item-countdown"]')).toHaveAttribute("aria-hidden", "true")
     expect(item.querySelector('[data-slot="status-item-progress"]')).toBeInTheDocument()
     fireEvent.click(within(item).getByRole("button", { name: "Stay unlocked" }))
@@ -98,7 +98,7 @@ describe("live status: one at a time, the first that is true (X2 table 1)", () =
       rerender(<Line status={live({ idleLeft: left, onStay: stay })} />)
       await settle()
     }
-    expect(item).toHaveTextContent("// 04 S")
+    expect(item).toHaveTextContent("· 4s")
     // Said a second time, the region would read the words again with a trailing space.
     expect(announcer().textContent).toBe(IDLE_ANNOUNCE)
     // A status line is never yellow.
@@ -111,7 +111,7 @@ describe("live status: one at a time, the first that is true (X2 table 1)", () =
     rerender(<Line status={live({ work: "syncing" })} />)
     expect(statusLine()).toHaveTextContent("Syncing")
     rerender(<Line status={live()} />)
-    expect(statusLine()).toHaveTextContent("Health // 03 to fix")
+    expect(statusLine()).toHaveTextContent("Health · 03 to fix")
   })
 
   it("lets a screen say its own line while it shows, over the host's", () => {
@@ -126,10 +126,10 @@ describe("live status: one at a time, the first that is true (X2 table 1)", () =
     )
     expect(statusLine()).toHaveTextContent("Refresh every 30 s")
     rerender(<Line status={live()} />)
-    expect(statusLine()).toHaveTextContent("Health // 03 to fix")
+    expect(statusLine()).toHaveTextContent("Health · 03 to fix")
   })
 
-  it("on a phone, the idle lock is a live strip, LOCKING IN // 08 S over No activity, with STAY and the bar; said once", async () => {
+  it("on a phone, the idle lock is a live strip, LOCKING IN · 08 S over No activity, with STAY and the bar; said once", async () => {
     setWindow(390, 844)
     const stay = vi.fn()
     const { rerender } = render(<Line phone status={live({ idleLeft: 8, onStay: stay })} />)
@@ -392,9 +392,9 @@ describe("the shell carries the channels", () => {
     // The strip joined the row, beside the active tab; still two bars at most.
     expect(bottom().querySelector('[data-slot="app-frame-bottom-row-strip"] [data-slot="accessory"]')).toBeInTheDocument()
     expect(bottom().querySelector('[data-slot="app-frame-strip"] [data-slot="accessory"]')).toBeNull()
-    // The small title is the switcher; the wordmark is only for a screen reader now.
+    // The small title is the switcher; Unicron 2's row draws no wordmark over a page that has its own head.
     expect(within(top()).getByRole("button", { name: /Switch vault/ })).toBeInTheDocument()
-    expect(top().querySelector('[data-slot="app-lockup-name"]')?.closest(".sr-only, [class*='sr-only']")).toBeTruthy()
+    expect(top().querySelector('[data-slot="app-lockup-name"]')).toBeNull()
   })
 
   it("pull to refresh syncs on Items and Codes and runs CHECK NOW on Health; elsewhere a column has none", async () => {

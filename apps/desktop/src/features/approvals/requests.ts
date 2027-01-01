@@ -170,7 +170,7 @@ export const RAN_OUT_WORDS = "This request ran out."
 export function requestLine(r: PendingApproval): string {
   if (r.title) return r.title
   const pick = (label: string) => r.context.find((c) => c.label.toLowerCase() === label)?.value
-  const said = [pick("what"), pick("who") ?? pick("device")].filter(Boolean).join(" // ")
+  const said = [pick("what"), pick("who") ?? pick("device")].filter(Boolean).join(" · ")
   return said || "A device asks to be approved."
 }
 

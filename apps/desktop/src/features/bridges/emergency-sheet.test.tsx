@@ -49,7 +49,7 @@ describe("the emergency sheet (brief T3)", () => {
     expect(screen.getByText("One page for a future you. No secrets on it.")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /^Open/ }))
     const dialog = await screen.findByRole("dialog", { name: "Lockdown emergency sheet" })
-    expect(dialog).toHaveTextContent("Emergency sheet // no secrets on it")
+    expect(dialog).toHaveTextContent("Emergency sheet · no secrets on it")
     expect(dialog).toHaveTextContent("Keep it with your recovery kit.")
     const sheet = within(dialog).getByRole("article", { name: "Emergency sheet" })
     expect(within(sheet).getByRole("heading", { name: "Your account" })).toBeInTheDocument()

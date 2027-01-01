@@ -125,7 +125,7 @@ function hitLine(r: QuickHit, kindName: string | undefined): string {
   const who = r.subtitle || r.username
   const host = r.site ? hostOf(r.site) : ""
   const words = [who, host && host !== who ? host : ""].filter(Boolean)
-  return words.length ? words.join(" // ") : (kindName ?? "")
+  return words.length ? words.join(" · ") : (kindName ?? "")
 }
 
 function PaletteBody({ onOpenChange, rows, onOpen, onNotice, inline = false, onGo, onLock, surface }: QuickPaletteProps) {

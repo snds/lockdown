@@ -38,7 +38,7 @@ beforeEach(() => {
 function expectWords(words: string, scope: HTMLElement = document.body) {
   const action = within(scope).getByRole("button", { name: words })
   expect(action).toHaveTextContent(words, { normalizeWhitespace: true })
-  for (const el of [action, ...action.querySelectorAll("*")]) expect(el.getAttribute("class") ?? "").not.toMatch(/sr-only|rounded-full|size-10/)
+  for (const el of [action, ...action.querySelectorAll("*")]) expect(el.getAttribute("class") ?? "").not.toMatch(/sr-only|size-10/)
   expect(action.querySelector("svg[data-slot=icon]")).toBeNull()
   return action
 }
@@ -126,7 +126,7 @@ function expectComputedWords(words: string, scope: HTMLElement) {
     expect(["", "none"], words).toContain(css.clipPath)
     expect(css.display, words).not.toBe("none")
   }
-  expect(action.getAttribute("class") ?? "", words).not.toMatch(/rounded-full|size-10/)
+  expect(action.getAttribute("class") ?? "", words).not.toMatch(/size-10/)
 }
 
 describe("unicron's own dialog actions at 390 px (R1)", () => {

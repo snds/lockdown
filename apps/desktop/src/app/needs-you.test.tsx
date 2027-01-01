@@ -8,7 +8,7 @@ import { WaitingHost, NeedsYouSlot, NeedsYouStrip, WaitingOnYou, leftWords, pick
 
 /*
  * Brief X3: one needs-you at a time, by the priority table; one yellow shape;
- * `// +1` when more wait; a screen's own lower item as an ordinary row; no
+ * `· +1` when more wait; a screen's own lower item as an ordinary row; no
  * close and no swipe on the strip; rows 1 to 3 as the compact line over an
  * open layer; a request that runs out leaves with a toast.
  */
@@ -98,16 +98,16 @@ describe("the priority table (brief X3)", () => {
   it("writes the time left as decisions §13 does", () => {
     expect(leftWords(100)).toBe("01:40")
     expect(leftWords(8)).toBe("08 s")
-    expect(titleOf(entry({ id: "x", priority: 1, title: "Sign-in request", expiresAt: 100_000 }), 0)).toBe("Sign-in request // 01:40 left")
+    expect(titleOf(entry({ id: "x", priority: 1, title: "Sign-in request", expiresAt: 100_000 }), 0)).toBe("Sign-in request · 01:40 left")
   })
 })
 
 describe("the desktop block", () => {
-  it("draws one block, the higher one, with `// +1`, one solid action and no close", () => {
-    render(<Harness entries={[entry({ id: "drill", priority: 9, title: "Recovery drill // due" }), entry({ id: "kit", priority: 7, title: "Recovery kit // not tested" })]} />)
-    const block = screen.getByRole("region", { name: /Recovery kit \/\/ not tested/ })
-    expect(block).toHaveTextContent("// +1")
-    expect(block).toHaveAccessibleName("Recovery kit // not tested, 1 more waiting")
+  it("draws one block, the higher one, with `· +1`, one solid action and no close", () => {
+    render(<Harness entries={[entry({ id: "drill", priority: 9, title: "Recovery drill · due" }), entry({ id: "kit", priority: 7, title: "Recovery kit · not tested" })]} />)
+    const block = screen.getByRole("region", { name: /Recovery kit · not tested/ })
+    expect(block).toHaveTextContent("· +1")
+    expect(block).toHaveAccessibleName("Recovery kit · not tested, 1 more waiting")
     expect(yellow()).toHaveLength(1)
     // One solid action, one text action, and nothing that closes it.
     expect(block.querySelectorAll('[data-variant="needs-you"]')).toHaveLength(1)
@@ -116,22 +116,22 @@ describe("the desktop block", () => {
   })
 
   it("says it once, not every tick", () => {
-    render(<Harness entries={[entry({ id: "kit", priority: 7, title: "Recovery kit // not tested", line: "Test your recovery kit." })]} />)
-    expect(document.querySelector("[data-needs-you-announce]")).toHaveTextContent("Recovery kit // not tested. Test your recovery kit.")
+    render(<Harness entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not tested", line: "Test your recovery kit." })]} />)
+    expect(document.querySelector("[data-needs-you-announce]")).toHaveTextContent("Recovery kit · not tested. Test your recovery kit.")
   })
 
   it("shows the screen's own lower item as an ordinary row with secondary buttons", () => {
-    render(<Harness place={{ sharing: false, item: "i1" }} entries={[entry({ id: "c", priority: 5, title: "Conflict // 2 copies", shows: { item: "i1" } }), entry({ id: "one", priority: 1, title: "Sign-in request" })]} />)
+    render(<Harness place={{ sharing: false, item: "i1" }} entries={[entry({ id: "c", priority: 5, title: "Conflict · 2 copies", shows: { item: "i1" } }), entry({ id: "one", priority: 1, title: "Sign-in request" })]} />)
     expect(yellow()).toHaveLength(1)
     const waiting = screen.getByRole("region", { name: "Waiting on you" })
-    expect(within(waiting).getByRole("heading")).toHaveTextContent(/Waiting on you\s*001/i)
-    expect(within(waiting).getByRole("listitem")).toHaveTextContent("Conflict // 2 copies")
+    expect(within(waiting).getByRole("heading")).toHaveTextContent(/Waiting on you\s*1/i)
+    expect(within(waiting).getByRole("listitem")).toHaveTextContent("Conflict · 2 copies")
     expect(waiting.querySelector('[data-variant="needs-you"]')).toBeNull()
   })
 
   it("leaves when it runs out, and a toast says so", async () => {
     render(<Harness entries={[entry({ id: "sign-in", priority: 1, title: "Sign-in request", expiresAt: Date.now() + 1200, expiredWords: "Sign-in request ran out" })]} />)
-    expect(screen.getByRole("region", { name: /Sign-in request \/\/ 0\d s left/ })).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: /Sign-in request · 0\d s left/ })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole("region", { name: /Sign-in request/ })).toBeNull(), { timeout: 4000 })
     expect(await screen.findByText("Sign-in request ran out")).toBeInTheDocument()
   })
@@ -141,7 +141,7 @@ describe("the phone strip", () => {
   it("is the one yellow shape, with no close and no swipe away; OPEN opens a sheet with both actions", async () => {
     const test = vi.fn()
     const skip = vi.fn()
-    render(<Harness phone entries={[entry({ id: "kit", priority: 7, title: "Recovery kit // not tested", line: "Test your recovery kit.", action: { label: "Test it now", onClick: test }, textAction: { label: "Skip", onClick: skip } })]} />)
+    render(<Harness phone entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not tested", line: "Test your recovery kit.", action: { label: "Test it now", onClick: test }, textAction: { label: "Skip", onClick: skip } })]} />)
     const strip = document.querySelector<HTMLElement>('[data-slot="accessory"]')!
     expect(strip).toHaveAttribute("data-tone", "needs-you")
     expect(yellow()).toHaveLength(1)

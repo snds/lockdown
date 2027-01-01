@@ -264,7 +264,7 @@ export function StatusView({ status, onStatus, onNotice }: StatusViewProps) {
           {status.persona_label}
         </FieldRow>
         <FieldRow size={size} label="Devices">
-          {status.devices_revoked ? `${count(status.devices)} // ${count(status.devices_revoked)} revoked` : count(status.devices)}
+          {status.devices_revoked ? `${count(status.devices)} · ${count(status.devices_revoked)} revoked` : count(status.devices)}
         </FieldRow>
         <FieldRow size={size} label="Items">
           {count(status.live_items)}
@@ -341,7 +341,7 @@ function Details({ status, local, audit, level }: { status: Status; local: boole
             <span className="break-all">{status.data}</span>
           </MetaItem>
           <MetaItem label="Profile">
-            <span className="break-all">{`${status.profile_id} // managed by ${status.manager ?? "no app"}`}</span>
+            <span className="break-all">{`${status.profile_id} · managed by ${status.manager ?? "no app"}`}</span>
           </MetaItem>
           <MetaItem label="Device id">
             <span className="break-all">{status.device_id}</span>
@@ -350,13 +350,13 @@ function Details({ status, local, audit, level }: { status: Status; local: boole
             <span className="break-all">{status.vault_id}</span>
           </MetaItem>
           <MetaItem label="Vault head">
-            <span className="break-all">{`${status.head_seq} // ${status.head_hash}`}</span>
+            <span className="break-all">{`${status.head_seq} · ${status.head_hash}`}</span>
           </MetaItem>
           <MetaItem label="Identity records">{`Manifest ${status.identity_seq}`}</MetaItem>
-          {account && <MetaItem label="Synced">{`Seq ${account.synced_seq} // revision ${account.synced_rev}`}</MetaItem>}
+          {account && <MetaItem label="Synced">{`Seq ${account.synced_seq} · revision ${account.synced_rev}`}</MetaItem>}
           {account && (
             <MetaItem label="Public log">
-              <span className="break-all">{view ? `${view.log_size.toLocaleString("en-US")} entries // root ${view.root_prefix} // ${view.audited.toLocaleString("en-US")} of yours verified` : "Not checked yet"}</span>
+              <span className="break-all">{view ? `${view.log_size.toLocaleString("en-US")} entries · root ${view.root_prefix} · ${view.audited.toLocaleString("en-US")} of yours verified` : "Not checked yet"}</span>
             </MetaItem>
           )}
         </MetaList>

@@ -20,11 +20,12 @@
 // A role is a chain:
 //
 //   --surface-raised     the role static/ui.css names
-//   → --g-theme-stone-raised / --g-theme-graphite-raised
-//                        the app's theme slot for each ground
+//   → --g-base-surface-raised-stone / -graphite
+//                        the shared value for each ground (an accent role
+//                        reads the app's own slot, --g-theme-stone-primary-fill)
 //   → a hex value        under [data-theme="lockdown"], set on <html> in
 //                        static/frame.html; Lockdown declares these itself
-//                        (src/popup/lockdown-theme.css: Unicron 1.1 ships no
+//                        (src/popup/lockdown-theme.css: Unicron ships no
 //                        app's theme)
 //
 // So the sheet carries, in this order: the fonts, the lockdown theme's slots
@@ -50,6 +51,7 @@ export const THEME = "lockdown"
 export const ROLES = [
   "surface-raised",
   "line-rule",
+  "line-field",
   "text-body",
   "text-label",
   "primary-fill",
@@ -65,7 +67,7 @@ export const ROLES = [
 ]
 
 /** The type roles static/ui.css names; each is a family, a weight, a size and a tracking. */
-export const TYPE = ["ui-emphasis", "caption", "meta", "overline", "code-display", "brand-wordmark"]
+export const TYPE = ["ui-emphasis", "caption", "meta", "overline", "control-strong", "number-count"]
 
 /** The font files the frames load, each family's Latin and Latin Extended subsets, upright. */
 export const FONTS = [

@@ -157,9 +157,9 @@ describe("Health", () => {
     const rows = [row("c1", { title: "Bank (conflict copy from Sam's phone)", conflict_copy: true, views: ["attention"] }), row("x")]
     mount(base({ securityReport: () => Promise.resolve(r), securityCheck }), rows)
     // 1 urgent + 1 important + 1 row in Needs attention.
-    expect(await screen.findByText("003")).toBeInTheDocument()
+    expect(await screen.findByText("3")).toBeInTheDocument()
     expect(toFixCount(r, rows)).toBe(3)
-    expect(screen.getByText("TO FIX")).toBeInTheDocument()
+    expect(screen.getByText("to fix")).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\/100|score/i)
     // Metrics for the kinds the core reports, and no "Old".
     const kinds = screen.getByRole("group", { name: "Findings by kind" })
@@ -180,7 +180,7 @@ describe("Health", () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole("button", { name: "GitHub" }))
     const detail = await screen.findByRole("article", { name: "GitHub" })
-    expect(within(detail).getByText("Health // Weak password")).toBeInTheDocument()
+    expect(within(detail).getByText("Health · Weak password")).toBeInTheDocument()
     expect(within(detail).getByText("Easy-to-guess password")).toBeInTheDocument()
     expect(await within(detail).findByRole("button", { name: /show|reveal/i })).toBeInTheDocument()
     expect(await within(detail).findByRole("group", { name: "Last changed" })).toHaveTextContent("2021.03.14")

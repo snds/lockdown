@@ -84,7 +84,7 @@ export function SayPhrase({ login, open, onClose, onVerified }: { login: string;
       open={open}
       onOpenChange={(o) => !o && close()}
       size="question"
-      overline={`Key check // ${login}`}
+      overline={`Key check · ${login}`}
       title={`Tell ${login} this phrase`}
       description="Say it in person or on a call you trust, never in a message. It works once."
       footer={
@@ -199,7 +199,7 @@ export function PhraseIncomingList({ online, onVerified }: { online: boolean; on
         open={answering !== null}
         onOpenChange={(o) => !o && close()}
         size="question"
-        overline={answering ? `Key check // ${answering.login}` : undefined}
+        overline={answering ? `Key check · ${answering.login}` : undefined}
         title={`Check keys with ${answering?.login ?? ""}`}
         description="Type the nine digits they told you."
         footer={

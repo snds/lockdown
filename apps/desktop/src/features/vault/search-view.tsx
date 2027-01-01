@@ -60,7 +60,7 @@ export function narrowOf(nav: Nav | null, vaults: VaultView[]): Narrow | null {
   if (!nav || nav.area !== "vault") return null
   const scopeName = nav.scope ? scopeTitle(nav.scope, vaults) : null
   if (!scopeName && nav.view === "all") return null
-  const label = scopeName && nav.view !== "all" ? `${scopeName} // ${VIEW_LABELS[nav.view]}` : (scopeName ?? VIEW_LABELS[nav.view])
+  const label = scopeName && nav.view !== "all" ? `${scopeName} · ${VIEW_LABELS[nav.view]}` : (scopeName ?? VIEW_LABELS[nav.view])
   return { label, nav, chosen: nav.view === "archived" || nav.view === "deleted" }
 }
 
@@ -243,7 +243,7 @@ export function SearchView({ rows, selected, onSelect, onChanged, onNotice }: Se
               // field, as Desktop / 11 draws it (a Unicron gap: EmptyState has no flush form).
               <div className={frame.phone ? undefined : "-ms-4"}>
                 <EmptyState
-                  overline={`Search // ${count(0)}`}
+                  overline={`Search · ${count(0)}`}
                   title={`No item for ${q}.`}
                   body={`${here && narrow ? `Nothing in ${narrow.label} matches.` : nothingIn(vaults.map((v) => v.name))} Save it from the browser next time you sign in, or add it here.`}
                   action={

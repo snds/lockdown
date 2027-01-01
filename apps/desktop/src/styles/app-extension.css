@@ -1,16 +1,14 @@
 /*
- * Lockdown's app-extension layer, over the shared core (@unicron/tokens 1.0).
+ * Lockdown's app-extension layer, over the shared core (@unicron/tokens 2).
  *
- * The app's theme, its 28 slots, is declared in lockdown-theme.css and
- * imported first (Unicron 1.1 ships no app's theme). It is switched on once,
+ * The app's theme, its accent (10 slots), is declared in lockdown-theme.css
+ * and imported first (Unicron ships no app's theme). It is switched on once,
  * in each page's HTML: `<html data-theme="lockdown">`, and the `dark` class
  * picks the ground (graphite; no class is stone). Every core role follows
  * both.
  *
  * Tier 2 app roles only, and aliases only: each role below points at a
- * core role (--*), never at a raw value and never at the old `--g-neutral-*`
- * or accent ramps, which are not themed (unicron docs/07-migrating-to-1.0.md
- * §1 and §4). A role that only points at core roles is the same on both
+ * core role (--*), never at a raw value. A role that only points at core roles is the same on both
  * grounds, so each is declared once, on the four selectors the core's own
  * example uses, and follows a nested ground or theme box too. Exposed to
  * Tailwind through this file's own @theme inline block
@@ -42,16 +40,13 @@
   --surface-chrome: var(--surface-ground); /* nav rail, list pane */
   --surface-canvas: var(--surface-ground); /* detail pane */
   --surface-locked: var(--surface-ground); /* the wash over the vault while locked */
-  /* The selected row: the identity colour's soft fill, never a solid. */
-  --surface-selected: var(--primary-soft);
 
   /* "Danger / revoke": revoking a device, moving an item to the trash. */
   --danger: var(--critical-text);
 
   /* Legacy, no new use. "Locked / secure / verified" had its own green.
-     The primary is green now, so a second green would make a selected row,
-     a primary button and "verified" look alike: the word carries it, in
-     body ink. A new "verified" is a neutral Badge with the word. */
+     Body ink until the screens that name it are rebuilt: a new "verified"
+     is Unicron's done status, the one green. */
   --secure: var(--text-body);
   --secure-foreground: var(--surface-ground);
   --secure-text: var(--text-body);
@@ -80,8 +75,6 @@
 
 /* ── Tier 3 · Lockdown-only component knobs ─────────────────────────────── */
 :root {
-  --c-list-row-selected: var(--surface-selected);
-
   /* Density (D92, D475): the settings file's `density` lands on the root
      as `data-density`; rows, panes and the shell read these knobs. Every
      one aliases Tailwind's spacing base from the unicron stylesheet
@@ -153,7 +146,6 @@
 @theme inline {
   --color-surface-chrome: var(--surface-chrome);
   --color-surface-canvas: var(--surface-canvas);
-  --color-surface-selected: var(--surface-selected);
   --color-surface-locked: var(--surface-locked);
   --color-secure: var(--secure);
   --color-secure-foreground: var(--secure-foreground);
@@ -163,18 +155,6 @@
   --color-area-codes: var(--area-codes);
   --color-area-codes-foreground: var(--area-codes-foreground);
   --color-area-codes-text: var(--area-codes-text);
-}
-
-/*
- * A stand-in for a Unicron gap, the same one Warpcore holds (cross-app: one
- * answer). A selected ListRow sits on primary-soft and keeps the label ink
- * for its meta line. On stone that is 4.21 to 1 (#656A66 on #CCE8D2) for
- * 12 px text, under WCAG's 4.5 to 1. So inside a selected row the label ink
- * is the secondary ink, on both grounds. Take this out when ListRow darkens
- * its selected meta itself.
- */
-[data-slot="list-row"][data-selected] {
-  --muted-foreground: var(--text-secondary);
 }
 
 /*

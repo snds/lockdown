@@ -56,7 +56,7 @@ interface IncidentsListProps {
 
 /** Something happened?, the list (brief H4): one row per flow, its "use this when" as the mono line. */
 export function IncidentsList({ list, failed, chosen, onChoose, onTryAgain }: IncidentsListProps) {
-  if (failed && !list) return <EmptyState tone="critical" overline="Something happened // not read" title="Couldn't read the guides." body={failed} actionLabel="Try again" onAction={onTryAgain} />
+  if (failed && !list) return <EmptyState tone="critical" overline="Something happened · not read" title="Couldn't read the guides." body={failed} actionLabel="Try again" onAction={onTryAgain} />
   if (!list)
     return (
       <div aria-busy="true" className="flex flex-col">
@@ -154,7 +154,7 @@ export function IncidentDetail({ id, onOpenItem, onAction, onNotice, onProgress 
   return (
     <article aria-labelledby="flow-title" className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <p className="type-overline text-muted-foreground">{`Something happened // ${done} of ${view.steps.length} done`}</p>
+        <p className="type-overline text-muted-foreground">{`Something happened · ${done} of ${view.steps.length} done`}</p>
         <h2 id="flow-title" className="type-title">
           {view.title}
         </h2>

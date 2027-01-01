@@ -39,7 +39,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
       </ClientProvider>,
     )
     expect(await screen.findByText("No codes yet.")).toBeInTheDocument()
-    expect(screen.getAllByText("Codes // 000").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Codes · 0").length).toBeGreaterThan(0)
     expect(screen.getByText("Add one from the set-up link a site gives you.")).toBeInTheDocument()
     const adds = screen.getAllByRole("button", { name: "Add code" })
     await userEvent.setup().click(adds[adds.length - 1]!)
@@ -73,7 +73,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
         <CodesView rows={[]} onChanged={() => {}} />
       </ClientProvider>,
     )
-    expect(await screen.findByText("Codes // 002")).toBeInTheDocument()
+    expect(await screen.findByText("Codes · 2")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Codes" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Add code" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sign in TV" })).toBeInTheDocument()
@@ -109,7 +109,7 @@ describe("the Codes view on unicron's CodeDisplay", () => {
     await user.clear(search)
     await user.paste("nothing here")
     expect(await screen.findByText("No code for nothing here.")).toBeInTheDocument()
-    expect(screen.getByText("Search // 000")).toBeInTheDocument()
+    expect(screen.getByText("Search · 0")).toBeInTheDocument()
   })
 
   it("under ten codes there is no search field", async () => {

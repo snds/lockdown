@@ -68,7 +68,7 @@ interface AccountsListProps {
  * hang on it and a warning word from the core.
  */
 export function AccountsList({ map, failed, busy, chosen, onChoose, onRecord, onForget, onTryAgain }: AccountsListProps) {
-  if (failed && !map) return <EmptyState tone="critical" overline="Accounts // not read" title="Couldn't read your accounts." body={failed} actionLabel="Try again" onAction={onTryAgain} />
+  if (failed && !map) return <EmptyState tone="critical" overline="Accounts · not read" title="Couldn't read your accounts." body={failed} actionLabel="Try again" onAction={onTryAgain} />
   if (!map)
     return (
       <div aria-busy="true" className="flex flex-col">
@@ -79,7 +79,7 @@ export function AccountsList({ map, failed, busy, chosen, onChoose, onRecord, on
   if (map.providers.length === 0 && map.pending.length === 0)
     return (
       <EmptyState
-        overline={`Accounts // ${count(0)}`}
+        overline={`Accounts · ${count(0)}`}
         title="No accounts yet."
         body="When you sign in to a site with Google, Apple or Microsoft, the browser extension lists it here. You can also set Signed in with on a login."
       />
@@ -154,7 +154,7 @@ function PendingRow({ pending: p, busy, onRecord, onForget }: { pending: Pending
 
 /** A site under a provider, as its row's mono line. */
 function siteLine(l: MapLogin): string {
-  return [l.host && l.host !== l.title ? l.host : null, l.has_password ? null : "no password of its own"].filter(Boolean).join(" // ")
+  return [l.host && l.host !== l.title ? l.host : null, l.has_password ? null : "no password of its own"].filter(Boolean).join(" · ")
 }
 
 interface AccountDetailProps {

@@ -66,7 +66,7 @@ describe("a device request on the needs-you (brief X3 row 3, A1)", () => {
     )
     const block = document.querySelector<HTMLElement>('[data-slot="needs-you"]')!
     expect(block).toHaveTextContent(/^Device request/)
-    expect(block).toHaveTextContent("Enrol a new device // Living-room laptop")
+    expect(block).toHaveTextContent("Enrol a new device · Living-room laptop")
     expect(within(block).getAllByRole("button").map((b) => b.textContent)).toEqual(["Review"])
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     await userEvent.setup().click(within(block).getByRole("button", { name: "Review" }))

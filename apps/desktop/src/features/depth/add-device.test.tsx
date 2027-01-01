@@ -62,15 +62,15 @@ describe("adding a device (brief T2, A1)", () => {
     expect(qr.querySelectorAll("path")).toHaveLength(1)
     expect(
       within(offer).getByRole("progressbar", {
-        name: /^Time left: (09:\d{2}|10:00)$/,
+        name: /^Time left: (9:\d{2}|10:00)$/,
       }),
     ).toBeInTheDocument()
-    expect(offer).toHaveTextContent(/Device link \/\/ (09:\d{2}|10:00) left/i)
+    expect(offer).toHaveTextContent(/Device link · (9:\d{2}|10:00) left/i)
 
     // The new device joined: the compare review on the ApprovalSheet.
     const review = await screen.findByRole("dialog", { name: "Add Phone?" }, SLOW)
     expect(within(review).getByLabelText("Digits to compare")).toHaveTextContent("123 456")
-    expect(review).toHaveTextContent(/New device \/\/ \d{2}:\d{2} left/i)
+    expect(review).toHaveTextContent(/New device · (9:\d{2}|10:00) left/i)
     await armed()
     await user.click(within(review).getByRole("button", { name: "They match" }))
     await waitFor(() => expect(onNotice).toHaveBeenCalledWith("Phone is now one of your devices."))

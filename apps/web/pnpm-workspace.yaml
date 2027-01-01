@@ -6,6 +6,6 @@ overrides:
   # As apps/desktop: @unicron/ui pins its tokens by exact version, which is
   # not on a registry; point the dependency at the same vendored tarball.
   # Swap to the @unicron/ui and @unicron/tokens release URLs
-  # when Unicron 1.1 is released, and delete vendor/unicron/
-  # (docs/plan/62-unicron-1-0.md §1, docs/plan/92-unicron-1-1.md §2).
-  "@unicron/tokens": file:../../vendor/unicron/unicron-tokens-1.1.0.tgz
+  # when that is wanted, and delete vendor/unicron/
+  # (docs/plan/94-unicron-2.md §2).
+  "@unicron/tokens": file:../../vendor/unicron/unicron-tokens-2.7.0.tgz

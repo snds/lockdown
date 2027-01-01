@@ -163,7 +163,7 @@ export function NewItemMenu({ onPick, onNotice = () => {}, trigger, open, onOpen
     <>
       <AdaptiveMenu
         title={sheet ? "What are you saving?" : "New item"}
-        overline={sheet ? `New item // ${vault ? `${vault.name} vault` : "your vault"}` : undefined}
+        overline={sheet ? `New item · ${vault ? `${vault.name} vault` : "your vault"}` : undefined}
         align="end"
         width="auto"
         open={isOpen}
@@ -244,7 +244,7 @@ export function QuickCreateItems({ onPick }: { onPick: (template: string) => voi
   const rows = QUICK_KINDS.map((k) => kinds.find((t) => t.kind === k)).filter((t): t is TemplateView => Boolean(t))
   return (
     <DropdownMenuGroup>
-      <DropdownMenuLabel>Create // long press</DropdownMenuLabel>
+      <DropdownMenuLabel>Create · long press</DropdownMenuLabel>
       {rows.map((t) => (
         <DropdownMenuItem key={t.kind} onClick={() => onPick(t.kind)}>
           <Icon name={templateIcon(t.icon, kindIcon(t.kind))} />

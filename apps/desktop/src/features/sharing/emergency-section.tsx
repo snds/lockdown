@@ -107,7 +107,7 @@ export function EmergencyTab({ grants, contacts, vaults, online, offline = !onli
           Add emergency contact
         </Button>
       </div>
-      {grants.length === 0 && <EmptyState size="sm" overline={`Emergency // ${count(0)}`} title="No emergency contacts." body="Name someone whose fingerprint you compared." />}
+      {grants.length === 0 && <EmptyState size="sm" overline={`Emergency · ${count(0)}`} title="No emergency contacts." body="Name someone whose fingerprint you compared." />}
       {mine.length > 0 && (
         <section aria-label="Your emergency contacts" className="flex flex-col">
           <SectionHeader title="Your emergency contacts" count={mine.length} />
@@ -233,7 +233,7 @@ function GrantDetail({ grant, vaults, online, reason, onGrants, onChanged, onNot
 
   return (
     <div className="flex flex-col gap-6">
-      {paneHeading(`Emergency access // ${STATE_WORDS[grant.state]}`, grant.other, grant.mine ? "Your emergency contact" : "Trusts you")}
+      {paneHeading(`Emergency access · ${STATE_WORDS[grant.state]}`, grant.other, grant.mine ? "Your emergency contact" : "Trusts you")}
       {standing && <p className="type-body text-text-body">{standing}</p>}
       <div className="flex flex-col">
         <FieldRow size={size} label="Waiting period" rule="none">
@@ -287,7 +287,7 @@ function GrantDetail({ grant, vaults, online, reason, onGrants, onChanged, onNot
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={(o) => !o && setAsking(null)}
-        overline={`Emergency access // ${grant.other}`}
+        overline={`Emergency access · ${grant.other}`}
         title={question?.title ?? ""}
         description={question?.description}
         confirmLabel={question?.confirm ?? ""}
@@ -471,7 +471,7 @@ function AddEmergency({ open, contacts, vaults, onOpenPeople, onClose, onAdded }
     <ShareLayer
       open={open}
       onClose={close}
-      overline="Emergency // add a contact"
+      overline="Emergency · add a contact"
       title="Add emergency contact"
       footer={
         <>
@@ -488,7 +488,7 @@ function AddEmergency({ open, contacts, vaults, onOpenPeople, onClose, onAdded }
       phoneAction={ready ? <FloatButton label="Ask them" icon="send" kind="primary" size="l" extended type="submit" form="emergency-add" disabled={picked.length === 0 || busy} /> : undefined}
     >
       {!ready ? (
-        <EmptyState size="sm" overline="Emergency // nobody compared" title="Compare fingerprints first." body="Only someone whose fingerprint you compared can be an emergency contact." actionLabel="Open people" onAction={onOpenPeople} />
+        <EmptyState size="sm" overline="Emergency · nobody compared" title="Compare fingerprints first." body="Only someone whose fingerprint you compared can be an emergency contact." actionLabel="Open people" onAction={onOpenPeople} />
       ) : (
         <form id="emergency-add" aria-label="Add emergency contact" className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
           <Field>

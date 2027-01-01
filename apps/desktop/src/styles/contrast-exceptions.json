@@ -1,206 +1,48 @@
 {
-  "$description": "Contrast exceptions for Lockdown's theme (src/styles/lockdown-theme.css), measured by unicron 1.1's `unicron-contrast` (`pnpm contrast`, CI's desktop job). Each is a pair under its floor with Lockdown's Figma values, with why. The list must match the misses exactly: one that starts passing fails the run, so it cannot go stale. Started from unicron's playground copy (apps/playground/src/app-themes/lockdown.exceptions.json); the misses every theme shares (the critical and needs-you colours) are the core's own.",
+  "$description": "Contrast exceptions for Lockdown's theme (src/styles/lockdown-theme.css), measured by Unicron's `unicron-contrast` (`pnpm contrast`, CI's desktop job). Each is a pair under its floor with Lockdown's Figma values, with why. The list must match the misses exactly: one that starts passing fails the run, so it cannot go stale. The misses every theme shares are the core's own.",
   "app": "lockdown",
   "exceptions": [
     {
-      "id": "body-soft",
-      "modes": [
-        "stone"
-      ],
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "label-raised",
+      "id": "ring-soft",
       "modes": [
         "graphite"
       ],
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "label-soft",
-      "modes": "all",
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "primary-text-soft",
-      "modes": "all",
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "primary-display-raised",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "live-raised",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "live-soft",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "Figma value, solved to the ground with no room for this surface. Flagged for Sean."
-    },
-    {
-      "id": "label-ground-hover",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "body-ground-pressed",
-      "modes": [
-        "stone"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "label-ground-pressed",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "label-raised-hover",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "label-raised-pressed",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
+      "reason": "Figma's bronze. The focus ring over the accent wash on graphite is 2.90 to 1, just under 3 to 1. Lockdown's rows are selected with the neutral 8% fill, so the ring rarely meets this wash. Flagged for Sean."
     },
     {
       "id": "body-soft-hover",
       "modes": [
-        "stone"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "secondary-soft-hover",
-      "modes": [
-        "stone"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "label-soft-hover",
-      "modes": "all",
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "body-accent",
-      "modes": [
-        "stone"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "label-accent",
-      "modes": [
         "graphite"
       ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
+      "reason": "Figma's bronze. Body ink on the accent wash while hovered on graphite is Lc 89.7, a hair under 90."
     },
     {
-      "id": "controls:btn-ink-press-page",
+      "id": "primary-on-fill-pressed-ground",
       "modes": [
         "stone"
       ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
+      "reason": "Figma's bronze. White on the main button while it is pressed on stone is Lc 74.3, a hair under 75, and only while it is held down."
     },
     {
-      "id": "controls:float-glyph-hover",
+      "id": "primary-on-fill-pressed-raised",
       "modes": [
         "stone"
       ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
+      "reason": "Figma's bronze. White on the main button while it is pressed on stone is Lc 74.3, a hair under 75, and only while it is held down."
     },
     {
-      "id": "data-b:live-ground-hover",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:live-raised-hover",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:primary-display-ground-hover",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:live-ground-pressed",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:live-raised-pressed",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:primary-display-ground-pressed",
-      "modes": [
-        "graphite"
-      ],
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:secondary-soft-pressed",
-      "modes": "all",
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "data-b:label-soft-pressed",
-      "modes": "all",
-      "reason": "A contract state (a hover or pressed wash of the ink, 4% and 6% since 1.1; the 8% accent fill; a solid at 85%) over a Figma value with no room for it. Flagged for Sean (Unicron 16 and 35)."
-    },
-    {
-      "id": "gap:body-ground/secondary-ground",
+      "id": "controls:btn-primary-press-page",
       "modes": [
         "stone"
       ],
-      "reason": "Body and secondary text on stone sit under Lc 10 apart. Unicron 21: Figma lightens stone text/secondary by about 0.5 Lc. Flagged for Sean."
+      "reason": "Figma's bronze. White on the main button while it is pressed on stone is Lc 74.3, a hair under 75, and only while it is held down."
     },
     {
-      "id": "gap:body-raised/secondary-raised",
+      "id": "controls:btn-primary-press-raised",
       "modes": [
         "stone"
       ],
-      "reason": "Body and secondary text on stone sit under Lc 10 apart. Unicron 21: Figma lightens stone text/secondary by about 0.5 Lc. Flagged for Sean."
-    },
-    {
-      "id": "gap:body-soft/secondary-soft",
-      "modes": [
-        "stone"
-      ],
-      "reason": "Body and secondary text on stone sit under Lc 10 apart. Unicron 21: Figma lightens stone text/secondary by about 0.5 Lc. Flagged for Sean."
+      "reason": "Figma's bronze. White on the main button while it is pressed on stone is Lc 74.3, a hair under 75, and only while it is held down."
     }
   ]
 }

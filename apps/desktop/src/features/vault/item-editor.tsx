@@ -358,7 +358,7 @@ function EditorForm({
   const where = vault ? `${vault.name} vault` : ""
   const typed = liveTitle(template, rows, title)
   const head: FormHead = {
-    overline: [editing ? `Edit ${name}` : `New ${name}`, where].filter(Boolean).join(" // "),
+    overline: [editing ? `Edit ${name}` : `New ${name}`, where].filter(Boolean).join(" · "),
     title: editing ? plainTitle(item) || template.name : typed || `New ${name}`,
     screen: editing ? `Edit ${name}` : `New ${name}`,
     primary: editing ? "Save" : `Save ${name}`,

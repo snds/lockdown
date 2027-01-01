@@ -45,7 +45,7 @@ const armed = () => act(() => new Promise((r) => setTimeout(r, ARMED_MS)))
 async function openReview() {
   const user = userEvent.setup()
   expect(await screen.findByText("Chrome on Linux wants to pair.")).toBeInTheDocument()
-  expect(screen.getByText(/^Pairing request \/\/ \d\d:\d\d left$/)).toBeInTheDocument()
+  expect(screen.getByText(/^Pairing request · \d\d:\d\d left$/)).toBeInTheDocument()
   await user.click(screen.getByRole("button", { name: "Review" }))
   return { user, dialog: await screen.findByRole("dialog") }
 }
@@ -112,10 +112,10 @@ describe("pairing a browser (brief A1, X3 row 2)", () => {
     expect(await screen.findByText("Chrome on Linux wants to pair.")).toBeInTheDocument()
   }, 10_000)
 
-  it("a pairing request outranks nothing above it: a sign-in request would show first, this one counts as // +1", async () => {
+  it("a pairing request outranks nothing above it: a sign-in request would show first, this one counts as · +1", async () => {
     // Two pairing requests: one block, the second counted.
     mount(fake({ pending: () => Promise.resolve([request, { ...request, request_id: "second", name: "Firefox on Linux", family: "firefox" }]) }))
-    expect(await screen.findByText(/^Pairing request \/\/ \d\d:\d\d left/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Pairing request · \d\d:\d\d left/)).toBeInTheDocument()
     expect(document.querySelectorAll('[data-slot="needs-you"]')).toHaveLength(1)
     expect(document.querySelector('[data-slot="needs-you"]')).toHaveTextContent("+1")
   })

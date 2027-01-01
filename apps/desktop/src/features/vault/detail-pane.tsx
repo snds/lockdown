@@ -142,7 +142,7 @@ export function DetailPane(props: DetailPaneProps) {
         <div role="alert">
           <EmptyState
             tone="critical"
-            overline="Item // not opened"
+            overline="Item · not opened"
             title="Couldn't open this item."
             body={
               <>
@@ -229,7 +229,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
   })
   const site = item.fields.find((f) => f.kind === "url" && f.value)?.value
   // A note's overline already says when it was edited: the line then holds only a site, if any (a state is said once).
-  const mono = [site ? hostOf(site) : null, item.kind === "note" ? null : `edited ${fullDate(item.edited_at)}`].filter(Boolean).join(" // ")
+  const mono = [site ? hostOf(site) : null, item.kind === "note" ? null : `edited ${fullDate(item.edited_at)}`].filter(Boolean).join(" · ")
 
   const fail = (e: unknown) => setActionError(describeError(e))
 
@@ -303,7 +303,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
       ? {
           id: `conflict:${id}`,
           priority: 5,
-          title: "Conflict // 2 copies",
+          title: "Conflict · 2 copies",
           line: `Two devices changed this item at the same time. The other copy: edited ${fullDate(other.edited_at)}.`,
           action: { label: "Keep this copy", onClick: () => setResolving("keep-this") },
           textAction: { label: "Keep other copy", onClick: () => setResolving("keep-other") },
@@ -425,7 +425,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
     setTitleFallback(el.scrollWidth > el.clientWidth + 1)
   }, [art, frame.phone, title])
   const oneLine = frame.phone && !art && !titleFallback
-  const titleClass = `min-w-0 text-foreground ${art || titleFallback ? "type-title" : frame.phone ? "type-display-compact" : "type-display"}`
+  const titleClass = `min-w-0 text-foreground ${!(art || titleFallback) && frame.phone ? "type-large-title" : "type-title"}`
   // The type roles balance their lines (text-wrap), so the cut sits on an inner span that sets its own wrap.
   const titleLines = oneLine ? "block truncate" : "line-clamp-2 break-words"
 
@@ -435,7 +435,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
   const guarded = !trashed && !fillOnly
   const [exposure, setExposure] = useExposure(item.id, guarded && canEdit)
   const detailsSummary =
-    [vault?.name, folder?.path, guarded && canEdit && exposure ? TIER_WORDS[exposure.tier].name : null].filter(Boolean).join(" // ") || `Version ${item.version}`
+    [vault?.name, folder?.path, guarded && canEdit && exposure ? TIER_WORDS[exposure.tier].name : null].filter(Boolean).join(" · ") || `Version ${item.version}`
   const live = canEdit && !trashed
 
   return (
@@ -578,7 +578,7 @@ function ItemOpen({ id, rows, item, setItem, onEdit, onTrashed, onChanged, onNot
                 </FieldRow>
               )}
               <FieldRow size={size} label="Version" action={canEdit ? <FieldRowAction onClick={() => menu.openHistory()}>History</FieldRowAction> : undefined}>
-                {`${item.version} // edited ${fullDate(item.edited_at)}`}
+                {`${item.version} · edited ${fullDate(item.edited_at)}`}
               </FieldRow>
               {item.crown_jewel && live && <EmergencyAccess itemId={item.id} canEdit={canEdit} />}
               {item.crown_jewel && !trashed && canEdit && <ExportOptIn item={item} onChanged={setItem} />}
@@ -774,7 +774,7 @@ function drawUse(item: ItemDetail, template: TemplateView | null, field: FieldRe
             <div className="max-w-105 pb-6" aria-hidden="true">
               <Tile size={parts.size === "stacked" ? "compact" : "default"}>
                 <span className="flex flex-col gap-6">
-                  <span className="type-overline text-muted-foreground">{[face.brand || "Card", parts.vaultName].filter(Boolean).join(" // ")}</span>
+                  <span className="type-overline text-muted-foreground">{[face.brand || "Card", parts.vaultName].filter(Boolean).join(" · ")}</span>
                   <span className="type-number-count text-foreground">•••• •••• •••• ••••</span>
                   <span className="flex gap-6 type-folio text-muted-foreground">
                     {face.expires && <span>Expires {face.expires}</span>}

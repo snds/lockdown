@@ -45,7 +45,7 @@ export function HistoryView({ itemId, title, editable, onClose, onRestored }: Hi
       onOpenChange={(o) => !o && onClose()}
       size="form"
       height="full"
-      overline={`History // ${title}`}
+      overline={`History · ${title}`}
       title={count === null ? "Versions" : countName(count, "version")}
       description="Every save is a version. Going back saves the old one again as the newest."
     >
@@ -129,7 +129,7 @@ function HistoryBody({ itemId, title, editable, onRestored, onCount }: HistoryVi
               render={<div />}
               title={`Version ${v.n}`}
               badge={v.current ? <Badge>Current</Badge> : !v.readable ? <Badge tone="critical">Deleted for good</Badge> : undefined}
-              meta={`${savedAt(v.edited_at)} // ${v.edited_by}`}
+              meta={`${savedAt(v.edited_at)} · ${v.edited_by}`}
               metaStyle="plain"
               detail={v.changed.length > 0 ? `Changed: ${v.changed.join(", ")}` : undefined}
               action={
@@ -158,7 +158,7 @@ function HistoryBody({ itemId, title, editable, onRestored, onCount }: HistoryVi
           setRestoring(null)
           setRestoreError(null)
         }}
-        overline={`${title} // version ${restoring?.n ?? ""}`}
+        overline={`${title} · version ${restoring?.n ?? ""}`}
         title={`Restore version ${restoring?.n ?? ""}?`}
         description="Its fields are saved again as the newest version. The current one stays in the history; where the item is filed stays as it is."
         confirmLabel="Restore"

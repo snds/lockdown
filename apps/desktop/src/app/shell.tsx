@@ -331,7 +331,7 @@ function Sidebar({ collapsed, onCollapsedChange, rows, toFix, sharingMark, setti
       <NavItem label="Search" icon="search" current={current === "search"} mark={{ keys: "/" }} onClick={() => go("search")} />
       {groups ? (
         <>
-          <NavSection title={types === null ? "Items" : `Items // ${countWords(types)} ${types === 1 ? "type" : "types"}`} tree>
+          <NavSection title={types === null ? "Items" : `Items · ${countWords(types)} ${types === 1 ? "type" : "types"}`} tree>
             {row("all")}
             {MAIN_VIEWS.map((v) => row(v))}
             {rows && rows.length > 0 && <NavItem label="More" icon="overflow-menu--horizontal" expanded={moreOpen || inMore} onExpandedChange={setMoreOpen} />}
@@ -363,8 +363,7 @@ function StatusLine({ surface, children }: { surface: Surface; children?: ReactN
   const { nav, go } = usePlaces()
   const { vaults } = useVaults()
   const extra = useCrumbExtra()
-  // Written in capitals here: a crumb that is a button does not take the line's capitals (a unicron gap, doc 64 §7).
-  const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label.toUpperCase(), onClick: c.place ? () => go(c.place as string) : undefined }))
+  const crumbs = crumbsOf(nav, vaults, surface, isMac(), extra).map((c) => ({ label: c.label, onClick: c.place ? () => go(c.place as string) : undefined }))
   return <AppFrameStatusLine crumbs={crumbs}>{children}</AppFrameStatusLine>
 }
 
@@ -461,7 +460,7 @@ function VaultListHead({
     ? crumbsOf({ area: "vault", view: "all", scope: nav.scope }, vaults, "desktop", false)
         .slice(1)
         .map((c) => c.label)
-        .join(" // ")
+        .join(" · ")
     : ""
   const scopeName = scopeWords || "All vaults"
   // A sideways swipe (or an arrow key on the head) steps the scope: All vaults, then each vault.
@@ -484,7 +483,7 @@ function VaultListHead({
         action={
           <AdaptiveMenu
             title="Show"
-            overline={`Items // ${scopeName}`}
+            overline={`Items · ${scopeName}`}
             align="end"
             trigger={
               <FilterChip kind="trigger" aria-label="More kinds and lists">
@@ -521,7 +520,7 @@ function VaultListHead({
     </div>
   )
   const head: PageHeadFromShell = {
-    overline: types === null ? scopeName : `${scopeName} // ${countWords(types)} ${types === 1 ? "type" : "types"}`,
+    overline: types === null ? scopeName : `${scopeName} · ${countWords(types)} ${types === 1 ? "type" : "types"}`,
     title: nav.view === "all" ? "Items" : VIEW_LABELS[nav.view],
     count: counts ? counts[nav.view] : undefined,
     switcher: { label: "Switch vault", "aria-haspopup": "dialog", onClick: () => setSwitching(true), onSwipe: (direction) => step(direction === "next" ? 1 : -1) },
@@ -543,7 +542,7 @@ function VaultListHead({
       <AdaptivePopover
         open={switching}
         onOpenChange={setSwitching}
-        overline={`Vaults // ${countWords(vaults.length)}`}
+        overline={`Vaults · ${countWords(vaults.length)}`}
         title="Switch vault"
         align="start"
         height={frame.phone ? "content" : undefined}

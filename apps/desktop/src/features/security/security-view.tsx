@@ -345,7 +345,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
     <>
       {findings.length === 0 && !open && (
         <EmptyState
-          overline={`Health // ${count(0)}`}
+          overline={`Health · ${count(0)}`}
           title="All clear."
           body={
             report.passwords === 1
@@ -431,7 +431,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
                 metaStyle="plain"
                 selected={selectedItem === r.id}
                 title={r.title}
-                meta={[kindWord(r.kind), r.expires_at?.replaceAll("-", ".")].filter(Boolean).join(" // ")}
+                meta={[kindWord(r.kind), r.expires_at?.replaceAll("-", ".")].filter(Boolean).join(" · ")}
                 status={expiryStatus(r.expires_in_days)}
                 onClick={() => openItem(r.id)}
               />
@@ -477,7 +477,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
               ? "Off"
               : !report.breach.checked_at
                 ? "Not checked yet"
-                : `${breached ? `${breached.toLocaleString("en-US")} breached` : "No breaches"} // checked ${clockWords(report.breach.checked_at * 1000)}`}
+                : `${breached ? `${breached.toLocaleString("en-US")} breached` : "No breaches"} · checked ${clockWords(report.breach.checked_at * 1000)}`}
           </FieldRow>
         )}
         {!web && report && (
@@ -560,7 +560,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
         onNotice={say}
       />
     ) : (
-      <EmptyState overline="Health // fixed" title="Nothing open." body="That finding is no longer on the list." />
+      <EmptyState overline="Health · fixed" title="Nothing open." body="That finding is no longer on the list." />
     )
   ) : open.place === "item" ? (
     <DetailPane
@@ -670,7 +670,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
           detail
         ) : (
           <>
-            {subTitle && <h2 className={frame.phone ? "type-display-compact" : "type-title"}>{subTitle}</h2>}
+            {subTitle && <h2 className={frame.phone ? "type-large-title" : "type-title"}>{subTitle}</h2>}
             {subList}
           </>
         )}
@@ -683,11 +683,11 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   // The hero's overline: on a phone when it was checked (Mobile / 09); beside the sidebar, whose vaults (Desktop / 07),
   // as the status line already says when.
   const heroLabel = checking
-    ? "Health // checking"
+    ? "Health · checking"
     : !frame.phone && vaults.length > 0
-      ? `Health // ${vaults.map((v) => v.name).join(" + ")}`
+      ? `Health · ${vaults.map((v) => v.name).join(" + ")}`
       : checkedAt
-        ? `Health // checked ${clockWords(checkedAt * 1000)}`
+        ? `Health · checked ${clockWords(checkedAt * 1000)}`
         : "Health"
   const kinds = report ? kindCounts(report) : null
   // The report could not be read: nothing to say about passwords, never an all-clear (cross-app §9). The lists
@@ -695,7 +695,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
   const unread = !web && readError && !report && (
     <EmptyState
       tone="critical"
-      overline="Health // not read"
+      overline="Health · not read"
       title="Couldn't read your health report."
       body={readError}
       actionLabel="Try again"
@@ -722,7 +722,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
       )}
       {fixLists}
       {itemLists}
-      {web && attention.length === 0 && expiring.length === 0 && rows && <EmptyState overline={`Health // ${count(0)}`} title="Nothing needs you." body="No item needs attention or expires soon." />}
+      {web && attention.length === 0 && expiring.length === 0 && rows && <EmptyState overline={`Health · ${count(0)}`} title="Nothing needs you." body="No item needs attention or expires soon." />}
       {dismissedList}
     </div>
   )
@@ -750,7 +750,7 @@ export function SecurityView({ rows: given, onDevices, onRecovery, onChanged, on
               valueTone="primary"
               label={heroLabel}
               value={report ? count(toFix) : "—"}
-              unit="TO FIX"
+              unit="to fix"
               aria-label={report ? `${countName(toFix, "thing", "things")} to fix` : undefined}
             />
             <div className="absolute end-0 -top-2">{checkNow}</div>

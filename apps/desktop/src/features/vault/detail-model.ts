@@ -152,7 +152,7 @@ export function overlineOf(item: ItemDetail, template: TemplateView | null, fact
   if (item.state === "archived") parts.push("archived")
   if (item.state === "trashed") parts.push("recently deleted")
   if (facts.conflict) parts.push("conflict copy")
-  return parts.join(" // ")
+  return parts.join(" · ")
 }
 
 /** The words a card's art shows, from its real fields only (brief I2; no last four: wish W1). */

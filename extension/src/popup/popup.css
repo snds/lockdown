@@ -8,7 +8,7 @@
  * in-page frame uses this sheet; it stays plain (static/ui.css).
  */
 @import "@unicron/ui/styles";
-/* Lockdown's theme: Unicron 1.1 ships no app's theme (a copy of the desktop's; test/tokens.spec.ts keeps them equal). */
+/* Lockdown's theme: Unicron ships no app's theme (a copy of the desktop's; test/tokens.spec.ts keeps them equal). */
 @import "./lockdown-theme.css";
 @source "./";
 

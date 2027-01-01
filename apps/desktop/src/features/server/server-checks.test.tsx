@@ -44,7 +44,7 @@ describe("Settings → This server", () => {
     expect(await screen.findByText(/Agrees with this server's log \(its copy has 12 entries\)/)).toBeInTheDocument()
     expect(screen.getByText("Named by the server")).toBeInTheDocument()
     expect(screen.getByText("Passed")).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: /Log mirrors/ })).toHaveTextContent("01")
+    expect(screen.getByRole("heading", { name: /Log mirrors/ })).toHaveTextContent("1")
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 

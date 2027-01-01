@@ -102,7 +102,7 @@ export function OncePage({ page, onClose }: OncePageProps) {
     <Dialog open={open} onOpenChange={(o) => !o && close()} closeOnOutsideClick={false}>
       <DialogContent data-print-page="" size="viewer" ref={viewerRef} initialFocus={viewerRef}>
         <DialogHeader>
-          <DialogOverline>Recovery kit // shown once</DialogOverline>
+          <DialogOverline>Recovery kit · shown once</DialogOverline>
           <DialogTitle>
             {page?.title}
           </DialogTitle>
