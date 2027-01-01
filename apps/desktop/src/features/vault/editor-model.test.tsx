@@ -26,8 +26,10 @@ const existingLogin: ItemDetail = {
 }
 
 describe("the editor's model (D110)", () => {
-  it("a new login's password is made by the core on save, by default; an edit keeps the one it has (Lockdown 29)", () => {
+  it("a new login's password is the one the core made for the form; an edit keeps the one it has (D1058)", () => {
     expect(initialRows(login, null).find((r) => r.fieldId === "pw")?.secret).toBe("generate")
+    expect(buildChanges(initialRows(login, null).map((r) => (r.fieldId === "pw" ? { ...r, made: 4 } : r)))).toContainEqual({ field_id: "pw", action: "made", made: 4 })
+    // None made yet: the core makes it on save.
     expect(buildChanges(initialRows(login, null))).toContainEqual({ field_id: "pw", action: "generate" })
     expect(initialRows(login, existingLogin).find((r) => r.fieldId === "pw")?.secret).toBe("keep")
     // Other kinds start empty, as before.
@@ -106,9 +108,9 @@ describe("the editor's model (D110)", () => {
 describe("the editor's zones (brief E2)", () => {
   it("puts each kind's essentials first, and the rest under More options", () => {
     const essentials = (t: typeof login) => initialRows(t, null).filter((r) => isEssential(t, r)).map((r) => r.fieldId)
-    expect(essentials(login)).toEqual(["user", "pw", "url.0"])
+    expect(essentials(login)).toEqual(["user", "pw", "url.0", "notes"])
     expect(essentials(wifi)).toEqual(["wifi.ssid", "wifi.passphrase", "wifi.security"])
-    // A kind with no list of its own: its first section and every required field, never Notes.
+    // A kind with no list of its own: its first section and every required field, never Notes (a login's board shows them).
     const passport = TEMPLATES.kinds.find((t) => t.id === "identity/passport")!
     expect(essentials(passport)).toEqual(["passport.number", "passport.country", "expires_at"])
   })

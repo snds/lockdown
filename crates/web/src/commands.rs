@@ -466,6 +466,27 @@ fn dispatch(web: &mut WebVault, cmd: &str, args: &Value) -> AppResult<Reply> {
                     .generator_preview(&recipe, url.as_deref(), rule.as_deref())?,
             )
         }
+        // A password made for an open form (D1058): its number crosses; the
+        // value only when the person shows or copies it.
+        "make_secret" => {
+            let recipe: lockdown_app::Recipe = req(args, "recipe")?;
+            let url: Option<String> = opt(args, "url")?;
+            let rule: Option<String> = opt(args, "rule")?;
+            json(web.app().make_secret(
+                &recipe,
+                url.as_deref(),
+                rule.as_deref(),
+                opt(args, "replaces")?,
+            )?)
+        }
+        "made_secret" => {
+            let value = web.app().made_secret(req(args, "made")?)?;
+            Ok(Reply::Bytes(Zeroizing::new(value.expose().to_vec())))
+        }
+        "drop_made" => {
+            web.app().drop_made(req(args, "made")?)?;
+            done()
+        }
         "site_rule" => json(web.app().site_rule(&req::<String>(args, "url")?)),
         // A secret (the network's password is in the code): bytes, gated.
         "wifi_qr" => {

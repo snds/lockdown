@@ -37,6 +37,8 @@ export interface EditorRow {
   quiet?: boolean
   /** With `generate`: the person's options (D230); the template's rule when absent. */
   recipe?: Recipe
+  /** With `generate`: the number of the one the core made and keeps for this form (D1058). */
+  made?: number
 }
 
 const SECRET_CONTROLS: readonly Control[] = ["secret", "secret-multiline", "totp", "passkey"]
@@ -104,7 +106,7 @@ export function initialRows(template: TemplateView, item: ItemDetail | null): Ed
         original: secret ? "" : (f?.value ?? ""),
         text: secret ? "" : (f?.value ?? ""),
         flag: f?.value === "true",
-        // A new login's password is made by the core on save, masked, unless the person types one (Lockdown 29).
+        // A new login's password is made by the core, hidden until the person shows it, unless they type one (D1058).
         secret: f ? "keep" : !item && template.kind === "login" && !template.variant && t.control === "secret" && t.generator ? "generate" : "type",
         // A field of the person's own template (D232) names its kind when it is added to an item.
         customKind: t.field_id.startsWith("tpl.") ? kindOfControl(t.control) : null,
@@ -230,7 +232,9 @@ export function buildChanges(rows: EditorRow[]): FieldChangeInput[] {
       continue
     }
     if (secret) {
-      if (r.secret === "generate") out.push({ field_id: id, ...custom, action: "generate", ...(r.recipe ? { recipe: r.recipe } : {}) })
+      if (r.secret === "generate" && r.made !== undefined) out.push({ field_id: id, ...custom, action: "made", made: r.made })
+      // Not made yet: the core makes one as it saves.
+      else if (r.secret === "generate") out.push({ field_id: id, ...custom, action: "generate", ...(r.recipe ? { recipe: r.recipe } : {}) })
       else if (r.secret === "remove" && r.exists) out.push({ field_id: id, action: "remove" })
       else if (r.secret === "type" && r.text !== "") out.push({ field_id: id, ...custom, action: "set", secret: encodeSecret(r.text) })
       else if (r.exists) out.push({ field_id: id, action: "keep" })
@@ -269,12 +273,11 @@ export const DERIVED_TITLE: Record<string, string> = {
 
 /**
  * The essentials of each kind, in order (brief E2, zone 1): what is always
- * in view. A login's one-time code sits behind its own switch; the vault
- * row follows them all. A kind left out here shows its title, its first
+ * in view, after the title. A kind left out here shows its title, its first
  * section and every required field.
  */
 export const ESSENTIALS: Record<string, readonly string[]> = {
-  login: ["url.0", "user", "pw"],
+  login: ["user", "pw", "url.0", "notes"],
   card: ["card.number", "card.holder", "card.expiry", "card.cvc"],
   note: ["body"],
   code: ["code.0"],

@@ -187,9 +187,23 @@ function needPassword(gate: GateInput | undefined, what: string) {
   if (gate.password.trim().toLowerCase() === "wrong") fail("refused", "The password didn't match.")
 }
 
+/** What the core says a recipe makes. */
+function generatorPreview(r: Recipe): GeneratorPreview {
+
+  // The core's own rule (crates/app/src/strength.rs `bits_word`): weak under 50 bits, fair under 75, else strong.
+  const word = (bits: number): GeneratorPreview["strength"] => (bits < 50 ? "weak" : bits < 75 ? "fair" : "strong")
+  if (r.style === "words") {
+    const bits = Math.round(r.words * Math.log2(7776) * 10) / 10
+    return { words: `${r.words} words${r.separator ? `, separated by “${r.separator}”` : ""}${r.number ? ", with a number" : ""}`, bits, strength: word(bits), site: null }
+  }
+  const bits = Math.round(r.length * (r.symbols ? 6.5 : 5.9) * 10) / 10
+  return { words: `${r.length} characters: letters${r.digits ? ", digits" : ""}${r.symbols ? " and symbols" : ""}`, bits, strength: word(bits), site: null }
+}
+
 /** Builds the base answers over one world. */
 export function commands(world: World): Record<string, Handler> {
   const dismissed = new Set<string>()
+  let made = 0
   const byId = (id: unknown): WItem => {
     const item = world.items.find((i) => i.id === id)
     if (!item) fail("refused", "There is no such item in this vault.")
@@ -214,7 +228,7 @@ export function commands(world: World): Record<string, Handler> {
     for (const c of changes) {
       if (!c.field_id || c.action === "remove") continue
       if (c.secret) fields[c.field_id] = new TextDecoder().decode(Uint8Array.from(c.secret))
-      else if (c.action === "generate") fields[c.field_id] = "Quartz-Meadow-Lantern-4471"
+      else if (c.action === "generate" || c.action === "made") fields[c.field_id] = "Quartz-Meadow-Lantern-4471"
       else if (c.text !== undefined) fields[c.field_id] = c.text
       else if (c.flag !== undefined) fields[c.field_id] = String(c.flag)
     }
@@ -233,7 +247,7 @@ export function commands(world: World): Record<string, Handler> {
       else if (c.action === "set") {
         if (c.secret) item.fields[c.field_id] = new TextDecoder().decode(Uint8Array.from(c.secret))
         else if (c.text !== undefined) item.fields[c.field_id] = c.text
-      } else if (c.action === "generate") item.fields[c.field_id] = "Quartz-Meadow-Lantern-4471"
+      } else if (c.action === "generate" || c.action === "made") item.fields[c.field_id] = "Quartz-Meadow-Lantern-4471"
     }
     touchItem(item)
     return item.version
@@ -649,17 +663,14 @@ export function commands(world: World): Record<string, Handler> {
         .filter((i) => vaultId(i.vault) === a.vaultId && i.id !== a.except && (i.state ?? "live") === "live")
         .slice(0, 8)
         .map((i) => ({ item_id: i.id, title: i.title, kind: i.kind, crown_jewel: i.crown ?? false, fields: Object.keys(i.fields).map((f) => ({ field_id: f, label: f, secret: f === "pw", code: f.startsWith("code.") })) })),
-    generator_preview: (a): GeneratorPreview => {
-      const r = a.recipe as Recipe
-      // The core's own rule (crates/app/src/strength.rs `bits_word`): weak under 50 bits, fair under 75, else strong.
-      const word = (bits: number): GeneratorPreview["strength"] => (bits < 50 ? "weak" : bits < 75 ? "fair" : "strong")
-      if (r.style === "words") {
-        const bits = Math.round(r.words * Math.log2(7776) * 10) / 10
-        return { words: `${r.words} words${r.separator ? `, separated by “${r.separator}”` : ""}${r.number ? ", with a number" : ""}`, bits, strength: word(bits), site: null }
-      }
-      const bits = Math.round(r.length * (r.symbols ? 6.5 : 5.9) * 10) / 10
-      return { words: `${r.length} characters: letters${r.digits ? ", digits" : ""}${r.symbols ? " and symbols" : ""}`, bits, strength: word(bits), site: null }
+    make_secret: (a) => {
+      made += 1
+      return { made, ...generatorPreview(a.recipe as Recipe) }
     },
+    made_secret: () => bytes("vX7q&Lm2rTp9k!Wz4eHs"),
+    copy_made: () => copied(),
+    drop_made: () => undefined,
+    generator_preview: (a) => generatorPreview(a.recipe as Recipe),
     wifi_qr: (a) => qrGrid(byId(a.id).n * 7919),
     log_away: (a) => {
       const item = byId(a.id)

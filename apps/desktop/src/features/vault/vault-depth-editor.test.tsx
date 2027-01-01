@@ -55,7 +55,7 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     expect(await screen.findByRole("heading", { name: "New passport" })).toBeInTheDocument()
     await user.type(screen.getByLabelText("Title"), "My passport")
     await user.type(screen.getByLabelText("Passport number"), "X1234567")
-    await user.click(screen.getByRole("button", { name: "Save passport" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(addItem).toHaveBeenCalled())
     const sent = addItem.mock.calls[0]![0]
     expect(sent.kind).toBe("identity/passport")
@@ -73,7 +73,7 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     // Left empty, the template's name is the title: it waits in More options.
     await moreOptions(user)
     await user.type(screen.getByLabelText("Title"), "Leisure centre")
-    await user.click(screen.getByRole("button", { name: "Save gym locker" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(addItem).toHaveBeenCalled())
     const sent = addItem.mock.calls[0]![0]
     expect(sent.kind).toBe(`user:${GYM.id}`)
@@ -90,16 +90,16 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
           : { words: "20 characters", bits: 125, strength: "strong" as const, site: { host: "example.com", rule: "minlength: 8;", words: "at least 8 characters", source: "published" as const } },
       ),
     )
-    mount(fakeClient({ templates, addItem, generatorPreview }), { kind: "login", item: null })
+    let n = 0
+    const makeSecret = vi.fn<Client["makeSecret"]>((recipe) => generatorPreview(recipe).then((p) => ({ made: (n += 1), ...p })))
+    mount(fakeClient({ templates, addItem, generatorPreview, makeSecret, dropMade: () => Promise.resolve() }), { kind: "login", item: null })
     const user = userEvent.setup()
     await screen.findByRole("heading", { name: "New login" })
     await user.type(screen.getByLabelText("Website"), "https://example.com")
-    // A new login makes its password on save by default (Lockdown 29): no Generate press needed.
-    // Made when you save, with the core's words and its strength; never a value.
-    expect(screen.getByText("Made when you save")).toBeInTheDocument()
-    expect(await screen.findByText(/20 characters · Strong/)).toBeInTheDocument()
-    // OPTIONS opens the picker: a popover with its header (brief E3), and no DONE.
-    await user.click(screen.getByRole("button", { name: "Options for password" }))
+    // A new login's password is made by the core (D1058): no Generate press needed. Its words, never its value.
+    expect(await screen.findByText(/^20 characters\./)).toBeInTheDocument()
+    // Change opens the picker: a popover with its header (brief E3), and no DONE.
+    await user.click(screen.getByRole("button", { name: "Change password options" }))
     const picker = await screen.findByRole("dialog", { name: "Password options" })
     expect(within(picker).queryByRole("button", { name: "Done" })).not.toBeInTheDocument()
     expect(await within(picker).findByText(/example.com's published rules apply/)).toBeInTheDocument()
@@ -110,17 +110,18 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     await user.tab()
     expect(await within(picker).findByText(/about 65 bits/)).toBeInTheDocument()
     expect(within(picker).getByText("Fair")).toBeInTheDocument()
-    expect(generatorPreview).toHaveBeenLastCalledWith(expect.objectContaining({ style: "words", words: 5 }), "https://example.com", undefined)
+    expect(generatorPreview).toHaveBeenCalledWith(expect.objectContaining({ style: "words", words: 5 }), "https://example.com", undefined)
     // Changes apply as made: Escape closes the picker and keeps them.
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Password options" })).not.toBeInTheDocument())
-    expect(screen.getByRole("dialog", { name: "example.com" })).toBeInTheDocument()
-    await moreOptions(user)
+    expect(screen.getByRole("dialog", { name: "New login" })).toBeInTheDocument()
     await user.type(screen.getByLabelText("Title"), "Example")
-    await user.click(screen.getByRole("button", { name: "Save login" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(addItem).toHaveBeenCalled())
     const pw = addItem.mock.calls[0]![0].fields.find((f) => f.field_id === "pw")
-    expect(pw).toEqual({ field_id: "pw", action: "generate", recipe: { style: "words", words: 5, separator: "-", capitalize: false, number: false } })
+    // The one made with those options is the one saved.
+    expect(makeSecret).toHaveBeenLastCalledWith(expect.objectContaining({ style: "words", words: 5, separator: "-" }), undefined, expect.toBeOneOf([undefined, "minlength: 8;"]))
+    expect(pw).toEqual({ field_id: "pw", action: "made", made: n })
   })
 
   it("adds a link to another item's field and a code of your own (D235)", async () => {
@@ -140,7 +141,7 @@ describe("vault depth in the editor (docs/plan/21-vault-depth.md)", () => {
     }
     mount(fakeClient({ templates, editItem, linkTargets, approvalRoute: () => Promise.resolve({ route: "window", method: "window" }) }), { kind: "custom", item: note })
     const user = userEvent.setup()
-    await screen.findByRole("heading", { name: "Guest info" })
+    await screen.findByRole("heading", { name: /^Edit / })
     await moreOptions(user)
     await user.click(screen.getByRole("button", { name: "Add field" }))
     await user.type(screen.getByLabelText("New field's label"), "Wi-Fi password")

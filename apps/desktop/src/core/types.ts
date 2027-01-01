@@ -460,7 +460,7 @@ export interface FieldChangeInput {
   label?: string
   /** For a field added by hand: a `CustomKindView.kind`. */
   kind?: string
-  action: "keep" | "set" | "generate" | "remove"
+  action: "keep" | "set" | "generate" | "made" | "remove"
   text?: string
   secret?: number[]
   flag?: boolean
@@ -468,6 +468,8 @@ export interface FieldChangeInput {
   match_rule?: string
   /** With `generate`: the person's options (D230). */
   recipe?: Recipe
+  /** With `made`: the number of the value the core made for this form and keeps (D1058). */
+  made?: number
 }
 
 // --- organization (docs/plan/15-organization.md) --------------------------------
@@ -724,6 +726,11 @@ export interface GeneratorPreview {
   bits: number
   strength: "weak" | "fair" | "strong"
   site: SiteRuleView | null
+}
+
+/** A password the core made for an open form and keeps until it is saved (D1058): its number and what made it, never the value. */
+export interface Made extends GeneratorPreview {
+  made: number
 }
 
 /** A sign-in on someone else's screen (D237). */

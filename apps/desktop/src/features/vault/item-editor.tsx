@@ -1,26 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 
 import {
-  AdaptiveMenu,
-  AdaptiveMenuRadioGroup,
-  AdaptiveMenuRadioItem,
   Banner,
   Button,
   ConfirmDialog,
   Dialog,
   DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverline,
   DialogTitle,
   Field,
   FieldLabel,
-  FieldRow,
-  FieldRowAction,
-  FieldRowValue,
   FloatButton,
-  Icon,
   NativeSelect,
   NativeSelectOption,
   SectionHeader,
@@ -46,8 +39,9 @@ import { TagsEditor } from "@/features/organization/tags-editor"
 import { useVaults } from "@/features/organization/vaults-context"
 import { AliasField } from "@/features/bridges/alias-field"
 
-import { DERIVED_TITLE, ESSENTIALS, buildChanges, customRow, holdsValue, hostOf, inSentence, initialRows, isEssential, repeatRow, wipeRows, type EditorRow } from "./editor-model"
+import { DERIVED_TITLE, ESSENTIALS, buildChanges, customRow, holdsValue, inSentence, initialRows, isEssential, repeatRow, wipeRows, type EditorRow } from "./editor-model"
 import { FieldControl } from "./field-control"
+import { ItemFold } from "./item-card"
 
 export interface EditorTarget {
   /**
@@ -78,27 +72,24 @@ const FORM_ID = "item-editor-form"
 
 /** What the form tells the layer around it: its header's words, whether anything was typed, and how to save. */
 interface FormHead {
-  overline: string
+  /** "New login", "Edit card". */
   title: string
-  /** The phone's top bar: the screen's own name ("New login"). */
-  screen: string
-  primary: string
   busy: boolean
 }
 
 /**
  * The one editor for every kind (D110; brief E2), drawn from the core's
  * template: a Form. On a desktop (and at the medium width) a dialog, form
- * 640 (Desktop / 05): the overline (`NEW LOGIN // PERSONAL VAULT`), the
- * title following what is typed, CANCEL and SAVE {KIND}. On a phone a
+ * 640 (the New login board, D1058): "New login", the fields, where to
+ * save it, Cancel and Save. On a phone a
  * full-screen layer (Mobile / 07): close, the screen's name, and the
  * checkmark as the one primary in the top bar, where it stays while the
  * keyboard is up. The essentials come first; More options holds the rest
  * of the template, the organization block, fields of your own and the
  * crown-jewel switch. Closing with anything typed asks "Discard changes?",
  * focus on KEEP EDITING. Saving sends each field once: a secret as bytes
- * when retyped, `keep` when not (its bytes never cross back), `generate`
- * for the core to make.
+ * when retyped, `keep` when not (its bytes never cross back), `made`
+ * for the one the core made while the form was open.
  */
 export function ItemEditor({ target, onClose, onSaved }: ItemEditorProps) {
   const { forTemplate, error: templatesError, templates } = useTemplates()
@@ -131,13 +122,13 @@ export function ItemEditor({ target, onClose, onSaved }: ItemEditorProps) {
   if (phone) {
     return (
       <Sheet open={open} onOpenChange={(o) => !o && requestClose()}>
-        <SheetContent side="bottom" height="full" showCloseButton={false} aria-label={head?.screen ?? fallbackTitle}>
+        <SheetContent side="bottom" height="full" showCloseButton={false} aria-label={head?.title ?? fallbackTitle}>
           <div className="px-4">
             <TopBar
-              title={head?.screen ?? fallbackTitle}
+              title={head?.title ?? fallbackTitle}
               titleAs="h1"
               start={<FloatButton label="Close" icon="close" size="l" tooltip={false} onClick={requestClose} />}
-              actions={head ? <FloatButton label={head.primary} icon="checkmark" kind="primary" size="l" type="submit" form={FORM_ID} disabled={head.busy} /> : undefined}
+              actions={head ? <FloatButton label="Save" icon="checkmark" kind="primary" size="l" type="submit" form={FORM_ID} disabled={head.busy} /> : undefined}
             />
           </div>
           <SheetBody>{body()}</SheetBody>
@@ -150,8 +141,8 @@ export function ItemEditor({ target, onClose, onSaved }: ItemEditorProps) {
     <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
       <DialogContent size="form">
         <DialogHeader>
-          <DialogOverline>{head?.overline ?? (target?.item ? "Edit" : "New item")}</DialogOverline>
           <DialogTitle>{head?.title ?? fallbackTitle}</DialogTitle>
+          <DialogDescription>{target?.item ? "Empty fields are taken off the item. The old version stays in History." : "Empty fields are left off the item."}</DialogDescription>
         </DialogHeader>
         {body()}
         {question()}
@@ -226,14 +217,6 @@ function siteOf(rows: EditorRow[]): { url?: string; rule?: string } {
 
 function plainTitle(item: ItemDetail | null): string {
   return item?.fields.find((f) => f.field_id === "title")?.value ?? ""
-}
-
-/** The title the dialog shows while a new item is typed: the website's host, the network's name, else the title. */
-function liveTitle(template: TemplateView, rows: EditorRow[], title: string): string {
-  const of = (id: string) => rows.find((r) => r.fieldId === id)?.text.trim() ?? ""
-  if (template.kind === "login") return hostOf(of("url.0")) || title.trim()
-  if (template.kind === "wi-fi") return of("wifi.ssid") || title.trim()
-  return title.trim()
 }
 
 /** Plain words for a group of fields: each section is a group named by its header. */
@@ -346,7 +329,7 @@ function EditorForm({
   const own = sections.find((s) => s.name === "Your fields")
   const templateSections = sections.filter((s) => s !== own)
   // More options is open on an edit when anything inside holds a value; shut on a new item.
-  const [moreOpen, setMoreOpen] = useState(() => editing && (later.some(holdsValue) || (Boolean(titleHint) && plainTitle(item) !== "") || (item?.organization?.tags.length ?? 0) > 0 || Boolean(item?.organization?.folder) || Boolean(item?.organization?.favourite)))
+  const [moreOpen, setMoreOpen] = useState(() => editing && (later.some(holdsValue) || Boolean(loginCode?.exists) || (item?.organization?.tags.length ?? 0) > 0 || Boolean(item?.organization?.folder) || Boolean(item?.organization?.favourite)))
 
   // Plain words from this form that a password shouldn't lean on (the strength estimate's context).
   const context = useMemo(
@@ -355,13 +338,8 @@ function EditorForm({
   )
 
   const name = inSentence(template.name)
-  const where = vault ? `${vault.name} vault` : ""
-  const typed = liveTitle(template, rows, title)
   const head: FormHead = {
-    overline: [editing ? `Edit ${name}` : `New ${name}`, where].filter(Boolean).join(" · "),
-    title: editing ? plainTitle(item) || template.name : typed || `New ${name}`,
-    screen: editing ? `Edit ${name}` : `New ${name}`,
-    primary: editing ? "Save" : `Save ${name}`,
+    title: editing ? `Edit ${name}` : `New ${name}`,
     busy,
   }
   const headKey = JSON.stringify(head)
@@ -389,7 +367,7 @@ function EditorForm({
     if (filed !== (was.folder ?? "")) changes.push({ field_id: "org.folder", action: "set", text: filed })
     if (tags.join("\n") !== was.tags.join("\n")) changes.push({ field_id: "org.tags", action: "set", text: tags.join("\n") })
     if (favourite !== was.favourite) changes.push({ field_id: "org.favourite", action: "set", flag: favourite })
-    const generated = changes.some((c) => c.action === "generate")
+    const generated = changes.some((c) => c.action === "generate" || c.action === "made")
     try {
       let id: string
       if (item) {
@@ -432,33 +410,20 @@ function EditorForm({
       error={r.fieldId === "user" ? aliasError : undefined}
     />
   )
-  const titleField = <TextField id="editor-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} required={!titleHint} autoComplete="off" helper={titleHint} />
+  const titleField = <TextField id="editor-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} required={!titleHint} autoComplete="off" placeholder={titleHint} />
   const firstSite = essential.find((r) => r.fieldId === "url.0")
 
   const saveError = error && <Banner tone="critical" size="compact" title="Not saved" body={error} />
-  const vaultRow = (
-    <FieldRow
-      label="Vault"
-      size={phone ? "stacked" : "default"}
-      rule="none"
-      action={
-        !editing && vaults.length > 1 ? (
-          <AdaptiveMenu title="Save in which vault?" overline="Vault" trigger={<FieldRowAction aria-label="Change vault">Change</FieldRowAction>}>
-            <AdaptiveMenuRadioGroup value={vaultId} onValueChange={setVaultId}>
-              {vaults
-                .filter((v) => v.sharing?.right !== "view")
-                .map((v) => (
-                  <AdaptiveMenuRadioItem key={v.id} value={v.id} icon="locked">
-                    {v.name}
-                  </AdaptiveMenuRadioItem>
-                ))}
-            </AdaptiveMenuRadioGroup>
-          </AdaptiveMenu>
-        ) : undefined
-      }
-    >
-      <FieldRowValue>{vault?.name ?? "This vault"}</FieldRowValue>
-    </FieldRow>
+  const saveTo = !editing && vaults.length > 1 && (
+    <NativeSelect id="editor-vault" value={vaultId} onChange={(e) => setVaultId(e.target.value)}>
+      {vaults
+        .filter((v) => v.sharing?.right !== "view")
+        .map((v) => (
+          <NativeSelectOption key={v.id} value={v.id}>
+            {v.name}
+          </NativeSelectOption>
+        ))}
+    </NativeSelect>
   )
 
   return (
@@ -467,18 +432,26 @@ function EditorForm({
       <fieldset disabled={busy} className="contents">
         <EditorFields phone={phone}>
           {phone && saveError}
-          {!titleHint && titleField}
+          {titleField}
           {essential.map((r) => control(r, r === firstSite ? "none" : "inline"))}
-          {loginCode && !loginCode.exists && (
-            <ToggleRow id="editor-add-code" label="Add a one-time code" description="Paste the set-up link the site gives you when you turn on two-step sign-in." checked={withCode} onCheckedChange={setWithCode} rule="bottom" />
+          {phone && saveTo && (
+            <Field>
+              <FieldLabel htmlFor="editor-vault">Save to</FieldLabel>
+              {saveTo}
+            </Field>
           )}
-          {loginCode && (withCode || loginCode.exists) && control(loginCode)}
-          {vaultRow}
 
-          <SectionHeader title="More options" level={2} collapsible open={moreOpen} onOpenChange={setMoreOpen}>
-            <div className="flex flex-col gap-6 pt-2">
-              <p className="type-caption text-text-secondary">A field left empty is taken off the item.</p>
-              {titleHint && titleField}
+          <div className="rounded-xl rule-box">
+            <ItemFold title="More options" summary={template.kind === "login" ? "More websites, codes, password rules, your own fields" : "Folder, tags, your own fields"} open={moreOpen} onOpenChange={setMoreOpen}>
+              <div className="flex flex-col gap-6 pt-2 pb-2">
+              {loginCode && (
+                <div className="flex flex-col gap-4">
+                  {!loginCode.exists && (
+                    <ToggleRow id="editor-add-code" label="Add a one-time code" description="Paste the set-up link the site gives you when you turn on two-step sign-in." checked={withCode} onCheckedChange={setWithCode} rule="none" />
+                  )}
+                  {(withCode || loginCode.exists) && control(loginCode)}
+                </div>
+              )}
               {firstSite && !templateSections.some((s) => s.name === firstSite.template?.section) && <Group title={firstSite.template?.section ?? "Websites"}>{control(firstSite, "only")}</Group>}
               {templateSections.map((s) => (
                 <Group key={s.name} title={s.name}>
@@ -568,20 +541,27 @@ function EditorForm({
                     rule="none"
                   />
                 ))}
-            </div>
-          </SectionHeader>
+              </div>
+            </ItemFold>
+          </div>
           {!phone && saveError}
         </EditorFields>
       </fieldset>
       {!phone && (
         <DialogFooter sticky>
-          {editing && <p className="type-caption text-text-secondary me-auto">Saves a new version. The old one stays in History.</p>}
+          {saveTo && (
+            <div className="me-auto flex items-center gap-2">
+              <label htmlFor="editor-vault" className="type-caption shrink-0 text-text-secondary">
+                Save to
+              </label>
+              {saveTo}
+            </div>
+          )}
           <Button type="button" variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="submit" loading={busy}>
-            <Icon name="checkmark" data-icon="inline-start" />
-            {head.primary}
+            Save
           </Button>
         </DialogFooter>
       )}

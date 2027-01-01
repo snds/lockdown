@@ -1,6 +1,4 @@
-import { useState } from "react"
-
-import { Field, FieldLabel, Icon, IconButton, NativeSelect, NativeSelectOption, TextField, ToggleRow, type SecretFieldTextAction } from "@unicron/ui"
+import { Button, Field, FieldLabel, Icon, IconButton, NativeSelect, NativeSelectOption, TextField, ToggleRow, type SecretFieldTextAction } from "@unicron/ui"
 import { SecretField } from "@unicron/ui/security/secret-field"
 
 import type { Control } from "@/core/types"
@@ -9,8 +7,8 @@ import { MATCH_RULES } from "@/features/organization/org-model"
 
 import { isSecretControl, type EditorRow } from "./editor-model"
 import { recipeOf } from "./depth-model"
-import { GeneratorPicker, STRENGTH_WORDS, useGeneratorPreview } from "./generator-options"
 import { LinkPicker } from "./link-picker"
+import { MadeSecret } from "./made-secret"
 import { useStrength } from "./use-strength"
 
 interface FieldControlProps {
@@ -59,9 +57,8 @@ const lower = (s: string) => s.toLowerCase()
  * E2). A secret is unicron's SecretField in edit mode, in one of its
  * states: typed (masked, with Show, and for a password the core's strength
  * word on the 3-segment rule), kept (an edit: empty, "Left empty, it stays
- * as it is."), made when you save (the template's words and the core's
- * strength; OPTIONS opens the generator as a picker), or removed when you
- * save. The window never sees a generated value (D112). A secret over
+ * as it is."), made by the core (`MadeSecret`, D1058), or removed when you
+ * save. A secret over
  * several lines (a private key, a recovery phrase) is the same field with
  * `multiline`, masked until Show. Every other control is a unicron part
  * with no overrides. The empty-field rule is said once, by the editor.
@@ -155,7 +152,7 @@ export function FieldControl({ row, onChange, onDiscard, context = NO_CONTEXT, l
   return (
     <div className="flex flex-col gap-3">
       {row.control === "multiline" ? (
-        <TextField id={id} label={row.label} multiline minRows={row.fieldId === "body" ? 10 : 6} value={row.text} onChange={(e) => onChange({ text: e.target.value })} required={required} helper={hint} />
+        <TextField id={id} label={row.label} multiline minRows={row.fieldId === "body" ? 10 : 2} value={row.text} onChange={(e) => onChange({ text: e.target.value })} required={required} helper={hint} />
       ) : (
         <TextField
           id={id}
@@ -202,9 +199,8 @@ interface SecretControlProps {
   discard?: React.ReactNode
 }
 
-/** A secret in the editor: SecretField edit mode in its four states (brief E2's table). */
+/** A secret in the editor: typed, kept, made or removed. */
 function SecretControl({ id, row, onChange, words, required, hint, strength, site, discard }: SecretControlProps) {
-  const [picking, setPicking] = useState(false)
   const generating = row.secret === "generate"
   const removing = row.secret === "remove"
   const name = lower(row.label)
@@ -218,33 +214,23 @@ function SecretControl({ id, row, onChange, words, required, hint, strength, sit
 
   const recipe = row.recipe ?? recipeOf(row.template?.generator)
   if (generating) {
-    const actions: SecretFieldTextAction[] = [
-      ...(words ? [{ label: "Options", "aria-label": `Options for ${name}`, onClick: () => setPicking(true) }] : []),
-      row.exists
-        ? { label: "Keep", "aria-label": `Keep ${name}`, onClick: () => onChange({ secret: "keep", text: "", recipe: undefined }) }
-        : { label: "Type one instead", onClick: () => onChange({ secret: "type", text: "", recipe: undefined }) },
-    ]
     return (
-      <div className="relative">
-        <SecretField mode="edit" id={id} label={row.label} value="" onChange={() => {}} stateText="Made when you save" actions={actions} description={<GeneratedLine recipe={recipe} custom={row.recipe !== undefined} site={site} words={words} />}>
-          {discard}
-        </SecretField>
-        {words && (
-          <GeneratorPicker
-            id={`${id}-gen`}
-            open={picking}
-            onOpenChange={setPicking}
-            label={row.label}
-            // The popover stands by the field's box: a point at its foot, never focused, so focus goes back to OPTIONS' row.
-            trigger={<span aria-hidden="true" className="absolute bottom-0 left-0 size-0" />}
-            recipe={recipe}
-            onChange={(next) => onChange({ recipe: next })}
-            onUsualRule={row.recipe ? () => onChange({ recipe: undefined }) : undefined}
-            url={site?.url}
-            rule={site?.rule}
-          />
-        )}
-      </div>
+      <MadeSecret
+        id={id}
+        label={row.label}
+        recipe={recipe}
+        custom={row.recipe !== undefined}
+        site={site}
+        made={row.made}
+        onMade={(made) => onChange({ made })}
+        onRecipe={(next) => onChange({ recipe: next })}
+        leave={
+          row.exists
+            ? { label: "Keep the old one", onClick: () => onChange({ secret: "keep", text: "", recipe: undefined, made: undefined }) }
+            : { label: "Type one instead", onClick: () => onChange({ secret: "type", text: "", recipe: undefined, made: undefined }) }
+        }
+        discard={discard}
+      />
     )
   }
 
@@ -254,11 +240,10 @@ function SecretControl({ id, row, onChange, words, required, hint, strength, sit
 
   const kept = row.exists && row.text === ""
   const actions: SecretFieldTextAction[] = [
-    ...(words ? [{ label: "Generate", "aria-label": `Generate ${name}`, onClick: () => onChange({ secret: "generate", text: "" }) }] : []),
     ...(row.exists && !required ? [{ label: "Remove", "aria-label": `Remove ${name}`, onClick: () => onChange({ secret: "remove", text: "" }) }] : []),
   ]
   const said = kept ? "Left empty, it stays as it is." : hint
-  return (
+  const field = (
     <SecretField
       mode="edit"
       id={id}
@@ -286,19 +271,16 @@ function SecretControl({ id, row, onChange, words, required, hint, strength, sit
       {discard}
     </SecretField>
   )
-}
-
-/** The helper under a secret made on save: what the options make and the core's strength word (`20 characters: … // STRONG`). */
-function GeneratedLine({ recipe, custom, site, words }: { recipe: ReturnType<typeof recipeOf>; custom: boolean; site?: { url?: string; rule?: string }; words: string | null }) {
-  const { preview } = useGeneratorPreview(recipe, site?.url, site?.rule)
-  // Until the core's preview arrives (or if it can't say), the template's own words.
-  if (!preview) return <>{custom || !words ? "Working it out…" : words}</>
-  const rules = preview.site ? (preview.site.source === "saved" ? " This login's own rules apply." : ` ${preview.site.host}'s published rules apply.`) : ""
+  if (!words) return field
   return (
-    <>
-      {preview.words} · {STRENGTH_WORDS[preview.strength]}
-      {custom ? " · your options" : ""}
-      {rules}
-    </>
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{field}</div>
+      {/* Level with the box, under the label's line. */}
+      <div className="pt-5">
+        <Button type="button" variant="secondary" aria-label={`Generate ${name}`} onClick={() => onChange({ secret: "generate", text: "" })}>
+          Generate
+        </Button>
+      </div>
+    </div>
   )
 }

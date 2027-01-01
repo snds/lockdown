@@ -58,17 +58,18 @@ describe("the editor files, tags and keeps several websites", () => {
     // The first website as Search's "New login" passes it.
     mount(fakeClient({ ...base, addItemIn }), <ItemEditor target={{ kind: "login", item: null, website: "shop.example.com" }} onClose={() => {}} onSaved={onSaved} />)
     const user = userEvent.setup()
-    expect(await screen.findByRole("heading", { name: "shop.example.com" })).toBeInTheDocument()
-    // The overline names the vault the item goes to; its row offers CHANGE (brief E2).
-    expect(screen.getByText("New login · Personal vault")).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "New login" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Website")).toHaveValue("shop.example.com")
+    // The vault the item goes to, beside Save.
+    expect(screen.getByLabelText("Save to")).toHaveDisplayValue("Personal")
     // Everything past the essentials, the organization block included, is under More options.
     expect(screen.queryByLabelText("Folder")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /More options/ }))
     await user.click(screen.getByRole("button", { name: "Add website" }))
     await user.type(screen.getAllByLabelText("Website")[1]!, "b.example")
     await user.selectOptions(screen.getAllByLabelText("Where website is offered")[0]!, "base_domain")
-    await user.click(screen.getByRole("button", { name: "Save login" }))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("l1", true)) // a new login's password is made on save (Lockdown 29)
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("l1", true)) // nothing need be typed: a new login's password is made by the core (D1058)
     const [vault, input] = addItemIn.mock.calls[0]!
     expect(vault).toBe("v1")
     expect(input.fields).toEqual(
@@ -87,8 +88,8 @@ describe("the editor files, tags and keeps several websites", () => {
     await user.click(await screen.findByRole("button", { name: /More options/ }))
     await user.selectOptions(screen.getByLabelText("Folder"), "f-clients")
     await user.type(screen.getByLabelText("Tags"), "shop{Enter}")
-    await user.click(screen.getByRole("button", { name: "Save login" }))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("l1", true)) // a new login's password is made on save (Lockdown 29)
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("l1", true)) // nothing need be typed: a new login's password is made by the core (D1058)
     const input = addItemIn.mock.calls[0]![1]
     expect(input.fields).toEqual(
       expect.arrayContaining([
@@ -99,15 +100,13 @@ describe("the editor files, tags and keeps several websites", () => {
     expect(input.fields.some((f) => f.field_id === "org.favourite")).toBe(false)
   })
 
-  it("changes the vault from the VAULT row, which starts the item unfiled", async () => {
+  it("changes the vault from Save to, which starts the item unfiled", async () => {
     const addItemIn = vi.fn<Client["addItemIn"]>(() => Promise.resolve("l2"))
     mount(fakeClient({ ...base, addItemIn }), <ItemEditor target={{ kind: "login", item: null, vaultId: "v1", folder: "f-work" }} onClose={() => {}} onSaved={() => {}} />)
     const user = userEvent.setup()
     await screen.findByRole("heading", { name: "New login" })
-    await user.click(screen.getByRole("button", { name: "Change vault" }))
-    await user.click(await screen.findByRole("menuitemradio", { name: /Family/ }))
-    expect(screen.getByText("New login · Family vault")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Save login" }))
+    await user.selectOptions(screen.getByLabelText("Save to"), "v2")
+    await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(addItemIn).toHaveBeenCalled())
     const [vault, input] = addItemIn.mock.calls[0]!
     expect(vault).toBe("v2")

@@ -49,13 +49,15 @@ pub fn save_name(name: &str) -> String {
 #[cfg(feature = "shell")]
 pub mod commands {
     use lockdown_app::{
-        App, AppError, AppResult, AwayReminder, GateInput, GeneratorPreview, LinkTargetView,
+        App, AppError, AppResult, AwayReminder, GateInput, GeneratorPreview, LinkTargetView, Made,
         Recipe, SiteRuleView, StorageView, UserTemplateInput, UserTemplateView,
     };
     use tauri::ipc::Response;
     use tauri::{AppHandle, State};
     use tauri_plugin_dialog::DialogExt;
 
+    use crate::clipboard::ClipboardGuard;
+    use crate::commands::{Copied, copy_with_timer};
     use crate::transfer::{Chosen, Picked};
 
     async fn blocking<T, F>(app: &App, f: F) -> AppResult<T>
@@ -112,6 +114,49 @@ pub mod commands {
             a.generator_preview(&recipe, url.as_deref(), rule.as_deref())
         })
         .await
+    }
+
+    /// Makes a password for an open form and keeps it in the core (D1058):
+    /// the window gets its number and what made it, never the value.
+    #[tauri::command]
+    pub async fn make_secret(
+        app: State<'_, App>,
+        recipe: Recipe,
+        url: Option<String>,
+        rule: Option<String>,
+        replaces: Option<u64>,
+    ) -> AppResult<Made> {
+        blocking(&app, move |a| {
+            a.make_secret(&recipe, url.as_deref(), rule.as_deref(), replaces)
+        })
+        .await
+    }
+
+    /// A made password's bytes, raw, when the person shows it.
+    #[tauri::command]
+    pub async fn made_secret(app: State<'_, App>, made: u64) -> AppResult<Response> {
+        let value = blocking(&app, move |a| a.made_secret(made)).await?;
+        Ok(Response::new(value.into_bytes().to_vec()))
+    }
+
+    /// Copies a made password from the Rust side, on `copy_secret`'s path
+    /// and timer; the value never reaches the window.
+    #[tauri::command]
+    pub async fn copy_made(
+        app: State<'_, App>,
+        guard: State<'_, ClipboardGuard>,
+        handle: AppHandle,
+        made: u64,
+        clear_after_secs: Option<u64>,
+    ) -> AppResult<Copied> {
+        let value = blocking(&app, move |a| a.made_secret(made)).await?;
+        copy_with_timer(&guard, &handle, value, clear_after_secs)
+    }
+
+    /// Wipes a made password its form no longer wants.
+    #[tauri::command]
+    pub async fn drop_made(app: State<'_, App>, made: u64) -> AppResult<()> {
+        blocking(&app, move |a| a.drop_made(made)).await
     }
 
     #[tauri::command]
