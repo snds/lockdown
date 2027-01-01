@@ -43,7 +43,7 @@ _Status: built, 2026-10-18, under D122 ("desktop and web first"). Nothing in thi
 | `desktop` × ubuntu-24.04, ubuntu-22.04 | `build-desktop.sh`: the deb, the rpm and the two release binaries, plus a hash of every file inside the deb | the same SHA-256 for all of it on both runners |
 | `flatpak` × the same two runners | `build-flatpak.sh` in the digest-pinned flatpak-builder image, from that runner's own binaries | the Flatpak's **files** (a hash over `ostree ls -R -C`: path, mode and content checksum of every file; OSTree stores no file times) and its **OSTree commit** |
 | `desktop-compare`, `flatpak-compare` | the two above | as listed; the Flatpak bundle file is reported |
-| `other-platforms`, `other-report` (pushes to `main` and manual runs only) | the universal macOS app and dmg on macos-14 and macos-15; the MSI, the NSIS installer and both executables on windows-2022 and windows-2025; every file hashed | never: a table in the job summary says what matches |
+| `other-platforms`, `other-report` (pushes to `main` and manual runs only) | the universal macOS app and dmg on macos-15 and macos-26 (macos-14 until GitHub retired it in November 2026); the MSI, the NSIS installer and both executables on windows-2022 and windows-2025; every file hashed | never: a table in the job summary says what matches |
 
 The release workflow's `linux` job now runs the same `build-desktop.sh`, and its `flatpak` job the same `build-flatpak.sh` in the same pinned image, so the deb, the rpm and the Flatpak's commit that users download are the ones `reproducible.yml` checks.
 
@@ -61,7 +61,7 @@ Measured in `reproducible.yml`'s report jobs, both runners on Rust 1.99.1 (runs 
 |---|---|---|
 | deb, rpm (Linux) | **yes**, required | — |
 | Flatpak | **files and OSTree commit yes**, required; the `.flatpak` bundle file no | `flatpak build-bundle` wraps the commit in a single-file static delta with its own headers. Two bundles of the same commit differed here, and this slice didn't trace which field differs. The commit inside is the same. |
-| macOS `Lockdown.app` (unsigned) | **yes, with the same Xcode**: on Xcode 16.2 on both images, every file in the app is the same bytes: both universal executables, with the same `LC_UUID` per slice, plus `Info.plist` and `icon.icns`. On each image's default Xcode (15.4 on macos-14, 16.4 on macos-15), the two executables differ, because two linkers make two binaries. | The release job builds on `macos-latest`'s default Xcode, so the published app is not yet the one this comparison rebuilds. Pinning the Xcode in `release.yml` would make the unsigned app reproducible; a signed app then differs only by its signature (below). |
+| macOS `Lockdown.app` (unsigned) | **yes, with the same Xcode**: on Xcode 26.3 on macos-15 and macos-26, every file in the app is the same bytes: both universal executables, plus `Info.plist` and `icon.icns` (run [53059655275](https://github.com/snds/lockdown/actions/runs/53059655275), 2026-12-31). The same held on Xcode 16.2 on macos-14 and macos-15, when this was first measured. On each image's default Xcode (15.4 on macos-14, 16.4 on macos-15), the two executables differed, because two linkers make two binaries. | The release job builds on `macos-latest`'s default Xcode, so the published app is not yet the one this comparison rebuilds. Pinning the Xcode in `release.yml` would make the unsigned app reproducible; a signed app then differs only by its signature (below). |
 | macOS dmg | no | `hdiutil` writes an HFS+ image with its own creation times and a random volume UUID. Tauri's bundler offers no way to fix them. A signed release also carries a signing time from Apple's timestamp server, which differs by design. |
 | Windows executables | no | MSVC's linker version differs between the images (14.44 on windows-2022, 14.51 on windows-2025). Each executable's PE time stamp is the link time, and the CodeView record carries a fresh PDB GUID per link. `/Brepro` would make those two deterministic, and the same toolset would still have to be pinned on both images. |
 | MSI | no | WiX gives every build a new package code (a GUID) and writes the build's time into the summary information. The executables inside differ too (above). |
@@ -73,7 +73,7 @@ So a reproducible macOS or Windows build needs, at least:
 - a deterministic disk image or installer, or a release that ships a normalised zip of the app;
 - a comparison that strips signatures first (the signatures carry signing times by design).
 
-Beyond pinning Xcode 16.2 in the report jobs, none of that is done here. The report jobs exist so the next slice starts from measurements.
+Beyond pinning one Xcode in the report jobs (26.3 since 2026-12-31, 16.2 before), none of that is done here. The report jobs exist so the next slice starts from measurements.
 
 ## 2. Code-signature peer checks (`ipc-peer-auth`)
 

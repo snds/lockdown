@@ -1613,7 +1613,7 @@
     "desktop",
     "web"
    ],
-   "left": "Update checks, the two-media backup check, and support (not code); the admin page with passkeys, invites, scheduled backups, restore drills that sign a client in, and the operator kit are built.",
+   "left": "The two-media backup check, support (not code), and one-click updates tried on a real server; update checks with one-click Update and Reload through the host helper (D690–D692), the admin page with passkeys, invites, scheduled backups, restore drills that sign a client in, and the operator kit are built.",
    "evidence": [
     "bins/server/src/main.rs:1 (one binary for cloud and self-host)",
     "bins/server/src/lib.rs:228 (routes)",
@@ -1628,14 +1628,15 @@
    "name": "Lightweight single container",
    "target": "parity",
    "review": false,
-   "status": "partial",
+   "status": "done",
    "surfaces": [
     "server"
    ],
-   "left": "Publishing the image (a release step, never automatic); Postgres, S3-compatible attachments and the smoke-tested image are built.",
+   "left": "Nothing for the main channel: every merge publishes the image to ghcr.io/snds/lockdown-server, and anyone can pull it (D690). A versioned image comes with the first tagged release. Postgres, S3-compatible attachments and the smoke-tested image are built.",
    "evidence": [
     "bins/server/src/main.rs:11 (every flag has an env var so a container needs no command line)",
-    "no Dockerfile or Containerfile in the repo"
+    "Dockerfile; compose.yaml (the published image)",
+    ".github/workflows/release.yml server-image (published on every push to main)"
    ],
    "confidence": "medium",
    "deferred": null

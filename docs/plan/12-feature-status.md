@@ -6,7 +6,7 @@ _Generated from `feature-status.json` (as of `979a714`) by `render-feature-statu
 
 | | Done | Partial | Not started | Not code yet |
 |---|---|---|---|---|
-| **All 122 v1 features** | **83** | **15** | **14** | **10** |
+| **All 122 v1 features** | **84** | **14** | **14** | **10** |
 | [Vault & item types](#vault--item-types) | 12 | 0 | 0 | 0 |
 | [Organization & search](#organization--search) | 7 | 0 | 0 | 0 |
 | [Autofill (browser)](#autofill-browser) | 8 | 1 | 0 | 0 |
@@ -19,7 +19,7 @@ _Generated from `feature-status.json` (as of `979a714`) by `render-feature-statu
 | [Security monitoring & phishing defense](#security-monitoring--phishing-defense) | 8 | 0 | 0 | 0 |
 | [Privacy](#privacy) | 1 | 1 | 0 | 0 |
 | [Import/export & portability](#importexport--portability) | 5 | 1 | 2 | 0 |
-| [Self-hosting & deployment](#self-hosting--deployment) | 1 | 2 | 0 | 1 |
+| [Self-hosting & deployment](#self-hosting--deployment) | 2 | 1 | 0 | 1 |
 | [Security architecture & crypto](#security-architecture--crypto) | 12 | 4 | 1 | 0 |
 | [Platforms & apps](#platforms--apps) | 3 | 3 | 2 | 1 |
 | [Trust & transparency](#trust--transparency) | 0 | 2 | 0 | 8 |
@@ -150,9 +150,9 @@ No mobile apps exist (no Swift or Kotlin; crates/ffi is a skeleton). The shipped
 
 ## Self-hosting & deployment
 
+- [x] **Lightweight single container**: Done · server. Nothing for the main channel: every merge publishes the image to ghcr.io/snds/lockdown-server, and anyone can pull it (D690). A versioned image comes with the first tagged release. Postgres, S3-compatible attachments and the smoke-tested image are built.
 - [x] **Self-hosted live sync**: Done · core, desktop, web, server. The mobile push relay (D229, mobile deferred); the desktop and the web vault both hold the live channel.
-- [ ] **Official self-hosting**: Partial · server, desktop, web. Update checks, the two-media backup check, and support (not code); the admin page with passkeys, invites, scheduled backups, restore drills that sign a client in, and the operator kit are built.
-- [ ] **Lightweight single container**: Partial · server. Publishing the image (a release step, never automatic); Postgres, S3-compatible attachments and the smoke-tested image are built.
+- [ ] **Official self-hosting**: Partial · server, desktop, web. The two-media backup check, support (not code), and one-click updates tried on a real server; update checks with one-click Update and Reload through the host helper (D690–D692), the admin page with passkeys, invites, scheduled backups, restore drills that sign a client in, and the operator kit are built.
 - [ ] **Same code as the cloud**: Not code yet · nowhere yet. Needs a cloud, a feature-flag release process and advisory IDs; nothing to build until a hosted service exists.
 
 ## Security architecture & crypto
