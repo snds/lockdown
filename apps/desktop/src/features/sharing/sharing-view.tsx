@@ -12,6 +12,7 @@ import { useVaults } from "@/features/organization/vaults-context"
 
 import { setShownGrant, useWantedGrant, wantGrant } from "./emergency-model"
 import { EmergencyRequests, EmergencyTab } from "./emergency-section"
+import { KeyChanges } from "./key-changes"
 import { KeyResets } from "./key-resets"
 import { LinksTab } from "./links-section"
 import { InviteDialog, PeopleTab, YourCodeDialog } from "./people-section"
@@ -202,6 +203,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
           {!overview.online && <Banner tone="info" size="compact" title="You're offline." body="Sharing needs the server." />}
           {failed && <Banner tone="critical" size="compact" title="Not done." body={failed} onDismiss={() => setFailed(null)} />}
           <KeyResets resets={overview.resets ?? []} online={overview.online} onChanged={changed} onNotice={onNotice} onError={setFailed} />
+          <KeyChanges changes={overview.key_changes ?? []} online={overview.online && !overview.paused} onChanged={changed} onNotice={onNotice} onError={setFailed} />
           {tab === "people" && (
             <PeopleTab overview={overview} vaults={vaults} selected={person} onSelect={setPerson} onChanged={changed} onNotice={onNotice} onInvite={() => setInviting(true)} onOpenVaults={() => pick("vaults")} />
           )}

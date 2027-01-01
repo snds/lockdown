@@ -4,6 +4,7 @@ import { Banner, Button, EmptyState, Skeleton } from "@unicron/ui"
 
 import { describeError } from "@/core/client"
 import type { VaultView } from "@/core/types"
+import { KeyChanges } from "@/features/sharing/key-changes"
 import { KeyResets } from "@/features/sharing/key-resets"
 import { InviteDialog, PeopleTab, YourCodeDialog } from "@/features/sharing/people-section"
 import { SharingClientProvider, type SharingOverview } from "@/features/sharing/sharing-client"
@@ -69,6 +70,7 @@ export function PeopleView({ link, vaults, onNotice }: { link: Link; vaults: Vau
             {!overview.online && <Banner tone="info" size="compact" title="You're offline." body="Sharing needs the server." />}
             {failed && <Banner tone="critical" size="compact" title="Not done." body={failed} onDismiss={() => setFailed(null)} />}
             <KeyResets resets={overview.resets ?? []} online={overview.online} onChanged={reload} onNotice={onNotice} onError={setFailed} />
+            <KeyChanges changes={overview.key_changes ?? []} online={overview.online && !overview.paused} onChanged={reload} onNotice={onNotice} onError={setFailed} />
             {person === null && (
               <div className="flex gap-2">
                 <Button type="button" variant="secondary" onClick={() => setInviting(true)}>

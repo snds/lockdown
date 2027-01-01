@@ -8,6 +8,8 @@
 //! - A reset nothing vouches for leaves every pin where it was; only the
 //!   vault's owner is asked, a manager who isn't the owner isn't, and the
 //!   owner's yes lets them back in; the others follow the owner's change.
+//! - Anyone else is asked whether to accept the new keys (D1068): a yes
+//!   moves their own pin and nobody else's, and hands nobody a key.
 //! - A server that fakes a reset, or forges a hand-over, never gets the
 //!   vault key: nothing is wrapped to keys nobody vouched for.
 
@@ -28,7 +30,7 @@ use lockdown_vault::{Id, ManifestHead, Timestamp};
 const PASSWORD: &str = "correct horse battery staple";
 const BOB: &str = "bob@example.com";
 const QUESTION: &str = "bob@example.com reset their account. Let them back in?";
-const HELD: &str = "Some recent changes from bob@example.com couldn't be verified, so Lockdown left them out. You don't need to do anything.";
+const HELD: &str = "Recent changes from bob@example.com wait for you. Accept them in Sharing.";
 
 fn server_on_disk(dir: &Path) -> RunningServer {
     let storage = SqliteStorage::open(&dir.join("server.sqlite")).unwrap();
@@ -298,7 +300,7 @@ fn quiet_lines(app: &App) -> Vec<String> {
     }
     out.lines
         .into_iter()
-        .filter(|l| l.contains("couldn't be verified"))
+        .filter(|l| l.contains("couldn't be verified") || l.contains("Recent changes"))
         .collect()
 }
 
@@ -598,4 +600,125 @@ fn a_server_that_fakes_a_reset_or_forges_a_hand_over_never_gets_the_vault_key() 
         "{}",
         err.message
     );
+}
+
+/// A member who isn't the owner accepts the new keys with one answer: what
+/// waited comes in, on their device alone.
+#[test]
+fn a_member_accepts_changed_keys_and_what_waited_comes_in() {
+    let t = three("edit");
+    let before = fingerprint(&t.carol, BOB);
+    let bob2 = Keys::new(t._dir.path(), "bob2");
+    write_as(&t, &bob2, "New keys' note");
+    t.hand.publish(t.bob_account, &bob2);
+
+    t.carol.sync().unwrap();
+    let asked = t.carol.key_changes().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        asked[0].words,
+        "bob@example.com's keys changed. Accept their changes?"
+    );
+    assert_eq!(asked[0].waiting, "1 change in Family waits.");
+    assert_eq!(asked[0].code.split(' ').count(), 12);
+    assert_eq!(t.carol.sharing_overview().unwrap().key_changes, asked);
+    assert_eq!(fingerprint(&t.carol, BOB), before, "asking moves nothing");
+    // The owner gets the owner's question, not this one.
+    t.alice.sync().unwrap();
+    assert!(t.alice.key_changes().unwrap().is_empty());
+    assert!(t.alice.accept_keys(&asked[0].account_id, None).is_err());
+
+    // Numbers that don't match accept nothing.
+    let wrong = asked[0].code.replace(|c: char| c.is_ascii_digit(), "0");
+    assert!(
+        t.carol
+            .accept_keys(&asked[0].account_id, Some(&wrong))
+            .is_err()
+    );
+    assert_eq!(fingerprint(&t.carol, BOB), before);
+    assert_eq!(t.carol.key_changes().unwrap().len(), 1);
+
+    let events = t.hand.events(&t.vault).len();
+    assert_eq!(
+        t.carol.accept_keys(&asked[0].account_id, None).unwrap(),
+        BOB
+    );
+    assert!(t.carol.key_changes().unwrap().is_empty());
+    assert_eq!(vault_line(&t.carol, &t.vault), None);
+    let after = fingerprint(&t.carol, BOB);
+    assert_ne!(after, before);
+    let titles: Vec<String> = t
+        .carol
+        .list()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.title)
+        .collect();
+    assert!(titles.iter().any(|t| t == "New keys' note"), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Bob's"), "{titles:?}");
+    let bob = |app: &App| {
+        app.sharing_overview()
+            .unwrap()
+            .contacts
+            .into_iter()
+            .find(|c| c.login == BOB)
+            .unwrap()
+    };
+    assert!(!bob(&t.carol).verified, "accepting isn't comparing");
+    // Nobody got a key, and the owner is still asked.
+    assert_eq!(t.hand.events(&t.vault).len(), events);
+    let alice_key = device_key(&t.alice);
+    assert!(!bob2.opens(&t.hand.envelope(&t.vault, t.bob_account), &alice_key));
+    t.alice.sync().unwrap();
+    assert_eq!(t.alice.key_resets().unwrap().len(), 1);
+
+    // If those keys were a server's and Bob's own come back, she is asked
+    // again and can take them: a wrong yes never shuts Bob out.
+    with_identity(&t.bob, |identity, keystore| {
+        t.hand.publish_identity(t.bob_account, identity, keystore)
+    });
+    t.carol.sync().unwrap();
+    assert_eq!(t.carol.key_changes().unwrap().len(), 1);
+    assert_eq!(fingerprint(&t.carol, BOB), after, "asking moves nothing");
+    t.carol.accept_keys(&asked[0].account_id, None).unwrap();
+    assert_eq!(fingerprint(&t.carol, BOB), before);
+    assert!(t.carol.key_changes().unwrap().is_empty());
+    assert_eq!(vault_line(&t.carol, &t.vault), None);
+}
+
+/// Comparing first is one more step, and counts as compared. The numbers
+/// are the same on both people's screens.
+#[test]
+fn comparing_the_codes_first_accepts_and_marks_them_compared() {
+    let t = three("edit");
+    let theirs = |app: &App, login: &str| {
+        app.sharing_overview()
+            .unwrap()
+            .contacts
+            .into_iter()
+            .find(|c| c.login == login)
+            .unwrap()
+            .code
+    };
+    t.bob.lookup_contact("carol@example.com").unwrap();
+    assert_eq!(theirs(&t.carol, BOB), theirs(&t.bob, "carol@example.com"));
+
+    let bob2 = Keys::new(t._dir.path(), "bob2");
+    write_as(&t, &bob2, "New keys' note");
+    t.hand.publish(t.bob_account, &bob2);
+    t.carol.sync().unwrap();
+    let asked = t.carol.key_changes().unwrap().remove(0);
+    t.carol
+        .accept_keys(&asked.account_id, Some(&asked.code))
+        .unwrap();
+    let bob = t
+        .carol
+        .sharing_overview()
+        .unwrap()
+        .contacts
+        .into_iter()
+        .find(|c| c.login == BOB)
+        .unwrap();
+    assert!(bob.verified);
+    assert_eq!(bob.code, asked.code);
 }

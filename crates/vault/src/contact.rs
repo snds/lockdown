@@ -250,6 +250,9 @@ pub enum KeyMove {
     /// The owner of a shared vault let them back in, naming the new keys
     /// in a membership change they signed.
     LetBackIn,
+    /// The person here accepted the new keys themselves
+    /// (docs/plan/94-unicron-2.md, D1068). On this device alone.
+    Accepted,
 }
 
 /// Keys a contact used before, kept so what they signed still verifies.
@@ -351,6 +354,14 @@ pub fn digits(bytes: &[u8; 32]) -> String {
         .join(" ")
 }
 
+/// The numbers two people compare: both fingerprints, in one order both
+/// devices work out alone, so the twelve groups read the same on both
+/// screens (D1068).
+pub fn joint_digits(a: &str, b: &str) -> String {
+    let (first, second) = if a <= b { (a, b) } else { (b, a) };
+    format!("{first} {second}")
+}
+
 impl Contact {
     /// Builds a contact from a verified public identity, for the persona
     /// `persona` names (or the receiving one by the default rule).
@@ -446,9 +457,19 @@ impl Contact {
             .find(|f| f.devices.contains(&device_id))
     }
 
-    /// Whether `fresh` shows keys this contact already moved on from.
+    /// Whether `fresh` shows keys this contact already moved on from. Keys
+    /// left only because the person here accepted others (D1068) may come
+    /// back, no older than they were: accepting keys a server made up must
+    /// not shut out the real person. They are asked about like any change.
     fn shows_former(&self, fresh: &Contact) -> bool {
         self.former.iter().any(|f| {
+            if f.how == KeyMove::Accepted
+                && f.profile_id == fresh.profile_id
+                && f.isk_pub == fresh.isk_pub
+                && fresh.identity_seq >= f.identity_seq
+            {
+                return false;
+            }
             f.isk_pub == fresh.isk_pub
                 || f.kem_pub == fresh.kem_pub
                 || (f.profile_id == fresh.profile_id && f.isk_pub == fresh.isk_pub)
@@ -515,9 +536,11 @@ impl Contact {
         out.first_seen = self.first_seen;
         out.verified_at = match how {
             KeyMove::HandedOver => self.verified_at,
-            KeyMove::LetBackIn => None,
+            KeyMove::LetBackIn | KeyMove::Accepted => None,
         };
         out.former = self.former.clone();
+        // Keys that came back are theirs again, not former ones.
+        out.former.retain(|f| f.isk_pub != fresh.isk_pub);
         out.former.push(FormerKeys {
             profile_id: self.profile_id,
             isk_pub: self.isk_pub,

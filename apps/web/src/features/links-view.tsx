@@ -60,6 +60,7 @@ function webLinksClient(link: Link, clipboard: WebClipboard): SharingClient {
     copyOpened: async (index, secs) => clipboard.copy(await link.callBytes("opened_value", { index }), secs),
     copyLink: (bytes, secs) => clipboard.copy(new Uint8Array(bytes), secs),
     letBackIn: no,
+    acceptKeys: no,
   }
 }
 

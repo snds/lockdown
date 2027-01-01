@@ -105,7 +105,7 @@ export const openRow = (list: string, title: string, pane: string = list): Step 
  * Runs one of the open person's actions: the detail's own button, or the phone's top bar ⋯ menu, as the
  * shell draws them at this width.
  */
-export const personAction = (name: "Compare fingerprints" | "Check with a phrase" | "Forget"): Step => ({
+export const personAction = (name: "Compare codes" | "Check with a phrase" | "Forget"): Step => ({
   run: async () => {
     const direct = buttonNamed(name)
     if (direct) {

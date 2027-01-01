@@ -40,7 +40,7 @@ use super::*;
 use crate::sharing::{
     ContactView, EmergencyView, HistoryLine, HouseholdView, MemberView, OpenedFile, OpenedValue,
     OpenedView, ReceivedItem, ReceivedView, Released, RequestView, SendOptions, SendView,
-    SentShareView, SharingOverview, VaultSharingView,
+    SentShareView, SharingOverview, VaultSharingView, joint_code,
 };
 use lockdown_vault::identity::keys_for;
 
@@ -702,12 +702,29 @@ impl Session {
             .values()
             .map(ContactView::of)
             .collect();
+        let mine = self.own_fingerprint().unwrap_or_default().0;
+        for c in &mut out {
+            c.code = joint_code(&mine, &c.fingerprint);
+        }
         out.sort_by(|a, b| a.login.cmp(&b.login));
         out
     }
 
-    /// Records that the person compared fingerprints (read aloud or
-    /// scanned) and they matched; `fingerprint` must be the one shown.
+    /// Whether `given` is what `contact`'s keys compare as: the numbers
+    /// both screens show, theirs alone, or the code under their QR.
+    fn code_matches(&self, contact: &Contact, given: &str) -> Result<bool, String> {
+        let shown = contact.fingerprint().map_err(|e| e.to_string())?;
+        let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
+        let typed = digits(given);
+        if given.trim() == shown.qr || typed == digits(&shown.digits) {
+            return Ok(true);
+        }
+        let (mine, _) = self.own_fingerprint()?;
+        Ok(typed == digits(&joint_code(&mine, &shown.digits)))
+    }
+
+    /// Records that the person compared codes (read aloud or scanned) and
+    /// they matched; `fingerprint` must be one of those shown.
     pub fn verify_contact(
         &mut self,
         account: &str,
@@ -719,16 +736,18 @@ impl Session {
             .contact(account)
             .cloned()
             .ok_or("that person isn't pinned here")?;
-        let shown = contact.fingerprint().map_err(|e| e.to_string())?;
-        let given: String = fingerprint.chars().filter(char::is_ascii_digit).collect();
-        let want: String = shown.digits.chars().filter(char::is_ascii_digit).collect();
-        if given != want && fingerprint.trim() != shown.qr {
+        if !self.code_matches(&contact, fingerprint)? {
             return Err("those numbers don't match; don't share with this key".into());
         }
         contact.verified_at = Some(lockdown_vault::Timestamp::now());
         self.sharing.put_contact(contact.clone());
         self.save_sharing()?;
-        Ok(ContactView::of(&contact))
+        let mut view = ContactView::of(&contact);
+        view.code = joint_code(
+            &self.own_fingerprint().unwrap_or_default().0,
+            &view.fingerprint,
+        );
+        Ok(view)
     }
 
     /// Forgets someone pinned here, unless a shared vault still names them.
@@ -903,7 +922,7 @@ impl Session {
         let contact = {
             let fresh = self.pin(&transport, &token, &sth, Ok(contact.account_id))?;
             if fresh.kem_pub != contact.kem_pub {
-                return Err("their keys changed; compare fingerprints again".into());
+                return Err("their keys just changed; try again".into());
             }
             fresh
         };
@@ -1349,6 +1368,7 @@ impl Session {
             who: self.known_other(failed.by_account),
             record: format!("membership change {}", failed.seq),
             why,
+            count: 1,
         });
         Ok(replayed)
     }
@@ -1434,6 +1454,7 @@ impl Session {
                     who: from.and_then(|a| self.known_other(a)),
                     record: format!("key grant for generation {key_ref}"),
                     why,
+                    count: 1,
                 });
                 Ok(None)
             }
@@ -1739,6 +1760,7 @@ impl Session {
                         who: self.known_other(r.owner.account_id),
                         record: format!("share {}", r.share_id),
                         why,
+                        count: 1,
                     });
                     if let Some(had) = self.sharing.received().get(&r.share_id) {
                         out.insert(r.share_id, had.clone());
@@ -2440,7 +2462,7 @@ impl Session {
         let contact = self.contact_named(login)?;
         if contact.verified_at.is_none() {
             return Err(format!(
-                "compare fingerprints with {} first: an emergency contact's key must be checked in person",
+                "compare codes with {} first: an emergency contact's key must be checked in person",
                 contact.login
             ));
         }
@@ -2593,6 +2615,7 @@ impl Session {
                 who: s.known_other(grant.owner.account_id),
                 record: format!("grant {grant_id}"),
                 why,
+                count: 1,
             });
         };
         let signed = match self.check_grant(&w.grant, &grant, &owner_keys) {
@@ -2787,6 +2810,7 @@ impl Session {
             emergency,
             waiting_on_you,
             resets: self.key_resets(),
+            key_changes: self.key_changes(),
         })
     }
 }

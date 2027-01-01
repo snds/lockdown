@@ -2000,6 +2000,7 @@ impl Session {
                     who: device_owner.get(&held.signer).copied(),
                     record: format!("manifest {}", held.seq),
                     why: held.why.clone(),
+                    count: held.waiting,
                 });
             }
             let open = if idx == 0 {

@@ -417,6 +417,10 @@ pub struct ContactView {
     pub persona: String,
     /// Six groups of five digits to compare with them.
     pub fingerprint: String,
+    /// Twelve groups of five digits, the same on both people's screens: what
+    /// the two compare (D1068). Empty on a view made without this persona's
+    /// own keys at hand.
+    pub code: String,
     /// The QR payload of the same fingerprint (`lockdown:contact:v1:…`).
     pub qr: String,
     /// Whether the person confirmed the fingerprint matched.
@@ -439,6 +443,7 @@ impl ContactView {
             login: c.login.clone(),
             persona: c.persona_label.clone(),
             fingerprint: fp.as_ref().map(|f| f.digits.clone()).unwrap_or_default(),
+            code: String::new(),
             qr: fp.map(|f| f.qr).unwrap_or_default(),
             verified: c.verified_at.is_some(),
             devices: c.devices.values().filter(|d| !d.revoked).count(),
@@ -656,6 +661,39 @@ pub struct SharingOverview {
     /// Added under D62; absent when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub resets: Vec<KeyResetView>,
+    /// People whose keys changed, for this person to accept (D1068); who
+    /// waits under `resets` isn't here. Absent when none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub key_changes: Vec<KeyChangeView>,
+}
+
+/// Someone whose keys changed, as a shell asks about them (D1068).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct KeyChangeView {
+    /// Their account, to answer with.
+    pub account_id: String,
+    /// Their login name.
+    pub login: String,
+    /// The question, in words.
+    pub words: String,
+    /// What waits on the answer ("3 changes in Family wait."); empty when
+    /// nothing does.
+    pub waiting: String,
+    /// Twelve groups of five digits to compare first, if the person wants.
+    pub code: String,
+}
+
+/// The question about someone whose keys changed.
+pub fn change_question(login: &str) -> String {
+    format!("{login}'s keys changed. Accept their changes?")
+}
+
+/// The numbers two people compare; empty while either side is unknown.
+pub(crate) fn joint_code(mine: &str, theirs: &str) -> String {
+    if mine.is_empty() || theirs.is_empty() {
+        return String::new();
+    }
+    lockdown_vault::contact::joint_digits(mine, theirs)
 }
 
 /// Someone waiting to be let back in, as a shell draws them: the person by
@@ -750,6 +788,33 @@ impl App {
             core.session()?
                 .let_back_in(&account)
                 .map_err(AppError::refused)
+        })
+    }
+
+    /// People whose keys changed and who aren't waiting to be let back in
+    /// (D1068).
+    pub fn key_changes(&self) -> AppResult<Vec<KeyChangeView>> {
+        self.with_session(|s| Ok(s.key_changes()))
+    }
+
+    /// Accepts someone's new keys on this device, then syncs, so what they
+    /// changed comes in. `code` is what the person compared, if they did:
+    /// it must match, and marks the person compared. Hands nobody a key, so
+    /// there is no gate; sharing with them later has its own. Answers their
+    /// login.
+    pub fn accept_keys(&self, account: &str, code: Option<&str>) -> AppResult<String> {
+        let (account, code) = (account.to_string(), code.map(str::to_string));
+        self.call(move |core| {
+            core.clock.touch(std::time::Instant::now());
+            paused(core, Paused::AcceptKeys)?;
+            let session = core.session()?;
+            let login = session
+                .accept_keys(&account, code.as_deref())
+                .map_err(AppError::refused)?;
+            // The answer stands even when this sync fails; the next one
+            // takes what waited.
+            let _ = session.sync();
+            Ok(login)
         })
     }
 

@@ -68,4 +68,15 @@ describe("docs/plan/26-desktop-finish.md over the worker", () => {
       { cmd: "sharing_let_back_in", args: { account: "acc-bob" } },
     ])
   })
+
+  it("accepts someone's new keys through the core, with the code when it was compared", async () => {
+    const { link, calls } = fakeLink({ sharing_accept_keys: "bob@example.com" })
+    const sharing = webSharingClient(link)
+    expect(await sharing.acceptKeys("acc-bob")).toBe("bob@example.com")
+    await sharing.acceptKeys("acc-bob", "11111 22222")
+    expect(calls.map((c) => c.args)).toEqual([
+      { account: "acc-bob", code: null },
+      { account: "acc-bob", code: "11111 22222" },
+    ])
+  })
 })

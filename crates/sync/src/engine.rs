@@ -100,6 +100,9 @@ pub struct HeldHeads {
     pub why: String,
     /// How many of the pulled heads before it were taken.
     pub taken: usize,
+    /// How many pulled heads wait: that one and every one after it. Zero
+    /// for a rollback or a fork, where nothing new waits.
+    pub waiting: usize,
 }
 
 /// What a run may hold back instead of failing, and whether it may push
@@ -334,6 +337,7 @@ pub fn sync_vault_holding(
             signer: head.signer,
             why,
             taken: 0,
+            waiting: 0,
         })
     };
     for round in 1..=MAX_ROUNDS {
@@ -414,6 +418,7 @@ pub fn sync_vault_holding(
                     signer: head.signer,
                     why: why.to_string(),
                     taken: take,
+                    waiting: remote_heads.len() - take,
                 });
                 remote_heads.truncate(take);
                 pulled_items = Some(pulled);

@@ -340,13 +340,18 @@ const fp = (seed: string) => {
   return groups.join(" ")
 }
 
-export const CONTACTS: ContactView[] = [
+export const MY_FINGERPRINT = fp("sam")
+
+/** What the core makes of both fingerprints: the same twelve groups on both screens. */
+export const joint = (theirs: string) => [MY_FINGERPRINT, theirs].sort().join(" ")
+
+const PEOPLE: ContactView[] = [
   { account_id: uid("account", 2), login: "alex@rivera.example", persona: "Alex Rivera", fingerprint: fp("alex"), qr: "lockdown:contact:v1:alex", verified: true, devices: 2, log_index: 18_204, post_quantum: true },
   { account_id: uid("account", 3), login: "jordan@rivera.example", persona: "Jordan Rivera", fingerprint: fp("jordan"), qr: "lockdown:contact:v1:jordan", verified: true, devices: 1, log_index: 21_977, post_quantum: true },
   { account_id: uid("account", 4), login: "priya@nair-design.example", persona: "Priya Nair", fingerprint: fp("priya"), qr: "lockdown:contact:v1:priya", verified: false, devices: 3, log_index: 40_115 },
 ]
 
-export const MY_FINGERPRINT = fp("sam")
+export const CONTACTS = PEOPLE.map((c) => ({ ...c, code: joint(c.fingerprint) }))
 
 export function sharingOverview(world: World): SharingOverview {
   const school = world.items.find((i) => i.title === "Kids' school portal")!

@@ -174,7 +174,7 @@ fn the_cli_lists_who_waits_to_be_let_back_in_and_answers_yes() {
     // Nobody waits yet.
     let (ok, out, err) = cli(&root, &["sharing"], None);
     assert!(ok, "{out}\n{err}");
-    assert_eq!(out.trim(), "nobody is waiting on you to let them back in");
+    assert_eq!(out.trim(), "nobody is waiting on you");
 
     // Bob's account is reset: the command line's sync asks.
     let bob2 = reset(
@@ -229,7 +229,7 @@ fn the_cli_lists_who_waits_to_be_let_back_in_and_answers_yes() {
         "bob@example.com can open what you share with them again"
     );
     let (_, out, _) = cli(&root, &["sharing"], None);
-    assert_eq!(out.trim(), "nobody is waiting on you to let them back in");
+    assert_eq!(out.trim(), "nobody is waiting on you");
     // The app sees it the same way, and its pin moved to the new keys.
     alice.unlock().unwrap();
     assert!(alice.key_resets().unwrap().is_empty());
@@ -248,4 +248,46 @@ fn the_cli_lists_who_waits_to_be_let_back_in_and_answers_yes() {
     )
     .unwrap();
     assert_eq!(pinned.fingerprint, lockdown_vault::contact::digits(&fresh));
+}
+
+#[test]
+fn the_cli_accepts_a_persons_new_keys_with_one_answer() {
+    let dir = tempfile::tempdir().unwrap();
+    let srv = server(dir.path());
+    let alice = person(dir.path(), "alice", &srv);
+    let bob = person(dir.path(), "bob", &srv);
+    let vault = alice.create_household("Family").unwrap();
+    alice.sync().unwrap();
+    alice.lookup_contact("bob@example.com").unwrap();
+    alice
+        .share_vault(&vault, "bob@example.com", "edit", pw())
+        .unwrap();
+    bob.sync().unwrap();
+    bob.lock().unwrap();
+    let root = root_of(dir.path(), "bob");
+    // The owner's keys change: a member is asked to accept, not to let
+    // them back in.
+    reset(
+        &dir.path().join("server.sqlite"),
+        dir.path(),
+        "alice@example.com",
+    );
+    let (ok, out, err) = cli(&root, &["sharing"], None);
+    assert!(ok, "{out}\n{err}");
+    assert!(
+        out.starts_with("alice@example.com's keys changed. Accept their changes?\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains("lockdown sharing accept alice@example.com"),
+        "{out}"
+    );
+    let (ok, _, err) = cli(&root, &["sharing", "accept", "carol@example.com"], None);
+    assert!(!ok);
+    assert!(err.contains("keys haven't changed"), "{err}");
+    let (ok, out, err) = cli(&root, &["sharing", "accept", "alice@example.com"], None);
+    assert!(ok, "{out}\n{err}");
+    assert_eq!(out.trim(), "alice@example.com's changes are in");
+    let (_, out, _) = cli(&root, &["sharing"], None);
+    assert_eq!(out.trim(), "nobody is waiting on you");
 }

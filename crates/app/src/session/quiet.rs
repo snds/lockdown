@@ -5,7 +5,8 @@
 //! an emergency grant) no longer stops the sync or the vault. It is held
 //! back: never taken, shown, opened or acted on. The vault opens at the
 //! newest state that checks out, and the person sees one calm line that
-//! needs nothing from them. Every sync fetches the same records again and
+//! needs nothing from them, unless it waits on an answer only they can give:
+//! someone's keys changed, and Sharing asks whether to accept them (D1068). Every sync fetches the same records again and
 //! checks them afresh; once they verify they are taken and the line goes.
 //!
 //! - **Heads** chain hash to hash, so a head that fails holds back every
@@ -76,6 +77,8 @@ pub(crate) struct Held {
     pub(crate) record: String,
     /// Which check failed, in the check's own words.
     pub(crate) why: String,
+    /// How many changes wait behind it, this one included.
+    pub(crate) count: usize,
 }
 
 /// Everything held back since the last sync worked it out.
@@ -151,6 +154,30 @@ fn from(names: &[String]) -> String {
 
 /// The part that ends every line: nothing to do.
 pub(crate) const NOTHING_TO_DO: &str = "You don't need to do anything.";
+
+/// The answer on Sharing that what is held back waits on (D1068).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Answer {
+    /// Accept their new keys.
+    Accept,
+    /// Let them back in, as the owner.
+    LetBackIn,
+}
+
+impl Answer {
+    /// The line while it waits: who, why, and where to answer.
+    fn line(self, names: &[String]) -> String {
+        let from = from(names);
+        match self {
+            Self::Accept => {
+                format!("Recent changes{from} wait for you. Accept them in Sharing.")
+            }
+            Self::LetBackIn => {
+                format!("Recent changes{from} wait until you let them back in, in Sharing.")
+            }
+        }
+    }
+}
 
 /// The line on a shared vault with something held back.
 pub fn vault_line(names: &[String]) -> String {
@@ -265,12 +292,84 @@ impl Session {
         names
     }
 
+    /// What the person here can do about what is held back, when their
+    /// answer is what it waits on: everyone behind it changed keys, and
+    /// Sharing asks about each (D1068). `None` when nothing they could do
+    /// would help (a bad signature, a rollback, someone unknown).
+    fn answer<'a>(&self, held: impl Iterator<Item = &'a Held>) -> Option<Answer> {
+        let mut answer = None;
+        for h in held {
+            let who = h.who?;
+            let this = if self.sharing.key_resets().contains_key(&who) {
+                Answer::LetBackIn
+            } else if self.changed_keys.contains_key(&who) {
+                Answer::Accept
+            } else {
+                return None;
+            };
+            if *answer.get_or_insert(this) != this {
+                return None;
+            }
+        }
+        answer
+    }
+
+    /// What waits on `account`'s new keys, in words: "3 changes in Family
+    /// wait." Empty when nothing does.
+    pub(crate) fn waiting_words(&self, account: Id) -> String {
+        let of = |h: &&Held| h.who == Some(account);
+        let mut parts = Vec::new();
+        let mut total = 0;
+        for vault in self.unverified.vaults() {
+            let n: usize = self
+                .unverified
+                .of_vault(vault)
+                .filter(of)
+                .map(|h| h.count)
+                .sum();
+            if n == 0 {
+                continue;
+            }
+            total += n;
+            let place = self
+                .vault_name(vault)
+                .unwrap_or_else(|| "a shared vault".into());
+            let noun = if n == 1 { "change" } else { "changes" };
+            parts.push(format!("{n} {noun} in {place}"));
+        }
+        let items = self
+            .unverified
+            .held
+            .iter()
+            .filter(of)
+            .filter(|h| h.kind == Kind::ItemShare)
+            .count();
+        if items > 0 {
+            total += items;
+            let noun = if items == 1 {
+                "shared item"
+            } else {
+                "shared items"
+            };
+            parts.push(format!("{items} {noun}"));
+        }
+        match total {
+            0 => String::new(),
+            1 => format!("{} waits.", joined(&parts)),
+            _ => format!("{} wait.", joined(&parts)),
+        }
+    }
+
     /// The line a vault shows while something of it is held back.
     pub(crate) fn unverified_line(&self, vault: Id) -> Option<String> {
         if !self.unverified.vault_held(vault) {
             return None;
         }
-        Some(vault_line(&self.names(self.unverified.of_vault(vault))))
+        let names = self.names(self.unverified.of_vault(vault));
+        Some(match self.answer(self.unverified.of_vault(vault)) {
+            Some(answer) => answer.line(&names),
+            None => vault_line(&names),
+        })
     }
 
     /// The same where the person could change who is in the vault.
@@ -278,7 +377,14 @@ impl Session {
         if !self.unverified.vault_held(vault) {
             return None;
         }
-        Some(read_only_line(&self.names(self.unverified.of_vault(vault))))
+        let names = self.names(self.unverified.of_vault(vault));
+        Some(match self.answer(self.unverified.of_vault(vault)) {
+            Some(answer) => format!(
+                "{} Until then, people can't be added or removed here.",
+                answer.line(&names)
+            ),
+            None => read_only_line(&names),
+        })
     }
 
     /// Refuses a change to who is in `vault` while something of it is held
@@ -309,7 +415,10 @@ impl Session {
                 out.push(join_line(&names));
                 continue;
             }
-            let line = vault_line(&names);
+            let line = match self.answer(held.iter().copied()) {
+                Some(answer) => answer.line(&names),
+                None => vault_line(&names),
+            };
             out.push(match self.vault_name(vault) {
                 Some(name) => format!("In {name}: {line}"),
                 None => line,
@@ -418,6 +527,7 @@ mod tests {
             who: None,
             record: "x".into(),
             why: "y".into(),
+            count: 1,
         };
         u.push(held(Kind::Head));
         u.push(held(Kind::Head));

@@ -27,6 +27,8 @@ pub(crate) enum Paused {
     Lookup,
     /// A phrase check, which pins the other person's keys.
     PhraseCheck,
+    /// Accepting someone's changed keys.
+    AcceptKeys,
     /// Sharing a vault, or adding someone to a household.
     ShareVault,
     /// Sharing one item on its own.
@@ -47,6 +49,7 @@ impl Paused {
         match self {
             Self::Lookup => "Looking someone up",
             Self::PhraseCheck => "Checking someone's keys with a phrase",
+            Self::AcceptKeys => "Accepting someone's new keys",
             Self::ShareVault => "Sharing a vault",
             Self::ShareItem => "Sharing an item",
             Self::ShareLink => "Making a share link",

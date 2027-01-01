@@ -364,6 +364,18 @@ pub mod commands {
         let gate = gate.unwrap_or_default();
         blocking(&app, move |a| a.let_back_in(&account, gate)).await
     }
+
+    /// Accepts someone's new keys on this device, with the code the person
+    /// compared first if they did (docs/plan/94-unicron-2.md, D1068).
+    /// Answers their login.
+    #[tauri::command]
+    pub async fn sharing_accept_keys(
+        app: State<'_, App>,
+        account: String,
+        code: Option<String>,
+    ) -> AppResult<String> {
+        blocking(&app, move |a| a.accept_keys(&account, code.as_deref())).await
+    }
 }
 
 #[cfg(test)]
