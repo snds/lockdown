@@ -62,7 +62,7 @@ _Slice of 2026-11-16, on `claude/keen-ritchie-q2hgb2`, after doc 92 (unicron 1.1
 
 - Lockdown 29's Show before saving (above): needs the core slice (b), or Sean keeps "Made when you save".
 - Large type re-reads a new code through unicron's `getSecret`, so the skeleton shows for a moment and a Spell out in progress stops at a turnover. A live `value` on `LargeTypeView` would remove both: asked of unicron.
-- First run step 3 still shows a disabled "Use Touch ID" with the core's reason. Same reasoning as D1032 would drop it until quick unlock works: Sean's call.
+- First run step 3 still shows a disabled "Use Touch ID" with the core's reason. Same reasoning as D1032 would drop it until quick unlock works: Sean's call. *Decided: dropped until it works (D1053, doc 94 §6).*
 - Cross-app §3 (second exception: a ready update waiting a week) and §13 (clock time for all four apps) are amended here only; `cross-app-decisions.md` in the workspace needs the same lines.
 
 ## Decisions

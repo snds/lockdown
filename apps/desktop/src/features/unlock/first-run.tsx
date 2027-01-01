@@ -31,8 +31,8 @@ import { WelcomeActions, WelcomeColumn, WelcomeScreen, useFormFill } from "./wel
  *    Lockdown** (screen J), and **Explore demo** in a build that has one.
  * 1. Your name and master password, with the expectations set plainly.
  * 2. Your recovery kit: Save as PDF, Print, and where to keep it.
- * 3. Unlock with Touch ID? (only where this computer has it; its yes is
- *    disabled with the core's reason where it doesn't work yet).
+ * 3. Unlock with Touch ID? Only where the core says it opens the vault, so
+ *    no build asks yet; the step comes back by itself once one does (D1053).
  * 4. Bring your passwords (optional: Not now).
  *    Then the server, only if one was chosen: the move Settings offers.
  * 5. The proof moment, then the vault.
@@ -50,8 +50,8 @@ interface FirstRunProps {
   kit?: ShownPage | null
 }
 
-/** This computer has Touch ID or Windows Hello, working or not yet (brief F2). */
-const hasQuick = (q: QuickUnlock | null): q is QuickUnlock => q !== null && q.kind !== "none"
+/** Touch ID or Windows Hello opens the vault on this computer. Having the reader isn't enough: a step that can't be used is left out (D1053). */
+const hasQuick = (q: QuickUnlock | null): q is QuickUnlock => q !== null && q.kind !== "none" && q.available
 
 export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: FirstRunProps) {
   const client = useClient()
@@ -65,7 +65,7 @@ export function FirstRun({ onOpened, start = "welcome", kit: resumed = null }: F
   useEffect(() => {
     frc?.quickUnlock().then(setQuick, () => setQuick(null))
   }, [frc])
-  // The step bar counts three steps where the computer has no quick unlock.
+  // The step bar counts three steps without quick unlock.
   const steps = hasQuick(quick) ? 4 : 3
   const stage = (s: Parameters<FirstRunClient["stage"]>[0]) => frc?.stage(s).catch(() => {})
   const finish = async () => {
@@ -466,10 +466,9 @@ export function KitScreen({ page, name, step, onContinue }: { page: ShownPage | 
   )
 }
 
-/** Screen 3: Touch ID or Windows Hello, where this computer has it. */
+/** Screen 3: Touch ID or Windows Hello, where it opens the vault. */
 function QuickScreen({ quick, step, onDone }: { quick: QuickUnlock | null; step: [number, number]; onDone: () => void }) {
   const hello = quick?.kind === "windows_hello"
-  const ready = quick?.available === true
   return (
     <WelcomeColumn step={step}>
       <WelcomeScreen
@@ -491,7 +490,7 @@ function QuickScreen({ quick, step, onDone }: { quick: QuickUnlock | null; step:
       />
       <p className="type-caption text-text-secondary">You can change this later in Settings → Lock.</p>
       <WelcomeActions>
-        <Button size="lg" block onClick={onDone} disabled={!ready} disabledReason={ready ? undefined : (quick?.why ?? "It doesn't work on this computer yet.")}>
+        <Button size="lg" block onClick={onDone}>
           {hello ? "Use Windows Hello" : "Use Touch ID"}
         </Button>
         <Button size="lg" block variant="secondary" onClick={onDone}>

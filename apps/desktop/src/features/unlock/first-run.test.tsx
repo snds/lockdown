@@ -61,7 +61,7 @@ const part = () => document.querySelector('[data-slot="closed-head"] [role="img"
 const primaries = () => [...document.querySelectorAll('main [data-slot="button"][data-variant="default"]')]
 
 describe("the first run (brief F2, doc 39 §1.9)", () => {
-  it("walks Welcome, the master password, the kit, quick unlock, passwords and the proof, and needs no server", async () => {
+  it("walks Welcome, the master password, the kit, passwords and the proof, and needs no server", async () => {
     const create = vi.fn(() => Promise.resolve({ lines: ["Your vault is ready."], page: new TextEncoder().encode(KIT_PAGE) }))
     const stage = vi.fn(() => Promise.resolve())
     const saveKitPdf = vi.fn(() => Promise.resolve("saved" as const))
@@ -80,7 +80,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // Your name and master password: the expectations, plainly.
     expect(await screen.findByRole("heading", { level: 1, name: "Make your vault" })).toBeInTheDocument()
-    expect(part()).toBe("Part 1 of 4")
+    expect(part()).toBe("Part 1 of 3")
     expect(screen.getByText(/Your name and one master password are all it takes/)).toBeInTheDocument()
     expect(screen.getByText("Three or four unrelated words work well.")).toBeInTheDocument()
     expect(screen.getByText(/only your recovery kit gets you back in/)).toBeInTheDocument()
@@ -117,7 +117,7 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
 
     // The kit: saved, and Continue only once the person says so, with the reason in words.
     expect(await screen.findByRole("heading", { level: 1, name: "Save your recovery kit" })).toBeInTheDocument()
-    expect(part()).toBe("Part 2 of 4")
+    expect(part()).toBe("Part 2 of 3")
     expect(screen.getByRole("heading", { level: 2, name: "Recovery kit for Sean" })).toBeInTheDocument()
     expect(screen.getByText(/such as a drawer at home or with your important papers/)).toBeInTheDocument()
     const kitContinue = screen.getByRole("button", { name: "Continue" })
@@ -134,20 +134,11 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }))
     expect(stage).toHaveBeenCalledWith("kit_saved")
 
-    // Quick unlock: this computer has Touch ID, not working yet, so its yes is disabled with the core's reason.
-    expect(await screen.findByRole("heading", { level: 1, name: "Unlock with Touch ID?" })).toBeInTheDocument()
-    expect(part()).toBe("Part 3 of 4")
-    const touch = screen.getByRole("button", { name: "Use Touch ID" })
-    expect(touch).toHaveAttribute("aria-disabled", "true")
-    expect(touch).toHaveAccessibleDescription("Touch ID unlock needs the signed Lockdown app.")
-    expect(screen.getByText("Touch ID unlock needs the signed Lockdown app.")).toBeVisible()
-    expect(primaries()).toHaveLength(1)
-    await user.click(screen.getByRole("button", { name: "Not now" }))
-    expect(stage).toHaveBeenCalledWith("quick_offered")
-
+    // This computer has Touch ID, but it can't open the vault yet: setup doesn't bring it up.
     // Bring your passwords: only importers that exist; Continue waits for something brought in; Not now skips.
     expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
-    expect(part()).toBe("Part 4 of 4")
+    expect(part()).toBe("Part 3 of 3")
+    expect(screen.queryByText(/Touch ID/)).not.toBeInTheDocument()
     expect(await screen.findByRole("button", { name: /^1Password \(\.1pux\)/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^Other apps and authenticator files/ })).toBeInTheDocument()
     expect(screen.queryByText("A list of otpauth:// links")).not.toBeInTheDocument()
@@ -164,6 +155,26 @@ describe("the first run (brief F2, doc 39 §1.9)", () => {
     await user.click(screen.getByRole("button", { name: "Open vault" }))
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith(opened))
     expect(stage).toHaveBeenCalledWith("done")
+  })
+
+  it("asks about Touch ID once it opens the vault, as a fourth part", async () => {
+    const create = vi.fn(() => Promise.resolve({ lines: [], page: new TextEncoder().encode(KIT_PAGE) }))
+    const stage = vi.fn(() => Promise.resolve())
+    mount(fakeFirstRun({ create, stage, quickUnlock: () => Promise.resolve({ kind: "touch_id", available: true, why: null }) }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: "New vault" }))
+    await user.type(screen.getByLabelText("Your name"), "Sean")
+    await user.type(screen.getByLabelText("Master password"), PASSWORD)
+    await user.type(screen.getByLabelText("Type it again"), PASSWORD)
+    await user.click(screen.getByRole("button", { name: "Create my vault" }))
+    await user.click(await screen.findByRole("checkbox", { name: "I saved, printed or wrote down the kit" }))
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    expect(await screen.findByRole("heading", { level: 1, name: "Unlock with Touch ID?" })).toBeInTheDocument()
+    expect(part()).toBe("Part 3 of 4")
+    expect(screen.getByRole("button", { name: "Use Touch ID" })).toBeEnabled()
+    await user.click(screen.getByRole("button", { name: "Not now" }))
+    expect(stage).toHaveBeenCalledWith("quick_offered")
+    expect(await screen.findByRole("heading", { level: 1, name: "Bring your passwords" })).toBeInTheDocument()
   })
 
   it("says skip as Not now and next as Continue, and counts three steps where the computer has no quick unlock", async () => {
