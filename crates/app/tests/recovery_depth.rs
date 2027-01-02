@@ -88,6 +88,20 @@ fn the_first_run_ends_with_the_kit_test_and_the_drill_dates_the_profile() {
     let refused = app.kit_test_skip(false).unwrap_err();
     assert_eq!(refused.detail.as_deref(), Some("confirm_skip"));
 
+    // Without the password, the Secret Key is still checked: against the one
+    // this device keeps. A slip is told from a wrong kit.
+    let wrong = sk.replace(&sk[3..8], "00000");
+    let refused = app.kit_verify(&wrong, &code, None, true).unwrap_err();
+    assert!(
+        refused
+            .message
+            .contains("That Secret Key isn't your account's"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(app.reminders().unwrap().drill.kit, "created");
+    app.kit_verify(&sk, &code, None, false).unwrap();
+
     let before = app.status().unwrap();
     let lines = app.kit_verify(&sk, &code, Some(PASSWORD), true).unwrap();
     assert!(

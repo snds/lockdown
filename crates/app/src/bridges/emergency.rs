@@ -45,6 +45,8 @@ impl App {
             Some(_) => self.emergency().ok(),
             None => None,
         };
+        let name =
+            self.call(|core| Ok(crate::onboarding::Onboarding::load(&core.paths.data).name))?;
         let now = session::now_secs();
         let mut sections = Vec::new();
 
@@ -163,7 +165,10 @@ impl App {
 
         Ok(EmergencySheet {
             made_at: now,
-            title: "Lockdown emergency sheet".into(),
+            title: match name {
+                Some(name) => format!("If something happens to {name}"),
+                None => "If something happens to me".into(),
+            },
             intro: format!(
                 "Made on {} on {}. Keep it with your recovery kit, somewhere safe. It holds no password or key.",
                 when(now),

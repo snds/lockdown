@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event"
 import { HygieneClientProvider } from "@/features/hygiene/hygiene-client"
 import { PaperClientProvider, type PaperClient } from "@/features/paper/paper-client"
 
-import { OncePage, kitValues } from "./once-page"
+import { kitCode, kitValues } from "./kit-paper"
+import { OncePage } from "./once-page"
 
 const PAGE = `LOCKDOWN RECOVERY KIT
 =====================
@@ -15,60 +16,41 @@ Recovery code:  QRST-2345-VWXY-6789-ABCD-EFGH
 
 Login name:     sean
 Server:         https://vault.example.test
+Made:           2026-10-29 on Sean's Mac
 `
 
-describe("the kit page through LargeTypeView's print variant", () => {
-  it("reads the two values off the page as printed", () => {
-    expect(kitValues(PAGE)).toEqual({ secretKey: "A1-7GH2K-M9PQR-ST3VW-XY4Z5-6789AB", recoveryCode: "QRST-2345-VWXY-6789-ABCD-EFGH" })
+describe("the kit's page (D1071)", () => {
+  it("reads the two values off the page as printed, and makes the code the core reads", () => {
+    const values = kitValues(PAGE)
+    expect(values).toEqual({ secretKey: "A1-7GH2K-M9PQR-ST3VW-XY4Z5-6789AB", recoveryCode: "QRST-2345-VWXY-6789-ABCD-EFGH" })
     expect(kitValues("nothing here")).toEqual({ secretKey: null, recoveryCode: null })
+    // The same shape as `kit_code` in crates/app/src/kit_text.rs.
+    expect(kitCode("A1-K7QF2", "RC4F-9K2M")).toBe("lockdown:kit:v1:A1-K7QF2:RC4F-9K2M")
   })
 
-  it("prints the Secret Key and the recovery code in large type, every character captioned", async () => {
-    render(<OncePage page={{ title: "Your recovery kit", lines: ["a kit was made"], text: PAGE }} onClose={() => {}} />)
-    const dialog = await screen.findByRole("dialog")
-    await waitFor(() => expect(dialog.querySelectorAll('[data-slot="large-type-view"][data-variant="print"]')).toHaveLength(2))
-    const [key, code] = Array.from(dialog.querySelectorAll('[data-slot="large-type-view"][data-variant="print"]'))
-    expect(key).toHaveTextContent("Secret Key")
-    expect(code).toHaveTextContent("Recovery code")
-    await waitFor(() => expect(key!.querySelectorAll('[data-slot="large-type-view-char"]').length).toBeGreaterThan(0))
-    const keyChars = Array.from(key!.querySelectorAll('[data-slot="large-type-view-char"]')).map((c) => c.firstElementChild?.textContent).join("")
-    expect(keyChars).toBe("A17GH2KM9PQRST3VWXY4Z56789AB")
-    // Captions name the glyphs people confuse on paper.
-    expect(key!.querySelectorAll('[data-slot="large-type-view-caption"]').length).toBeGreaterThan(0)
-    const codeChars = Array.from(code!.querySelectorAll('[data-slot="large-type-view-char"]')).map((c) => c.firstElementChild?.textContent).join("")
-    expect(codeChars).toBe("QRST2345VWXY6789ABCDEFGH")
-    // The page as written is still there to print.
-    expect(dialog.textContent).toContain("A1-7GH2K-M9PQR-ST3VW-XY4Z5-6789AB")
-  })
-
-  it("the page as text takes keyboard focus, since it scrolls sideways on a phone (design review R18)", async () => {
-    render(<OncePage page={{ title: "Your recovery kit", lines: [], text: PAGE }} onClose={() => {}} />)
-    // Shut on screen (brief T3), printed whole.
-    expect(screen.queryByRole("region", { name: "The page as text" })).toBeNull()
-    await userEvent.click(await screen.findByRole("button", { name: "The page as text" }))
-    const text = await screen.findByRole("region", { name: "The page as text" })
-    expect(text.tagName).toBe("PRE")
-    expect(text).toHaveAttribute("tabindex", "0")
-    expect(text).toHaveTextContent("LOCKDOWN RECOVERY KIT")
-  })
-})
-
-describe("the kit page as a viewer (brief T3)", () => {
-  it("is a viewer that says it is shown once, holds the page on paper, and has one primary", async () => {
+  it("shows both lines in groups of four, a code for a camera, and who it was made for", async () => {
     render(<OncePage page={{ title: "Your recovery kit", lines: ["a kit was made"], text: PAGE }} onClose={() => {}} />)
     const dialog = await screen.findByRole("dialog", { name: "Your recovery kit" })
-    expect(dialog.getAttribute("data-size-asked") ?? dialog.getAttribute("data-size")).toBe("viewer")
-    // It opens at its top, not on a control far down the page (brief 4.0).
     await waitFor(() => expect(dialog).toHaveFocus())
-    expect(dialog).toHaveTextContent("Recovery kit · shown once")
-    expect(dialog).toHaveTextContent("Shown once and never kept. Print it, save it as a file or write it down.")
-    // Black on white in both themes, and the page as written goes to the paper whole.
+    expect(dialog).toHaveTextContent("Shown once. Print it or save it, and keep it away from your devices.")
     const paper = within(dialog).getByRole("article", { name: "Your recovery kit page" })
     expect(paper).toHaveClass("light")
-    expect(paper.querySelector("pre[hidden]")?.textContent).toContain("Recovery code:  QRST-2345-VWXY-6789-ABCD-EFGH")
+    const line = (name: string) => Array.from(within(paper).getByRole("heading", { name }).nextElementSibling!.children).map((g) => g.textContent)
+    expect(line("Secret Key")).toEqual(["A17G", "H2KM", "9PQR", "ST3V", "WXY4", "Z567", "89AB"])
+    expect(line("Recovery code")).toEqual(["QRST", "2345", "VWXY", "6789", "ABCD", "EFGH"])
+    expect(within(paper).getByRole("img", { name: "QR code of this kit, for Lockdown to scan" })).toBeInTheDocument()
+    expect(paper).toHaveTextContent("Made October 29, 2026 for sean")
     const footer = dialog.querySelector('[data-slot="dialog-footer"]') as HTMLElement
-    expect(within(footer).getByRole("button", { name: "Print" })).toHaveAttribute("data-variant", "secondary")
     expect(within(footer).getByRole("button", { name: "I have it" })).toHaveAttribute("data-variant", "default")
+  })
+
+  it("adds how to use it on paper only, and prints each secret once", async () => {
+    render(<OncePage page={{ title: "Your recovery kit", lines: [], text: PAGE }} onClose={() => {}} />)
+    const paper = await screen.findByRole("article", { name: "Your recovery kit page" })
+    const words = paper.querySelector("[hidden]")!
+    expect(words).toHaveTextContent("Keep this page somewhere safe")
+    expect(words).toHaveTextContent("https://vault.example.test")
+    expect(words.textContent).not.toMatch(/A1-7GH2K|QRST-2345|LOCKDOWN RECOVERY KIT/)
   })
 
   it("holds the window out of screen captures while it is open", async () => {
@@ -101,23 +83,19 @@ describe("printing and saving the kit page (docs/plan/38-mac-fixes.md)", () => {
     )
     await userEvent.click(await screen.findByRole("button", { name: "Print" }))
     expect(print).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole("button", { name: "Save as PDF…" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Save as PDF" })).toBeNull()
   })
 
-  it("saves the page shown, its notes and text, and says Lockdown kept no copy", async () => {
+  it("saves the page shown, and says to move the file off this computer", async () => {
     const saveKitPdf = vi.fn<NonNullable<PaperClient["saveKitPdf"]>>(() => Promise.resolve("saved" as const))
     render(
       <PaperClientProvider value={{ print: () => Promise.resolve("done" as const), saveKitPdf }}>
         <OncePage page={shown} onClose={() => {}} />
       </PaperClientProvider>,
     )
-    const dialog = await screen.findByRole("dialog")
-    // What the file is, before it is made.
-    expect(dialog).toHaveTextContent("A saved file holds everything needed to get into your account with your password.")
-    expect(dialog).toHaveTextContent("Keep it off this computer: on a USB drive, as a printed copy, or in a safe. Lockdown keeps no copy.")
-    await userEvent.click(screen.getByRole("button", { name: "Save as PDF…" }))
-    expect(saveKitPdf).toHaveBeenCalledWith(["a kit was made"], PAGE)
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved where you chose. Lockdown kept no copy.")
+    await userEvent.click(await screen.findByRole("button", { name: "Save as PDF" }))
+    expect(saveKitPdf).toHaveBeenCalledWith([], PAGE)
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved. Move it off this computer, to a USB drive or paper.")
   })
 
   it("says nothing was saved when the dialog was cancelled, and shows a refusal", async () => {
@@ -130,21 +108,21 @@ describe("printing and saving the kit page (docs/plan/38-mac-fixes.md)", () => {
         <OncePage page={shown} onClose={() => {}} />
       </PaperClientProvider>,
     )
-    await userEvent.click(await screen.findByRole("button", { name: "Save as PDF…" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Save as PDF" }))
     await waitFor(() => expect(saveKitPdf).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole("status")).toBeNull()
-    await userEvent.click(screen.getByRole("button", { name: "Save as PDF…" }))
+    await userEvent.click(screen.getByRole("button", { name: "Save as PDF" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("the kit couldn't be saved there: read-only")
   })
 
-  it("keeps the buttons and the file's words off the paper", async () => {
+  it("keeps the buttons off the paper", async () => {
     render(
       <PaperClientProvider value={{ print: () => Promise.resolve("done" as const), saveKitPdf: () => Promise.resolve("saved" as const) }}>
         <OncePage page={shown} onClose={() => {}} />
       </PaperClientProvider>,
     )
-    const save = await screen.findByRole("button", { name: "Save as PDF…" })
+    const save = await screen.findByRole("button", { name: "Save as PDF" })
     expect(save.closest('[data-slot="dialog-footer"]')).not.toBeNull()
-    expect(screen.getByText(/A saved file holds everything/)).toHaveAttribute("data-print-hide")
+    expect(save.closest("[data-print-hide]")).not.toBeNull()
   })
 })

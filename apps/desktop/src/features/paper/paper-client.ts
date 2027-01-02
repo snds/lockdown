@@ -24,6 +24,8 @@ export interface PaperClient {
    * Absent where there is no way to keep a file.
    */
   saveKitPdf?(lines: string[], page: string): Promise<"saved" | "cancelled">
+  /** Saves the emergency sheet as a PDF; the core makes the sheet itself. Absent where there is no way to keep a file. */
+  saveSheetPdf?(): Promise<"saved" | "cancelled">
 }
 
 /** The browser's own print, and no file. */

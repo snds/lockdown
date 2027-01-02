@@ -57,6 +57,53 @@ pub mod commands {
             .map_err(|e| AppError::refused(format!("the print panel didn't open: {e}")))
     }
 
+    /// Where the person wants a PDF, from the computer's own save dialog;
+    /// `None` when they cancelled it.
+    async fn place(
+        handle: AppHandle,
+        title: &'static str,
+        name: &'static str,
+    ) -> AppResult<Option<std::path::PathBuf>> {
+        let path = tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .dialog()
+                .file()
+                .set_title(title)
+                .set_file_name(name)
+                .add_filter("PDF", &["pdf"])
+                .blocking_save_file()
+        })
+        .await
+        .map_err(|e| AppError::refused(format!("the save dialog didn't open: {e}")))?;
+        path.map(|p| {
+            p.into_path().map_err(|_| {
+                AppError::refused(
+                    "that place can't be written from here; pick a folder on this computer",
+                )
+            })
+        })
+        .transpose()
+    }
+
+    /// Saves the emergency sheet as a PDF, where the person picks. The core
+    /// makes the sheet itself. `false` when they cancelled the dialog.
+    #[tauri::command]
+    pub async fn emergency_sheet_save_pdf(
+        app: State<'_, App>,
+        handle: AppHandle,
+    ) -> AppResult<bool> {
+        let Some(path) =
+            place(handle, "Save the emergency sheet", kit_pdf::SHEET_FILE_NAME).await?
+        else {
+            return Ok(false);
+        };
+        let core = app.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || core.emergency_sheet_save(&path))
+            .await
+            .map_err(|e| AppError::refused(format!("the call didn't finish: {e}")))??;
+        Ok(true)
+    }
+
     /// Saves the kit page the webview is showing as a PDF, where the
     /// person picks. `false` when they cancelled the dialog.
     #[tauri::command]
@@ -73,25 +120,9 @@ pub mod commands {
         drop(body);
         // A page that isn't a kit page is refused before any dialog opens.
         kit_pdf::check(&page).map_err(AppError::refused)?;
-        let path = tauri::async_runtime::spawn_blocking(move || {
-            handle
-                .dialog()
-                .file()
-                .set_title("Save the recovery kit")
-                .set_file_name(kit_pdf::FILE_NAME)
-                .add_filter("PDF", &["pdf"])
-                .blocking_save_file()
-        })
-        .await
-        .map_err(|e| AppError::refused(format!("the save dialog didn't open: {e}")))?;
-        let Some(path) = path else {
+        let Some(path) = place(handle, "Save the recovery kit", kit_pdf::FILE_NAME).await? else {
             return Ok(false);
         };
-        let path = path.into_path().map_err(|_| {
-            AppError::refused(
-                "that place can't be written from here; pick a folder on this computer",
-            )
-        })?;
         let core = app.inner().clone();
         tauri::async_runtime::spawn_blocking(move || core.kit_pdf_save(&notes, &page, &path))
             .await

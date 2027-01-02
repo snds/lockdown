@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { frameOf } from "./frames"
 import type { Frame } from "./scan-client"
@@ -22,6 +22,11 @@ interface CameraViewProps {
 export function CameraView({ onFrame, onError, label }: CameraViewProps) {
   const video = useRef<HTMLVideoElement>(null)
   const [live, setLive] = useState(false)
+  // The newest of both, so a caller that draws again doesn't start the camera again.
+  const latest = useRef({ onFrame, onError })
+  useLayoutEffect(() => {
+    latest.current = { onFrame, onError }
+  })
   useEffect(() => {
     let stream: MediaStream | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -36,14 +41,14 @@ export function CameraView({ onFrame, onError, label }: CameraViewProps) {
       const v = video.current
       if (stopped || !v) return
       const frame = frameOf(v, v.videoWidth, v.videoHeight)
-      if (frame && (await onFrame(frame).catch(() => false))) {
+      if (frame && (await latest.current.onFrame(frame).catch(() => false))) {
         stop()
         return
       }
       if (!stopped) timer = setTimeout(() => void tick(), FRAME_MS)
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      onError("This window can't use a camera. Open the code's picture as a file, or use your phone.")
+      latest.current.onError("This window can't use a camera. Open the code's picture as a file, or use your phone.")
       return
     }
     navigator.mediaDevices
@@ -61,9 +66,9 @@ export function CameraView({ onFrame, onError, label }: CameraViewProps) {
         setLive(true)
         void tick()
       })
-      .catch(() => onError("Lockdown couldn't use the camera. Allow it in this computer's privacy settings, or open the code's picture as a file."))
+      .catch(() => latest.current.onError("Lockdown couldn't use the camera. Allow it in this computer's privacy settings, or open the code's picture as a file."))
     return stop
-  }, [onFrame, onError])
+  }, [])
   // The camera view (an app-level piece, undrawn §2): a square raised panel with a hairline,
   // and one status line under it.
   return (

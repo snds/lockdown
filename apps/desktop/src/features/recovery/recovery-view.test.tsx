@@ -3,13 +3,18 @@ import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 
 import { ClientProvider, type Client } from "@/core/client"
-import type { Status } from "@/core/types"
+import type { BackupStatus, Status } from "@/core/types"
+import { BridgesProvider, type BridgesClient } from "@/features/bridges/bridges-client"
+import { fakeBridges } from "@/features/bridges/fake-bridges"
 import { DepthClientProvider, type DepthClient, type RemindersView } from "@/features/depth/depth-client"
+import * as frames from "@/features/scan/frames"
+import { ScanClientProvider, noScanClient } from "@/features/scan/scan-client"
+import { SharingClientProvider, type EmergencyView, type SharingClient, type SharingOverview } from "@/features/sharing/sharing-client"
 import { malformedLists } from "@/test/a11y"
 import { fakeClient } from "@/test/fake-client"
 import { fakeDepth } from "@/test/fake-depth"
 
-import { RecoveryView, kitValue } from "./recovery-view"
+import { RecoveryView } from "./recovery-view"
 
 const ACCOUNT = { login: "sam@example.test" } as unknown as Status["account"]
 const status = (recovery: string, account: Status["account"] = null) => ({ recovery, account }) as unknown as Status
@@ -36,118 +41,171 @@ function mount(ui: ReactNode, client: Partial<Client> = {}, depth: Partial<Depth
   )
 }
 
-const row = (label: string) => screen.getByRole("group", { name: label })
+const SHEET = { made_at: 1, title: "If something happens to Sam", intro: "It holds no password or key.", sections: [{ heading: "Your account", lines: ["sam@example.test"] }], blanks: ["Where I keep my recovery kit:"] }
+const backups = (over: Partial<BackupStatus> = {}) => ({ enabled: true, include_crown_jewels: true, crown_jewels_left_out: 0, ...over }) as unknown as BackupStatus
+const open = (name: string | RegExp) => userEvent.setup().click(screen.getByRole("button", { name }))
 
-describe("Settings → Recovery (brief T3)", () => {
-  it("says the kit's state in the row: none yet, made and not tested, or tested with its date", () => {
-    expect(kitValue("none", null)).toBe("None yet")
-    expect(kitValue("made", null)).toBe("Made, not tested")
-    expect(kitValue("drilled", DRILLED_AT)).toMatch(/^Tested Oct 1(, 2026)?$/)
-    expect(kitValue("drilled", null)).toBe("Tested")
+describe("Settings → Recovery (D1071)", () => {
+  it("says green only for a check that passed: none, not checked, verified, or time to check again", async () => {
+    const { unmount } = mount(<RecoveryView status={status("none")} onChanged={() => {}} onNotice={() => {}} />)
+    expect(screen.getByText("You have no recovery kit")).toBeInTheDocument()
+    expect(screen.queryByText("Make a new kit")).toBeNull()
+    unmount()
+    const second = mount(<RecoveryView status={status("created")} onChanged={() => {}} onNotice={() => {}} />)
+    expect(screen.getByText("Check that it works before you need it")).toBeInTheDocument()
+    expect(screen.queryByText(/Verified/)).toBeNull()
+    second.unmount()
+    const third = mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />)
+    expect(await screen.findByText(/^Verified Oct 1(, 2026)?$/)).toBeInTheDocument()
+    expect(screen.getByText("Your kit opens this vault")).toBeInTheDocument()
+    third.unmount()
+    mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />, {}, { reminders: () => Promise.resolve({ ...REMINDERS, drill: { ...REMINDERS.drill, due: true } }) })
+    expect(await screen.findByText(/^Last checked Oct 1(, 2026)?\. Time to check it again$/)).toBeInTheDocument()
+    expect(screen.queryByText(/Verified/)).toBeNull()
   })
 
-  it("draws the rows, the drill's date and the drill's checks as a list (design review R7)", async () => {
-    const { container } = mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />)
-    await waitFor(() => expect(row("Recovery kit")).toHaveTextContent(/Tested Oct 1(, 2026)?/))
-    expect(row("Recovery drill")).toHaveTextContent(/Passed Oct 1(, 2026)?/)
-    expect(row("Master password reminder")).toBeInTheDocument()
-    const checks = await screen.findByRole("list", { name: "Drill checks" })
-    expect(within(checks).getAllByRole("listitem")).toHaveLength(4)
-    expect(within(checks).getAllByText("OK")).toHaveLength(3)
-    expect(within(checks).getAllByText("Check")).toHaveLength(1)
-    expect(screen.getByRole("heading", { name: /What the drill checks/ })).toHaveTextContent("4")
+  it("lists only what is worth fixing, and nothing when all is well", async () => {
+    const { container, unmount } = mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />, { backupStatus: () => Promise.resolve(backups({ include_crown_jewels: false, crown_jewels_left_out: 2 })) }, {
+      drillChecks: () => Promise.resolve([{ what: "kit", ok: true, words: "fine" }, { what: "secret-key", ok: false, words: "not kept" }]),
+    })
+    const fixes = await screen.findByRole("region", { name: "Worth fixing" })
+    expect(await within(fixes).findByText("2 protected items aren't in your backups")).toBeInTheDocument()
+    expect(within(fixes).getByText("Include them so a backup can bring them back")).toBeInTheDocument()
+    expect(await within(fixes).findByText("This device doesn't keep your Secret Key")).toBeInTheDocument()
+    expect(within(fixes).queryByText("fine")).toBeNull()
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull()
     expect(malformedLists(container)).toEqual([])
+    unmount()
+    mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />, { backupStatus: () => Promise.resolve(backups()) })
+    await screen.findByText(/^Verified/)
+    expect(screen.queryByRole("region", { name: "Worth fixing" })).toBeNull()
   })
 
-  it("points emergency access at Sharing, where it is built, and opens it (design review R5)", async () => {
-    const onEmergency = vi.fn()
-    mount(<RecoveryView status={status("made")} onChanged={() => {}} onNotice={() => {}} onEmergency={onEmergency} />)
-    const access = row("Emergency access")
-    expect(access).toHaveTextContent("Someone you trust can ask for your vaults, after a wait you can stop.")
-    expect(access).not.toHaveTextContent("later")
-    await userEvent.setup().click(within(access).getByRole("button", { name: /^Open/ }))
-    expect(onEmergency).toHaveBeenCalledTimes(1)
+  it("says when the checks couldn't be read, and tries again", async () => {
+    const drillChecks = vi.fn<DepthClient["drillChecks"]>().mockRejectedValueOnce({ code: "refused", message: "The vault is locked." }).mockResolvedValue([])
+    mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />, {}, { drillChecks })
+    expect(await screen.findByText("The vault is locked.")).toBeInTheDocument()
+    await open("Try again")
+    await waitFor(() => expect(screen.queryByText("The vault is locked.")).toBeNull())
   })
 
-  it("replacing the kit asks first, and Cancel changes nothing", async () => {
+  it("names who can ask for your vaults, and leaves out who can't any more", async () => {
+    const grant = (over: Partial<EmergencyView>): EmergencyView => ({ grant_id: "g1", mine: true, other: "alex@rivera.example", state: "accepted", wait_days: 7, vaults: ["a", "b"], release_at: null, history: [], ...over })
+    const overview = () => Promise.resolve({ emergency: [grant({}), grant({ grant_id: "g2", other: "old@rivera.example", state: "revoked" }), grant({ grant_id: "g3", other: "jordan@example.test", mine: false })] } as unknown as SharingOverview)
+    mount(
+      <SharingClientProvider value={{ overview } as unknown as SharingClient}>
+        <RecoveryView status={status("drilled", ACCOUNT)} onChanged={() => {}} onNotice={() => {}} />
+      </SharingClientProvider>,
+    )
+    expect(await screen.findByRole("button", { name: /alex@rivera\.example/ })).toHaveTextContent("Can ask for 2 vaults. You get 7 days to stop it")
+    expect(screen.queryByText(/old@rivera|jordan@/)).toBeNull()
+    expect(screen.queryByText("Add someone")).toBeNull()
+  })
+
+  it("a new kit asks first, and Cancel changes nothing", async () => {
     const kitCreate = vi.fn(() => Promise.resolve({ lines: ["a new kit"], page: PAGE.slice() }))
     const onChanged = vi.fn()
     mount(<RecoveryView status={status("drilled")} onChanged={onChanged} onNotice={() => {}} />, { kitCreate })
-    const user = userEvent.setup()
-    await user.click(within(row("Recovery kit")).getByRole("button", { name: /^New kit/ }))
-    let question = await screen.findByRole("dialog", { name: "Replace your recovery kit?" })
-    expect(question).toHaveTextContent("Your old kit page stops working.")
-    await waitFor(() => expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus())
-    await user.click(within(question).getByRole("button", { name: "Cancel" }))
+    await open("Make new: Make a new kit")
+    let question = await screen.findByRole("dialog", { name: "Make a new kit?" })
+    expect(question).toHaveTextContent("Your old kit stops working. Shred it.")
+    await userEvent.setup().click(within(question).getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(kitCreate).not.toHaveBeenCalled()
 
-    // The yes is the default one, not a destructive red: replacing is a choice worth a second look (X5).
-    await user.click(within(row("Recovery kit")).getByRole("button", { name: /^New kit/ }))
-    question = await screen.findByRole("dialog", { name: "Replace your recovery kit?" })
-    const yes = within(question).getByRole("button", { name: "Replace kit" })
-    expect(yes).toHaveAttribute("data-variant", "default")
-    await user.click(yes)
-    await waitFor(() => expect(kitCreate).toHaveBeenCalledWith({ replace: true }))
-    // Then the kit page, shown once.
-    expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toHaveTextContent("Recovery kit · shown once")
+    await open("Make new: Make a new kit")
+    question = await screen.findByRole("dialog", { name: "Make a new kit?" })
+    await userEvent.setup().click(within(question).getByRole("button", { name: "Make new kit" }))
+    await waitFor(() => expect(kitCreate).toHaveBeenCalledWith({ replace: true, password: undefined }))
+    // Then the kit, shown once.
+    expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toHaveTextContent("Shown once.")
     expect(onChanged).toHaveBeenCalled()
   })
 
-  it("with an account, a new kit over the old one asks, then takes the master password", async () => {
+  it("with an account, the same dialog takes the master password", async () => {
     const kitCreate = vi.fn(() => Promise.resolve({ lines: [], page: PAGE.slice() }))
-    mount(<RecoveryView status={status("made", ACCOUNT)} onChanged={() => {}} onNotice={() => {}} />, { kitCreate })
-    const user = userEvent.setup()
-    await user.click(within(row("Recovery kit")).getByRole("button", { name: /^New kit/ }))
-    await user.click(within(await screen.findByRole("dialog", { name: "Replace your recovery kit?" })).getByRole("button", { name: "Replace kit" }))
-    const form = await screen.findByRole("dialog", { name: "New recovery kit" })
-    await user.type(within(form).getByLabelText("Master password"), "a long password")
-    await user.click(within(form).getByRole("button", { name: "Create kit" }))
+    mount(<RecoveryView status={status("created", ACCOUNT)} onChanged={() => {}} onNotice={() => {}} />, { kitCreate })
+    await open("Make new: Make a new kit")
+    const form = await screen.findByRole("dialog", { name: "Make a new kit?" })
+    await userEvent.setup().click(within(form).getByRole("button", { name: "Make new kit" }))
+    expect(within(form).getByLabelText("Master password")).toHaveAccessibleDescription("Type your master password.")
+    expect(kitCreate).not.toHaveBeenCalled()
+    await userEvent.setup().type(within(form).getByLabelText("Master password"), "a long password")
+    await userEvent.setup().click(within(form).getByRole("button", { name: "Make new kit" }))
     await waitFor(() => expect(kitCreate).toHaveBeenCalledWith({ replace: true, password: "a long password" }))
     expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toBeInTheDocument()
   })
 
-  it("with no kit, NEW KIT makes one at once, and the drill waits with its reason", async () => {
+  it("the first kit of a vault with no account is made at once", async () => {
     const kitCreate = vi.fn(() => Promise.resolve({ lines: [], page: PAGE.slice() }))
     mount(<RecoveryView status={status("none")} onChanged={() => {}} onNotice={() => {}} />, { kitCreate })
-    expect(row("Recovery kit")).toHaveTextContent("None yet")
-    expect(row("Recovery drill")).toHaveTextContent("Make a kit first.")
-    expect(within(row("Recovery drill")).getByRole("button", { name: /^Run drill/ })).toHaveAttribute("aria-disabled", "true")
-    await userEvent.setup().click(within(row("Recovery kit")).getByRole("button", { name: /^New kit/ }))
+    await open("Make a kit")
     await waitFor(() => expect(kitCreate).toHaveBeenCalledWith({ replace: false }))
-    expect(screen.queryByRole("dialog", { name: "Replace your recovery kit?" })).toBeNull()
     expect(await screen.findByRole("dialog", { name: "Your recovery kit" })).toBeInTheDocument()
   })
 
-  it("a failed drill keeps the form, with the core's sentence under the field it names", async () => {
-    const kitVerify = vi.fn(() => Promise.reject({ code: "refused", message: "the recovery code didn't open this identity: check it against the page, letter by letter" }))
+  it("shows the emergency sheet, and a refusal in its row", async () => {
+    const emergencySheet = vi.fn<BridgesClient["emergencySheet"]>().mockRejectedValueOnce({ code: "refused", message: "The vault is locked." }).mockResolvedValue(SHEET)
+    mount(
+      <BridgesProvider value={fakeBridges({ emergencySheet })}>
+        <RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />
+      </BridgesProvider>,
+    )
+    await open("Open: Emergency sheet")
+    expect(await screen.findByRole("alert")).toHaveTextContent("The vault is locked.")
+    await open("Open: Emergency sheet")
+    const dialog = await screen.findByRole("dialog", { name: "Emergency sheet" })
+    const paper = within(dialog).getByRole("article", { name: "Emergency sheet" })
+    expect(within(paper).getByRole("heading", { name: "If something happens to Sam" })).toBeInTheDocument()
+    expect(within(paper).getByText("Where I keep my recovery kit:")).toBeInTheDocument()
+    // Black on white in both themes, and printed alone.
+    expect(paper).toHaveClass("light")
+    expect(paper.closest("[data-print-page]")).not.toBeNull()
+  })
+})
+
+describe("Check your recovery kit (D1071)", () => {
+  const refuse = { code: "refused", message: "Check the fourth group of your recovery code. Kits never use the letter U." }
+
+  it("a slip keeps the form, with the core's sentence under the line it names", async () => {
+    const kitVerify = vi.fn(() => Promise.reject(refuse))
     mount(<RecoveryView status={status("drilled")} onChanged={() => {}} onNotice={() => {}} />, { kitVerify })
     const user = userEvent.setup()
-    await user.click(within(row("Recovery drill")).getByRole("button", { name: /^Run drill/ }))
-    const form = await screen.findByRole("dialog", { name: "Type your recovery kit" })
-    expect(within(form).getByRole("switch", { name: "Record a passing check as the drill" })).toBeChecked()
-    await user.type(within(form).getByLabelText("Secret Key"), "A1-7GH2K")
+    await open("Check again")
+    const form = await screen.findByRole("dialog", { name: "Check your recovery kit" })
+    expect(within(form).queryByLabelText("Master password")).toBeNull()
+    await user.type(within(form).getByLabelText("Or type the Secret Key"), "A1-7GH2K")
     await user.type(within(form).getByLabelText("Recovery code"), "QRST-2345")
-    await user.click(within(form).getByRole("button", { name: "Check kit" }))
+    await user.click(within(form).getByRole("button", { name: "Check" }))
     await waitFor(() => expect(kitVerify).toHaveBeenCalledWith({ secretKey: "A1-7GH2K", recoveryCode: "QRST-2345", password: undefined, drill: true }))
-    const code = within(form).getByLabelText("Recovery code")
-    await waitFor(() => expect(code).toHaveAccessibleDescription(/the recovery code didn't open this identity/))
-    expect(within(form).getByLabelText("Secret Key")).not.toHaveAccessibleDescription(/didn't open/)
-    expect(screen.getByRole("dialog", { name: "Type your recovery kit" })).toBeInTheDocument()
+    await waitFor(() => expect(within(form).getByLabelText("Recovery code")).toHaveAccessibleDescription(/Check the fourth group/))
+    expect(within(form).getByLabelText("Or type the Secret Key")).not.toHaveAccessibleDescription(/fourth group/)
   })
 
-  it("a passing drill closes the form and says the core's lines in a toast", async () => {
+  it("scanning the page fills both lines and checks at once", async () => {
     const onNotice = vi.fn()
-    const kitVerify = vi.fn(() => Promise.resolve(["recovery code: opens this identity", "drill recorded"]))
-    mount(<RecoveryView status={status("made")} onChanged={() => {}} onNotice={onNotice} />, { kitVerify })
-    const user = userEvent.setup()
-    await user.click(within(row("Recovery drill")).getByRole("button", { name: /^Run drill/ }))
-    const form = await screen.findByRole("dialog", { name: "Type your recovery kit" })
-    await user.type(within(form).getByLabelText("Secret Key"), "A1-7GH2K")
-    await user.type(within(form).getByLabelText("Recovery code"), "QRST-2345")
-    await user.click(within(form).getByRole("button", { name: "Check kit" }))
-    await waitFor(() => expect(onNotice).toHaveBeenCalledWith("recovery code: opens this identity drill recorded"))
+    const kitVerify = vi.fn(() => Promise.resolve(["fine"]))
+    const kitFrame = vi.fn(() => Promise.resolve({ secret_key: "A1-7GH2K", recovery_code: "QRST-2345" }))
+    vi.spyOn(frames, "frameOf").mockReturnValue({ width: 1, height: 1, luma: new Uint8Array(1) })
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) } }))
+    mount(
+      <ScanClientProvider value={{ ...noScanClient, kitFrame }}>
+        <RecoveryView status={status("created")} onChanged={() => {}} onNotice={onNotice} />
+      </ScanClientProvider>,
+      { kitVerify },
+    )
+    await open("Check it")
+    await open("Scan")
+    await waitFor(() => expect(kitVerify).toHaveBeenCalledWith({ secretKey: "A1-7GH2K", recoveryCode: "QRST-2345", password: undefined, drill: true }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(onNotice).toHaveBeenCalledWith("Your kit opens this vault")
+    vi.unstubAllGlobals()
+  })
+
+  it("asks for the master password only where this device keeps no Secret Key to compare", async () => {
+    mount(<RecoveryView status={status("created", ACCOUNT)} onChanged={() => {}} onNotice={() => {}} />, {}, { secretKeyStatus: () => Promise.resolve({ state: "not-kept", words: "" }) })
+    await open("Check it")
+    expect(await screen.findByLabelText("Master password")).toHaveAccessibleDescription(/keeps it on this device/)
   })
 })

@@ -35,6 +35,7 @@ mod join_sealed;
 mod join_plain;
 pub mod key_check;
 pub mod kit_pdf;
+pub mod kit_text;
 pub mod live;
 pub mod local_unlock;
 pub mod lock;
@@ -1301,6 +1302,14 @@ impl App {
         path: &std::path::Path,
     ) -> AppResult<()> {
         let bytes = self.kit_pdf(notes, page)?;
+        kit_pdf::write_file(path, &bytes).map_err(AppError::refused)
+    }
+
+    /// Writes the emergency sheet as a PDF to `path`, the place the person
+    /// picked. The core makes the sheet again, so no text comes from a shell.
+    #[cfg(feature = "native")]
+    pub fn emergency_sheet_save(&self, path: &std::path::Path) -> AppResult<()> {
+        let bytes = kit_pdf::render_sheet(&self.emergency_sheet()?);
         kit_pdf::write_file(path, &bytes).map_err(AppError::refused)
     }
 

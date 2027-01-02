@@ -104,10 +104,10 @@ describe("the priority table (brief X3)", () => {
 
 describe("the desktop block", () => {
   it("draws one card, the higher one, with which of how many, one solid action and no close", () => {
-    render(<Harness entries={[entry({ id: "drill", priority: 9, title: "Recovery drill · due" }), entry({ id: "kit", priority: 7, title: "Recovery kit · not tested" })]} />)
-    const block = screen.getByRole("region", { name: /Recovery kit · not tested/ })
+    render(<Harness entries={[entry({ id: "drill", priority: 9, title: "Recovery kit · time to check" }), entry({ id: "kit", priority: 7, title: "Recovery kit · not checked" })]} />)
+    const block = screen.getByRole("region", { name: /Recovery kit · not checked/ })
     expect(block).toHaveTextContent("1 of 2 need you")
-    expect(block).toHaveAccessibleName("Recovery kit · not tested")
+    expect(block).toHaveAccessibleName("Recovery kit · not checked")
     expect(yellow()).toHaveLength(1)
     // One solid action, one text action, and nothing that closes it.
     expect(block.querySelectorAll('[data-variant="default"]')).toHaveLength(1)
@@ -116,8 +116,8 @@ describe("the desktop block", () => {
   })
 
   it("says it once, not every tick", () => {
-    render(<Harness entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not tested", line: "Test your recovery kit." })]} />)
-    expect(document.querySelector("[data-needs-you-announce]")).toHaveTextContent("Recovery kit · not tested. Test your recovery kit.")
+    render(<Harness entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not checked", line: "Test your recovery kit." })]} />)
+    expect(document.querySelector("[data-needs-you-announce]")).toHaveTextContent("Recovery kit · not checked. Test your recovery kit.")
   })
 
   it("on a phone, shows the screen's own lower item as an ordinary row with secondary buttons", () => {
@@ -141,7 +141,7 @@ describe("the phone strip", () => {
   it("is the one yellow shape, with no close and no swipe away; OPEN opens a sheet with both actions", async () => {
     const test = vi.fn()
     const skip = vi.fn()
-    render(<Harness phone entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not tested", line: "Test your recovery kit.", action: { label: "Test it now", onClick: test }, textAction: { label: "Skip", onClick: skip } })]} />)
+    render(<Harness phone entries={[entry({ id: "kit", priority: 7, title: "Recovery kit · not checked", line: "Test your recovery kit.", action: { label: "Test it now", onClick: test }, textAction: { label: "Skip", onClick: skip } })]} />)
     const strip = document.querySelector<HTMLElement>('[data-slot="accessory"]')!
     expect(strip).toHaveAttribute("data-tone", "needs-you")
     expect(yellow()).toHaveLength(1)

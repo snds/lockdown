@@ -13,7 +13,7 @@ export const SETTINGS_INDEX: Record<SettingsSection, readonly string[]> = {
   "security-checks": ["Check my passwords against known data breaches", "Breach list", "Find each site's change-password page before opening it"],
   browsers: ["Extension", "Browsers on this computer", "Connect", "Connected browsers", "Offer Lockdown's passkeys in browsers"],
   devices: ["Devices", "Add a device", "Revoke", "Other sessions", "Security keys"],
-  recovery: ["Recovery kit", "Drill", "Emergency sheet", "Master password reminder"],
+  recovery: ["Recovery kit", "Someone you trust", "Emergency sheet", "Your master password"],
   status: ["Status", "Check now", "Account", "Sync"],
   server: ["Server", "Restore drills", "Log mirrors", "Move the vault"],
   "import-export": ["Import", "Export"],

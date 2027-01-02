@@ -49,6 +49,7 @@ export function webScanClient(link: Link, open: (url: string) => void): ScanClie
     },
     cancel: (activationId) => link.call("activation_cancel", { activationId }),
     contactFrame: (f) => link.call("qr_contact_frame", frameArgs(f)),
+    kitFrame: (f) => link.call("qr_kit_frame", frameArgs(f)),
   }
 }
 

@@ -113,7 +113,7 @@ export function SettingsView({ status, onStatus, lock: _lock, onLock, onChanged,
             )}
             {shown === "recovery" && (
               <Embedded>
-                <RecoveryView status={status} onChanged={onChanged} onNotice={onNotice} onEmergency={() => go("sharing-emergency")} />
+                <RecoveryView status={status} onChanged={onChanged} onNotice={onNotice} />
               </Embedded>
             )}
             {shown === "status" && <StatusView status={status} onStatus={onStatus} onNotice={onNotice} />}
