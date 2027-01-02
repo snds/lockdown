@@ -226,7 +226,7 @@ function Link({ state, onChange, onRetry, say }: { state: LinkState; onChange: (
     return (
       <Column>
         <Title>Check the code.</Title>
-        <DigitGroups value={state.pairing.code} size="lg" label="Pairing code" />
+        <DigitGroups value={state.pairing.code} size="lg" label="Code to compare" />
         <Body>Check that Lockdown on this computer shows this code, then approve it there.</Body>
       </Column>
     )
@@ -241,11 +241,11 @@ function Link({ state, onChange, onRetry, say }: { state: LinkState; onChange: (
     }
     return (
       <Column>
-        <Title>Pair this browser.</Title>
-        <Body>{state.message || "Pair it with the Lockdown app on this computer to fill and save sign-ins."}</Body>
+        <Title>Connect this browser.</Title>
+        <Body>{state.message || "Connect it to the Lockdown app on this computer to fill and save sign-ins."}</Body>
         <Ways>
           <Button loading={busy} onClick={() => void pair()}>
-            Pair with Lockdown
+            Connect
           </Button>
           <OpenLockdown state={state} onChange={onChange} say={say} />
         </Ways>

@@ -50,7 +50,7 @@ test.beforeAll(async () => {
   // Pair this browser, as a person would: compare the codes, approve.
   const p = await ctx.newPage();
   await p.goto(`chrome-extension://${DEV_ID}/popup.html`);
-  await p.getByRole("button", { name: "Pair with Lockdown" }).click({ timeout: 30_000 });
+  await p.getByRole("button", { name: "Connect", exact: true }).click({ timeout: 30_000 });
   const request = await desktop.next("pairing", 30_000);
   await desktop.ask(`approve ${request.request_id}`, "answered");
   // Pairing went through the Approve gate, which here is the stand-in check.

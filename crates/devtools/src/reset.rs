@@ -178,7 +178,7 @@ pub fn keeps() -> Vec<String> {
     vec![
         "Your account on a server, if you made one: a reset deletes nothing there. Sign in again to get its vaults back.".into(),
         "Exports and backups saved in folders you chose.".into(),
-        "The browser connection's registration with each browser, which Lockdown writes again when it starts. Each browser has to be paired again.".into(),
+        "The browser connection's registration with each browser, which Lockdown writes again when it starts. Each browser has to be connected again.".into(),
         "Anything belonging to Mailbird, Synapse or another app that shares your identity.".into(),
     ]
 }

@@ -189,7 +189,7 @@ export class Link {
   /** A request that needs the pairing. */
   async call<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
     await this.ensure()
-    if (!this.authed) throw new DesktopError("not_paired", "Pair this browser with Lockdown first: open the Lockdown button in the toolbar.")
+    if (!this.authed) throw new DesktopError("not_paired", "Connect this browser to Lockdown first: open the Lockdown button in the toolbar.")
     try {
       return await this.send<T>(op, args)
     } catch (e) {
@@ -261,7 +261,7 @@ export class Link {
             await this.ensure()
           } else {
             await pairkey.forget()
-            this.state = { ...this.state, message: s.state === "refused" ? "Pairing was declined in Lockdown." : "The pairing request expired. Try again." }
+            this.state = { ...this.state, message: s.state === "refused" ? "Lockdown said no to this browser." : "The request ran out. Try again." }
           }
         } catch {
           if (this.pairPoll) clearInterval(this.pairPoll)

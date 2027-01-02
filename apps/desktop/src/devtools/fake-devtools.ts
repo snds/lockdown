@@ -21,7 +21,7 @@ export const SAMPLE_PLAN: ResetPlan = {
   keeps: [
     "Your account on a server, if you made one: a reset deletes nothing there. Sign in again to get its vaults back.",
     "Exports and backups saved in folders you chose.",
-    "The browser connection's registration with each browser, which Lockdown writes again when it starts. Each browser has to be paired again.",
+    "The browser connection's registration with each browser, which Lockdown writes again when it starts. Each browser has to be connected again.",
     "Anything belonging to Mailbird, Synapse or another app that shares your identity.",
   ],
   refused: [],

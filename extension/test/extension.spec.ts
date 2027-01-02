@@ -101,7 +101,7 @@ test("nothing fills before the browser is paired", async () => {
   const menu = await lockdownFrame(page);
   // The first connection waits for the host to hash the app's executable
   // (a large debug build on CI), so it gets longer than the default.
-  await expect(menu.locator("body")).toContainText("Pair this browser", { timeout: 30_000 });
+  await expect(menu.locator("body")).toContainText("Connect this browser", { timeout: 30_000 });
   await expect(page.locator("#pass")).toHaveValue("");
   await page.close();
 });
@@ -111,7 +111,7 @@ test("nothing fills before the browser is paired", async () => {
 // paired or not.
 test("an unpaired popup opens Lockdown, which brings the app's window forward", async () => {
   const p = await popup();
-  await expect(p.getByRole("button", { name: "Pair with Lockdown" })).toBeVisible({ timeout: 30_000 });
+  await expect(p.getByRole("button", { name: "Connect", exact: true })).toBeVisible({ timeout: 30_000 });
   const shown = desktop.next("shown");
   await p.getByRole("button", { name: "Open Lockdown" }).click();
   await shown;
@@ -121,7 +121,7 @@ test("an unpaired popup opens Lockdown, which brings the app's window forward", 
 
 test("pairing shows the same code in the browser and the app, and the app approves it", async () => {
   const p = await popup();
-  await p.getByRole("button", { name: "Pair with Lockdown" }).click();
+  await p.getByRole("button", { name: "Connect", exact: true }).click();
   // The code in its groups (brief B1: DigitGroups), as the person reads it.
   const shown = (await p.locator('[data-slot="digit-groups-group"]').allTextContents()).join("");
   const request = await desktop.next("pairing");

@@ -11,7 +11,7 @@ export const SETTINGS_INDEX: Record<SettingsSection, readonly string[]> = {
   lock: ["Auto-lock", "Lock when the window is out of view", "Touch ID", "Windows Hello", "Approvals", "Clipboard", "Reveal"],
   backups: ["Backups", "Restore", "Protected items in backups"],
   "security-checks": ["Check my passwords against known data breaches", "Breach list", "Find each site's change-password page before opening it"],
-  browsers: ["Extension", "Browsers on this computer", "Connect", "Paired browsers", "Offer Lockdown's passkeys in browsers"],
+  browsers: ["Extension", "Browsers on this computer", "Connect", "Connected browsers", "Offer Lockdown's passkeys in browsers"],
   devices: ["Devices", "Add a device", "Revoke", "Other sessions", "Security keys"],
   recovery: ["Recovery kit", "Drill", "Emergency sheet", "Master password reminder"],
   status: ["Status", "Check now", "Account", "Sync"],

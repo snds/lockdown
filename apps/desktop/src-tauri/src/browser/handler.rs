@@ -186,7 +186,7 @@ pub fn handle(shared: &Shared, conn: &mut Conn, frame: &[u8]) -> Zeroizing<Vec<u
             .map_err(|m| Refusal::new("unsupported", m)),
         _ if conn.client.is_none() => Err(Refusal::new(
             "not_paired",
-            "pair this browser with Lockdown first",
+            "connect this browser to Lockdown first",
         )),
         // A confined home (the developer demo, docs/plan/40-devtools.md §3)
         // never answers a page: it reads as locked.
@@ -312,9 +312,9 @@ fn auth(shared: &Shared, conn: &mut Conn, frame: &[u8]) -> Result<Value, Refusal
         Err(Refusal::new(
             "not_paired",
             if state == PairState::Paired {
-                "the pairing proof didn't check out; pair this browser again"
+                "this browser's proof didn't check out; connect it again"
             } else {
-                "this browser isn't paired with Lockdown"
+                "this browser isn't connected to Lockdown"
             },
         ))
     }

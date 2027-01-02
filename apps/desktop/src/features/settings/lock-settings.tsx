@@ -221,7 +221,7 @@ export function PasskeySetting() {
       <div>
         <ToggleRow
           label="Offer Lockdown's passkeys in browsers"
-          description="A paired browser offers the passkeys in Lockdown and can save new ones here."
+          description="A connected browser offers the passkeys in Lockdown and can save new ones here."
           checked={settings.browser_passkeys ?? true}
           onCheckedChange={(on) => void save("passkeys", { browser_passkeys: on })}
           disabled={busy === "passkeys"}
