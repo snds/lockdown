@@ -1,5 +1,7 @@
 # Import, export and backups
 
+> The screens and where the file is read changed in D1070 ([doc 94](94-unicron-2.md)).
+
 _Status: built, 2026-10-18, on branch `slice/import-export` (D122: desktop and web first; there is no web vault yet, so "web" here is nothing). The core reads eight other managers' files plus CXF, CSV and Lockdown's own backups; exports four ways; keeps crown jewels out unless the person opts an item in (D121); and writes scheduled, sealed backups to a folder. The desktop app has an Import wizard, an Export dialog, Backups in Settings and the per-item opt-in. The backup format is published at [`../format/backup-v1.md`](../format/backup-v1.md). Proposed decisions D135–D144 are at the end. Companion to [`10-desktop-shell.md`](10-desktop-shell.md) (the layers and the gates), [`02-model.md`](02-model.md) §3 and §11, [`04-security.md`](04-security.md) §10 and §15, and [`15-organization.md`](15-organization.md) (vaults, folders, tags)._
 
 ## For future agent

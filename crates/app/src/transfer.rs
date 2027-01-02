@@ -88,6 +88,12 @@ impl App {
         })
     }
 
+    /// Points the previewed import at another vault (`None` is the first
+    /// one) and counts it again.
+    pub fn import_into(&self, token: u64, vault: Option<String>) -> AppResult<ImportPreview> {
+        self.with_session(move |s| s.import_into(token, vault.as_deref()))
+    }
+
     /// Keeps the previewed import.
     pub fn import_commit(&self, token: u64) -> AppResult<ImportReport> {
         self.with_session(move |s| s.import_commit(token))

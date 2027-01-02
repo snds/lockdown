@@ -108,6 +108,8 @@ mod shell {
                 app.manage(core.clone());
                 app.manage(super::clipboard::ClipboardGuard::default());
                 app.manage(super::transfer::Picked::default());
+                app.manage(super::transfer::ImportSource::default());
+                app.manage(super::transfer::LastExport::default());
                 // The server's live channel (docs/plan/20-self-host-server.md §5).
                 let live = super::live::commands::start(app.handle(), &core);
                 app.manage(live);
@@ -142,6 +144,11 @@ mod shell {
                     && let Some(core) = window.try_state::<App>()
                 {
                     let _ = core.set_hidden(!focused && !window.is_visible().unwrap_or(true));
+                }
+                if let tauri::WindowEvent::DragDrop(drag) = event
+                    && window.label() == "main"
+                {
+                    super::transfer::commands::on_drag(window, drag);
                 }
             })
             .invoke_handler(super::commands::handler())

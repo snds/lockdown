@@ -76,6 +76,7 @@ pub struct Pending {
 
 struct Held {
     token: u64,
+    format: Format,
     target: Id,
     parsed: Parsed,
 }
@@ -274,10 +275,38 @@ impl Session {
         let token = self.transfer.next;
         self.transfer.held = Some(Held {
             token,
+            format,
             target,
             parsed,
         });
         Ok(ImportPreview { token, ..preview })
+    }
+
+    /// Points the import held under `token` at another vault and counts it
+    /// again. The file isn't read twice, so its password isn't asked twice.
+    pub fn import_into(
+        &mut self,
+        token: u64,
+        vault: Option<&str>,
+    ) -> Result<ImportPreview, String> {
+        let target = match self.vault_choice(vault)? {
+            Some(id) => id,
+            None => self.vault().context().vault_id,
+        };
+        let held = match self.transfer.held.take() {
+            Some(h) if h.token == token => h,
+            other => {
+                self.transfer.held = other;
+                return Err("that import is no longer waiting; choose the file again".into());
+            }
+        };
+        let counted = self.preview_of(held.format, &held.parsed, target);
+        let held = match &counted {
+            Ok(_) => Held { target, ..held },
+            Err(_) => held,
+        };
+        self.transfer.held = Some(held);
+        Ok(ImportPreview { token, ..counted? })
     }
 
     fn landing(vault: &Vault, item: &ImportedItem) -> Landing {

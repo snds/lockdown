@@ -1,8 +1,8 @@
 import { fullDateTime } from "@/lib/format"
 import { isAppError } from "@/core/client"
-import type { ImportPreview, ImportReport } from "@/core/types"
+import type { ImportPreview, ImportReport, KindCount } from "@/core/types"
 
-/** The wizard's choice that lets the core tell the format from the file. */
+/** Lets the core tell the format from the file. */
 export const AUTO = "auto"
 
 /** Whether a refusal means the file has a password of its own and none (or the wrong one) was given. */
@@ -13,68 +13,58 @@ export function passwordAsked(e: unknown): "needed" | "wrong" | null {
   return null
 }
 
+/** Whether the core couldn't tell which app a file came from, so the person says. */
+export const appAsked = (e: unknown): boolean => isAppError(e) && /couldn't tell which app/i.test(e.message)
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-/** One sentence on what the file holds, for the preview's heading. */
-export function summaryLine(p: ImportPreview): string {
-  if (p.total === 0) return "This file has nothing Lockdown can bring in."
-  const restore = p.updated + p.unchanged > 0
-  if (restore) {
-    const parts = [`${p.new} new`]
-    if (p.updated) parts.push(`${p.updated} changed since the backup was made`)
-    if (p.unchanged) parts.push(`${p.unchanged} already here as they are`)
-    return `${plural(p.total, "item")} in this file: ${parts.join(", ")}.`
-  }
-  return `${plural(p.total, "item")} ready to bring in.`
-}
-
-/** The kinds, largest first: "12 logins", "3 payment cards". */
-export function kindLines(p: ImportPreview): string[] {
-  return [...p.by_kind]
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map((k) => `${k.count} × ${k.name}`)
-}
-
-/** Facts worth a line of their own under the kinds. */
-export function factLines(p: ImportPreview): string[] {
-  const out: string[] = []
-  if (p.attachments) out.push(`${plural(p.attachments, "attached file")} come along.`)
-  if (p.crown_jewels)
-    out.push(
-      `${plural(p.crown_jewels, "item")} will be protected: always asks before use, never filled into pages, left out of exports unless you include ${p.crown_jewels === 1 ? "it" : "them"}.`,
-    )
-  return out
-}
 
 /** How many items the yes brings in: the new ones and those a backup changes. */
 export const keeping = (p: ImportPreview): number => p.new + p.updated
 
-/** The yes, with how many it brings in (brief T7, no article): "Bring in 240 items"; "Bring in" when there is nothing. */
-export function confirmWords(p: ImportPreview): string {
+/** The app a file came from, when its format names one: "1Password" of "1Password (.1pux)". */
+export function appOf(p: ImportPreview): string | null {
+  const name = p.format_name.replace(/\s*\([^)]*\)\s*$/, "")
+  return /^(an? |another )/i.test(name) ? null : name
+}
+
+/** The preview's title (D1070): "Import 24 items from 1Password?", "Restore 2 items?". */
+export function previewTitle(p: ImportPreview, restore: boolean): string {
+  if (p.total === 0) return "Nothing in this file to import"
   const n = keeping(p)
-  return n === 0 ? "Bring in" : `Bring in ${plural(n, "item")}`
+  if (n === 0) return restore ? "Nothing to restore" : "Nothing new in this file"
+  if (restore) return `Restore ${plural(n, "item")}?`
+  const app = appOf(p)
+  return `Import ${plural(n, "item")}${app ? ` from ${app}` : ""}?`
 }
 
-/** Why the yes is off (#37), shown under it; `null` while there is something to bring in. */
-export function nothingReason(p: ImportPreview): string | null {
-  return keeping(p) === 0 ? "Nothing to bring in" : null
+/** The yes: "Import 24 items". */
+export const confirmWords = (p: ImportPreview, restore: boolean): string => `${restore ? "Restore" : "Import"} ${plural(keeping(p), "item")}`
+
+/** A kind as a row names it: "Logins" of several, "Login" of one. */
+export function kindName(k: KindCount): string {
+  if (k.count === 1 || k.name.endsWith("s")) return k.name
+  return /[^aeiou]y$/.test(k.name) ? `${k.name.slice(0, -1)}ies` : `${k.name}s`
 }
 
-/** The wizard's place in its steps, for the overline: `Import // Step 01 // 03` (brief T7). */
-export function stepOverline(step: 1 | 2 | 3): string {
-  return `Import · Step ${String(step).padStart(2, "0")} · 03`
+/** The kinds, the largest first. */
+export const kindsInOrder = (p: ImportPreview): KindCount[] => [...p.by_kind].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+/** What the file says that the kinds don't, as rows. */
+export function factRows(p: ImportPreview): { id: string; title: string; detail: string }[] {
+  const out: { id: string; title: string; detail: string }[] = []
+  if (p.crown_jewels) out.push({ id: "protected", title: `${p.crown_jewels} will be protected`, detail: "Lockdown always asks before use" })
+  if (p.updated) out.push({ id: "updated", title: `${p.updated} changed since the backup`, detail: "The backup's copy comes back; the newer one stays in History" })
+  if (p.unchanged) out.push({ id: "unchanged", title: `${p.unchanged} ${p.unchanged === 1 ? "is" : "are"} already here`, detail: p.unchanged === 1 ? "It stays as it is" : "They stay as they are" })
+  return out
 }
 
-/** The report, in one sentence. */
-export function doneLine(r: ImportReport): string {
-  const parts: string[] = []
-  if (r.imported) parts.push(`${plural(r.imported, "item")} brought in`)
-  if (r.updated) parts.push(`${plural(r.updated, "item")} updated from the backup`)
-  if (r.unchanged) parts.push(`${plural(r.unchanged, "item")} already here`)
-  return parts.length ? `${parts.join(", ")}.` : "Nothing changed."
+/** The report's title: "24 items are in". */
+export function doneTitle(r: ImportReport): string {
+  const n = r.imported + r.updated
+  return n === 0 ? "Nothing changed" : `${plural(n, "item")} ${n === 1 ? "is" : "are"} in`
 }
 
-/** A backup's time as the folder's rows write it: `Nov 13, 09:00`, local. */
+/** A backup's time as the folder's rows write it, local. */
 export const madeAtWords = (secs: number): string => fullDateTime(secs)
 
 /** A restore's overline: `Restore · Nov 13, 09:00`, or `Restore` when the backup's time isn't known. */

@@ -144,19 +144,25 @@ export interface Client {
   // --- import, export and backups (docs/plan/14-import-export.md) ---
   /** The formats the import wizard lists. */
   importFormats(): Promise<ImportFormatView[]>
-  /** The format a file looks like, from its first bytes and its name; `null` when unsure. */
-  importDetect(bytes: number[], fileName: string): Promise<string | null>
+  /** Asks for the file to import in the computer's own dialog; null when it was closed. */
+  importChoose(): Promise<Chosen | null>
   /** Parses a file in the core (hostile until proven otherwise) and says what it holds; nothing is kept. */
-  importPreview(input: { bytes: number[]; format: string; fileName: string; password?: number[]; vault?: string | null }): Promise<ImportPreview>
+  importPreview(input: { file: number; format: string; password?: number[]; vault?: string | null }): Promise<ImportPreview>
+  /** Counts the previewed import again for another vault (null is the first one). */
+  importInto(token: number, vault: string | null): Promise<ImportPreview>
   /** Keeps the previewed import. */
   importCommit(token: number): Promise<ImportReport>
   importCancel(): Promise<void>
+  /** Deletes the imported file, for good; only once its items are in. */
+  importDeleteFile(file: number): Promise<void>
   /** What an export in `format` would carry and leave out; `sealed` counts a file locked with a password (a locked Lockdown backup carries every crown jewel while "Include crown jewels" is on). */
   exportPreview(format: string, vault?: string | null, sealed?: boolean): Promise<ExportPreview>
   /** The OS's save dialog; the place stays in the shell under the returned number. */
   exportChoose(format: string, sealed: boolean): Promise<Chosen | null>
   /** The core writes the export to the chosen place, after the `Reveal` gate (D101). */
   exportSave(input: { target: number; format: string; password?: number[]; plainConfirmed: boolean; vault?: string | null }, gate?: GateInput): Promise<ExportDone>
+  /** Shows the last export saved, in its folder. */
+  exportShow(): Promise<void>
   /** A crown jewel's "include in exports and backups" (D121); on goes through the `Reveal` gate. */
   setExportOptIn(id: string, on: boolean, gate?: GateInput): Promise<number>
   backupStatus(): Promise<BackupStatus>
@@ -335,12 +341,15 @@ export const tauriClient: Client = {
   openSite: (url) => call("open_site", { url }),
   openClockSettings: () => call("open_clock_settings"),
   importFormats: () => call("import_formats"),
-  importDetect: (bytes, fileName) => call("import_detect", { bytes, fileName }),
+  importChoose: () => call("import_choose"),
   importPreview: (input) => call("import_preview", input),
+  importInto: (token, vault) => call("import_into", { token, vault }),
+  importDeleteFile: (file) => call("import_delete_file", { file }),
   importCommit: (token) => call("import_commit", { token }),
   importCancel: () => call("import_cancel"),
   exportPreview: (format, vault, sealed) => call("export_preview", { format, vault: vault ?? null, sealed: sealed ?? false }),
   exportChoose: (format, sealed) => call("export_choose", { format, sealed }),
+  exportShow: () => call("export_show"),
   exportSave: (input, gate) => call("export_save", { ...input, gate }),
   setExportOptIn: (id, on, gate) => call("set_export_opt_in", { id, on, gate }),
   backupStatus: () => call("backup_status"),

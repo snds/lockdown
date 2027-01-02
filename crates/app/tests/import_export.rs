@@ -656,15 +656,16 @@ fn vaults_and_folders_go_out_and_come_back() {
     assert!(p.message.contains("isn't a vault id"), "{p}");
     let other = b.create_vault("Imported").unwrap();
     let p = b
-        .import_preview(
-            fixture("lastpass.csv"),
-            "auto",
-            "lastpass.csv",
-            None,
-            Some(other.clone()),
-        )
+        .import_preview(fixture("lastpass.csv"), "auto", "lastpass.csv", None, None)
         .unwrap();
+    // The vault can change after the file is read, without reading it again.
+    let bad = b.import_into(p.token, Some("not-a-vault".into()));
+    assert!(bad.unwrap_err().message.contains("isn't a vault id"));
+    assert!(b.import_into(p.token + 1, None).is_err());
+    let moved = b.import_into(p.token, Some(other.clone())).unwrap();
+    assert_eq!((moved.token, moved.new), (p.token, p.new));
     b.import_commit(p.token).unwrap();
+    assert!(b.import_into(p.token, None).is_err(), "nothing waits now");
     let views = b.vaults().unwrap();
     let imported = views.iter().find(|v| v.id == other).unwrap();
     assert_eq!(imported.items, 6);

@@ -118,16 +118,141 @@ impl Picked {
     }
 }
 
+/// The largest file the import reads: a Lockdown backup's own cap, the
+/// biggest of the core's.
+pub const MAX_IMPORT_BYTES: u64 = 512 * 1024 * 1024;
+
+/// The file the import was read from, so it can be deleted once its items
+/// are in. The webview can only ask for the file it was given a number for,
+/// and only after that file's import was kept.
+#[derive(Default)]
+pub struct ImportSource {
+    inner: std::sync::Mutex<Option<Source>>,
+}
+
+struct Source {
+    token: u64,
+    path: std::path::PathBuf,
+    sha256: [u8; 32],
+    /// The preview it was read for, then whether that was kept.
+    preview: Option<u64>,
+    kept: bool,
+}
+
+fn digest(bytes: &[u8]) -> [u8; 32] {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(bytes).into()
+}
+
+/// Reads the file at `path` for the import: a file, not a folder, and not
+/// over the cap.
+pub fn read_import(path: &std::path::Path) -> Result<zeroize::Zeroizing<Vec<u8>>, String> {
+    let meta = std::fs::metadata(path)
+        .map_err(|_| "Lockdown can't open that file; choose it again".to_string())?;
+    if !meta.is_file() {
+        return Err("that's a folder; choose the file your old app saved".into());
+    }
+    if meta.len() > MAX_IMPORT_BYTES {
+        return Err("that file is too big to be an export".into());
+    }
+    std::fs::read(path)
+        .map(zeroize::Zeroizing::new)
+        .map_err(|_| "Lockdown can't read that file; check that you may open it".into())
+}
+
+impl ImportSource {
+    /// Notes the file `token` names and what was in it.
+    pub fn read(&self, token: u64, path: std::path::PathBuf, bytes: &[u8]) {
+        *self.inner.lock().unwrap_or_else(|e| e.into_inner()) = Some(Source {
+            token,
+            path,
+            sha256: digest(bytes),
+            preview: None,
+            kept: false,
+        });
+    }
+
+    /// The preview that came of it.
+    pub fn previewed(&self, token: u64, preview: u64) {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(s) = g.as_mut().filter(|s| s.token == token) {
+            s.preview = Some(preview);
+        }
+    }
+
+    /// That preview was kept, so its file may go.
+    pub fn kept(&self, preview: u64) {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(s) = g.as_mut().filter(|s| s.preview == Some(preview)) {
+            s.kept = true;
+        }
+    }
+
+    /// Deletes the file, for good. Refused before its items are in, and
+    /// when what is there now isn't what was brought in.
+    pub fn delete(&self, token: u64) -> Result<(), String> {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let source = g
+            .as_ref()
+            .filter(|s| s.token == token && s.kept)
+            .ok_or("Lockdown deletes a file only after bringing it in")?;
+        // The real file, not a link to it.
+        let path = match std::fs::canonicalize(&source.path) {
+            Ok(p) => p,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                *g = None;
+                return Ok(());
+            }
+            Err(_) => return Err("Lockdown can't reach that file; delete it yourself".into()),
+        };
+        if digest(&read_import(&path)?) != source.sha256 {
+            return Err(
+                "that file changed since it was brought in, so Lockdown left it alone; delete it yourself".into(),
+            );
+        }
+        std::fs::remove_file(&path).map_err(|_| {
+            "Lockdown isn't allowed to delete that file; delete it yourself".to_string()
+        })?;
+        *g = None;
+        Ok(())
+    }
+}
+
+/// The last export saved, so it can be shown in its folder.
+#[derive(Default)]
+pub struct LastExport(std::sync::Mutex<Option<std::path::PathBuf>>);
+
+impl LastExport {
+    /// Remembers it.
+    pub fn set(&self, path: std::path::PathBuf) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    }
+
+    /// Where it is.
+    pub fn get(&self) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
+/// What a drop on the window says to the page: a file to import, by number.
+pub const DROPPED: &str = "lockdown://import-dropped";
+/// A file is over the window (`true`), or left it.
+pub const DRAGGING: &str = "lockdown://import-dragging";
+
 #[cfg(feature = "shell")]
 pub(crate) mod commands {
     use lockdown_app::{
         App, AppError, AppResult, BackupStatus, ErrorCode, ExportDone, ExportPreview, GateInput,
         ImportFormatView, ImportPreview, ImportReport,
     };
-    use tauri::{AppHandle, State};
+    use tauri::{AppHandle, Emitter, Manager, State};
     use tauri_plugin_dialog::DialogExt;
+    use tauri_plugin_opener::OpenerExt;
 
-    use super::{Chosen, Picked, filter_for, suggested_name, today};
+    use super::{
+        Chosen, DRAGGING, DROPPED, ImportSource, LastExport, Picked, filter_for, read_import,
+        suggested_name, today,
+    };
 
     fn failed(message: impl Into<String>) -> AppError {
         AppError {
@@ -154,38 +279,114 @@ pub(crate) mod commands {
         Ok(app.import_formats())
     }
 
-    /// The format a file looks like (its first bytes and its name).
+    /// Asks for the file to import, in the OS's own dialog. The webview
+    /// gets a number and the name; the file is read here. `None` when the
+    /// person closed the dialog.
     #[tauri::command]
-    pub(crate) async fn import_detect(
-        app: State<'_, App>,
-        bytes: Vec<u8>,
-        file_name: String,
-    ) -> AppResult<Option<String>> {
-        let bytes = zeroize::Zeroizing::new(bytes);
-        Ok(app.import_detect(&bytes, &file_name))
+    pub(crate) async fn import_choose(
+        handle: AppHandle,
+        picked: State<'_, Picked>,
+    ) -> AppResult<Option<Chosen>> {
+        let path = tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .dialog()
+                .file()
+                .set_title("Choose the file from your old app")
+                .blocking_pick_file()
+        })
+        .await
+        .map_err(|e| failed(format!("the file dialog didn't open: {e}")))?;
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        let path = path
+            .into_path()
+            .map_err(|_| failed("pick a file on this computer"))?;
+        Ok(Some(picked.hold(path)))
     }
 
-    /// Parses the file the person picked (the webview's own file input,
-    /// read with the File API) and answers with counts and words only.
+    /// A file dragged over the window or dropped on it. The path stays
+    /// here: the page hears a number and the name, and does nothing with
+    /// them unless Import is open.
+    pub(crate) fn on_drag(window: &tauri::Window, event: &tauri::DragDropEvent) {
+        let over = match event {
+            tauri::DragDropEvent::Enter { .. } => true,
+            tauri::DragDropEvent::Drop { paths, .. } => {
+                if let [path] = paths.as_slice()
+                    && let Some(picked) = window.try_state::<Picked>()
+                {
+                    let _ = window.emit_to("main", DROPPED, picked.hold(path.clone()));
+                }
+                false
+            }
+            tauri::DragDropEvent::Leave => false,
+            _ => return,
+        };
+        let _ = window.emit_to("main", DRAGGING, over);
+    }
+
+    /// Parses the file chosen under `file` and answers with counts and
+    /// words only. The bytes never reach the webview.
+    // Two of the seven are Tauri's injected states.
+    #[allow(clippy::too_many_arguments)]
     #[tauri::command]
     pub(crate) async fn import_preview(
         app: State<'_, App>,
-        bytes: Vec<u8>,
+        picked: State<'_, Picked>,
+        source: State<'_, ImportSource>,
+        file: u64,
         format: String,
-        file_name: String,
         password: Option<Vec<u8>>,
         vault: Option<String>,
     ) -> AppResult<ImportPreview> {
-        blocking(&app, move |a| {
-            a.import_preview(bytes, &format, &file_name, password, vault)
+        let path = picked
+            .get(file)
+            .ok_or_else(|| failed("choose the file again"))?;
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let from = path.clone();
+        let mut bytes = blocking(&app, move |_| read_import(&from).map_err(failed)).await?;
+        source.read(file, path, &bytes);
+        let bytes = std::mem::take(&mut *bytes);
+        let preview = blocking(&app, move |a| {
+            a.import_preview(bytes, &format, &name, password, vault)
         })
-        .await
+        .await?;
+        source.previewed(file, preview.token);
+        Ok(preview)
+    }
+
+    /// Counts the previewed import again for another vault.
+    #[tauri::command]
+    pub(crate) async fn import_into(
+        app: State<'_, App>,
+        token: u64,
+        vault: Option<String>,
+    ) -> AppResult<ImportPreview> {
+        blocking(&app, move |a| a.import_into(token, vault)).await
     }
 
     /// Keeps the previewed import.
     #[tauri::command]
-    pub(crate) async fn import_commit(app: State<'_, App>, token: u64) -> AppResult<ImportReport> {
-        blocking(&app, move |a| a.import_commit(token)).await
+    pub(crate) async fn import_commit(
+        app: State<'_, App>,
+        source: State<'_, ImportSource>,
+        token: u64,
+    ) -> AppResult<ImportReport> {
+        let report = blocking(&app, move |a| a.import_commit(token)).await?;
+        source.kept(token);
+        Ok(report)
+    }
+
+    /// Deletes the file chosen under `file`, once its items are in.
+    #[tauri::command]
+    pub(crate) async fn import_delete_file(
+        source: State<'_, ImportSource>,
+        file: u64,
+    ) -> AppResult<()> {
+        source.delete(file).map_err(failed)
     }
 
     /// Drops the previewed import.
@@ -245,13 +446,14 @@ pub(crate) mod commands {
     /// after the `Reveal` gate. A plain file needs `plain_confirmed`. The
     /// chosen place stays held until the write succeeds, so the gate can
     /// ask and call again.
-    // Two of the eight are Tauri's injected states; the six the webview
+    // Three of the nine are Tauri's injected states; the six the webview
     // sends are the place, the format, the password, the yes, the vault, the gate.
     #[allow(clippy::too_many_arguments)]
     #[tauri::command]
     pub(crate) async fn export_save(
         app: State<'_, App>,
         picked: State<'_, Picked>,
+        last: State<'_, LastExport>,
         target: u64,
         format: String,
         password: Option<Vec<u8>>,
@@ -267,8 +469,23 @@ pub(crate) mod commands {
             a.export_to(path, &format, password, plain_confirmed, vault, gate)
         })
         .await?;
-        picked.take(target);
+        if let Some(path) = picked.take(target) {
+            last.set(path);
+        }
         Ok(done)
+    }
+
+    /// Shows the last export saved, in its folder.
+    #[tauri::command]
+    pub(crate) async fn export_show(
+        handle: AppHandle,
+        last: State<'_, LastExport>,
+    ) -> AppResult<()> {
+        let path = last.get().ok_or_else(|| failed("nothing was saved yet"))?;
+        handle
+            .opener()
+            .reveal_item_in_dir(path)
+            .map_err(|_| failed("Lockdown couldn't open that folder; find the file yourself"))
     }
 
     /// Turns a crown jewel's "include in exports and backups" on (behind
@@ -407,6 +624,31 @@ mod tests {
         assert_eq!(lockdown_cxf_date(0), "1970-01-01");
         assert_eq!(lockdown_cxf_date(1_792_281_600), "2026-10-18");
         assert_eq!(today().len(), 10);
+    }
+
+    #[test]
+    fn the_old_apps_file_goes_only_once_its_items_are_in_and_only_unchanged() {
+        let dir = std::env::temp_dir().join(format!("lockdown-import-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("export.csv");
+        let write = |text: &str| std::fs::write(&path, text).unwrap();
+        write("title,password");
+        let source = ImportSource::default();
+        source.read(3, path.clone(), &read_import(&path).unwrap());
+        source.previewed(3, 7);
+        assert!(source.delete(3).is_err(), "its items aren't in yet");
+        source.kept(8);
+        assert!(source.delete(3).is_err(), "another import was kept");
+        source.kept(7);
+        assert!(source.delete(4).is_err(), "another file's number");
+        write("something else");
+        assert!(source.delete(3).unwrap_err().contains("changed"));
+        write("title,password");
+        source.delete(3).unwrap();
+        assert!(!path.exists());
+        assert!(source.delete(3).is_err(), "once");
+        assert!(read_import(&dir).unwrap_err().contains("folder"));
+        std::fs::remove_dir(&dir).unwrap();
     }
 
     #[test]
