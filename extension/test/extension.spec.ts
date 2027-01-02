@@ -247,11 +247,16 @@ test("red team: a lookalike page offers nothing by itself; the person's pick say
   await expect(found).toBeEnabled();
   await found.click();
   // Nothing was read or filled: the menu says what the login is for (G12).
-  await expect(menu.getByRole("status")).toHaveText("Saved for www.paypal.com, not this site.");
+  await expect(menu.getByRole("status")).toHaveText("Saved for www.paypal.com, not this site. This page isn't secure.");
+  // Only a secure page can be added to the login.
+  await expect(menu.getByRole("button", { name: "Allow this site" })).toHaveCount(0);
   // The header's host keeps the registrable domain whole; only the subdomains may give way (Lockdown 26).
   await expect(menu.locator(".host-end")).toHaveText(/^evil\.net(:\d+)?$/);
   await expect(menu.locator(".host-start")).toHaveText("paypal.com.");
   await expect(page.locator("#pass")).toHaveValue("");
+  // The person's own yes fills it, this once.
+  await menu.getByRole("button", { name: "Fill once" }).click();
+  await expect(page.locator("#pass")).toHaveValue("paypal-pass-3");
   // The popup: no stop card, no Fill, and a copy takes a second press.
   const tab = await tabId("*://paypal.com.evil.net/*");
   const p = await popup(`?tab=${tab}`);
