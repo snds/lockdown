@@ -487,7 +487,7 @@ function AddEmergency({ open, contacts, vaults, onOpenPeople, onClose, onAdded }
       phoneAction={ready ? <FloatButton label="Ask them" icon="send" kind="primary" size="l" extended type="submit" form="emergency-add" disabled={picked.length === 0 || busy} /> : undefined}
     >
       {!ready ? (
-        <EmptyState size="sm" overline="Emergency · nobody compared" title="Compare fingerprints first." body="Only someone whose fingerprint you compared can be an emergency contact." actionLabel="Open people" onAction={onOpenPeople} />
+        <EmptyState size="sm" overline="Emergency · nobody compared" title="Compare codes first." body="Only someone whose code you compared can be an emergency contact." actionLabel="Open people" onAction={onOpenPeople} />
       ) : (
         <form id="emergency-add" aria-label="Add emergency contact" className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
           <Field>

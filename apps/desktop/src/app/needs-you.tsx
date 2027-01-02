@@ -61,6 +61,8 @@ export interface NeedsYouEntry {
   line: string
   /** What saying yes means, so nobody says it by reflex. Left out, the title stands there. */
   hint?: string
+  /** A lesser way to answer, as a link after the hint ("Compare codes first"). */
+  linkAction?: NeedsYouAction
   /** The one solid action. */
   action: NeedsYouAction
   /** The text action, if there is one. */
@@ -130,10 +132,18 @@ export function pick(entries: readonly NeedsYouEntry[], place: NeedsYouPlace, no
   return { top, more: Math.max(0, sorted.length - 1), here: sorted, waiting: sorted.slice(1).filter((e) => e.shows !== "every") }
 }
 
+type Press = "action" | "text" | "link"
+
+/** The entry with its actions calling the newest callbacks its source gave. */
+function live(e: NeedsYouEntry, press: (id: string, which: Press) => void): NeedsYouEntry {
+  const wired = (a: NeedsYouAction | undefined, which: Press) => a && { ...a, onClick: () => press(e.id, which) }
+  return { ...e, action: { ...e.action, onClick: () => press(e.id, "action") }, textAction: wired(e.textAction, "text"), linkAction: wired(e.linkAction, "link") }
+}
+
 interface NeedsYouValue {
   register: (entry: NeedsYouEntry | null, id: string) => void
   /** Runs an entry's action with the newest callback its source gave. */
-  press: (id: string, which: "action" | "text") => void
+  press: (id: string, which: Press) => void
   top: NeedsYouEntry | null
   more: number
   /** Everything that shows here, most urgent first: the card's pages and "View all". */
@@ -213,9 +223,10 @@ export function WaitingHost({ place, children }: { place: NeedsYouPlace; childre
     },
     [],
   )
-  const press = useCallback((id: string, which: "action" | "text") => {
+  const press = useCallback((id: string, which: Press) => {
     const e = latest.current.get(id) ?? outside.get(id)
     if (which === "action") e?.action.onClick()
+    else if (which === "link") e?.linkAction?.onClick()
     else e?.textAction?.onClick()
   }, [])
 
@@ -278,14 +289,8 @@ export function useNeedsYouTop(): { top: NeedsYouEntry | null; more: number; now
   const top = ctx?.top ?? null
   const press = ctx?.press
   // The actions as drawn call the source's newest callbacks.
-  const live = useMemo(
-    () =>
-      top && press
-        ? { ...top, action: { ...top.action, onClick: () => press(top.id, "action") }, textAction: top.textAction ? { ...top.textAction, onClick: () => press(top.id, "text") } : undefined }
-        : top,
-    [top, press],
-  )
-  return { top: live, more: ctx?.more ?? 0, now: ctx?.now ?? 0 }
+  const wired = useMemo(() => (top && press ? live(top, press) : top), [top, press])
+  return { top: wired, more: ctx?.more ?? 0, now: ctx?.now ?? 0 }
 }
 
 /**
@@ -310,7 +315,7 @@ export function useWaitingRows(): NeedsYouEntry[] {
   return useMemo(
     () =>
       (waiting ?? []).map((e) =>
-        press ? { ...e, action: { ...e.action, onClick: () => press(e.id, "action") }, textAction: e.textAction ? { ...e.textAction, onClick: () => press(e.id, "text") } : undefined } : e,
+        press ? live(e, press) : e,
       ),
     [waiting, press],
   )
@@ -342,7 +347,7 @@ function useNeedsYouHere(): NeedsYouEntry[] {
   return useMemo(
     () =>
       (here ?? []).map((e) =>
-        press ? { ...e, action: { ...e.action, onClick: () => press(e.id, "action") }, textAction: e.textAction ? { ...e.textAction, onClick: () => press(e.id, "text") } : undefined } : e,
+        press ? live(e, press) : e,
       ),
     [here, press],
   )
@@ -356,7 +361,19 @@ function NeedsYouRow({ entry: e, now, children }: { entry: NeedsYouEntry; now: n
         {children}
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="type-body font-medium break-words text-text-body">{e.line}</p>
-          {e.hint && <p className="type-ui text-text-secondary">{e.hint}</p>}
+          {e.hint && (
+            <p className="type-ui text-text-secondary">
+              {e.hint}
+              {e.linkAction && (
+                <>
+                  {" "}
+                  <Button type="button" variant="link" size="inline" onClick={e.linkAction.onClick}>
+                    {e.linkAction.label}
+                  </Button>
+                </>
+              )}
+            </p>
+          )}
           {(!e.hint || e.expiresAt !== undefined) && <p className="type-ui text-text-secondary tabular-nums">{titleOf(e, now)}</p>}
         </div>
       </div>
@@ -444,7 +461,7 @@ function closing(e: NeedsYouEntry, close: () => void): NeedsYouEntry {
       a.onClick()
     },
   })
-  return { ...e, action: first(e.action), textAction: e.textAction && first(e.textAction) }
+  return { ...e, action: first(e.action), textAction: e.textAction && first(e.textAction), linkAction: e.linkAction && first(e.linkAction) }
 }
 
 const UnderHeadContext = createContext(false)
@@ -513,12 +530,18 @@ function NeedsYouSheet({ entry, now, onClose }: { entry: NeedsYouEntry | null; n
       presentation="sheet"
       overline={entry ? titleOf(entry, now) : undefined}
       title={entry?.line ?? ""}
+      description={entry?.hint}
       footer={
         entry ? (
           <>
             {entry.textAction && (
               <Button type="button" variant="ghost" onClick={run(entry.textAction)}>
                 {entry.textAction.label}
+              </Button>
+            )}
+            {entry.linkAction && (
+              <Button type="button" variant="ghost" onClick={run(entry.linkAction)}>
+                {entry.linkAction.label}
               </Button>
             )}
             <Button type="button" onClick={run(entry.action)}>

@@ -103,5 +103,6 @@ export function webSharingClient(link: Link): SharingClient {
     copyOpened: no,
     copyLink: no,
     letBackIn: (account, gate) => link.call("sharing_let_back_in", { account, ...g(gate) }),
+    acceptKeys: (account, code) => link.call("sharing_accept_keys", { account, code: code ?? null }),
   }
 }

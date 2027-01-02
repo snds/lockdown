@@ -17,7 +17,9 @@
 //!   they sign is held back with slice 48's quiet line. When this persona
 //!   owns something the person is in (a shared vault, an item shared with
 //!   them on its own), it is asked, once and calmly, whether to let them
-//!   back in; the question stays until it is answered.
+//!   back in; the question stays until it is answered. Anyone else is
+//!   asked whether to accept the new keys ([`Session::accept_keys`],
+//!   D1068), which moves the pin on their device alone.
 //!
 //! The owner's yes ([`Session::let_back_in`]) is a membership change per
 //! vault naming the new keys, with the vault key wrapped to them, and a new
@@ -28,7 +30,7 @@ use lockdown_sync::sharing::verify_directory_entry_unpinned;
 use lockdown_vault::contact::{KeyMove, Lookup};
 
 use super::*;
-use crate::sharing::{KeyResetView, reset_question};
+use crate::sharing::{KeyChangeView, KeyResetView, change_question, joint_code, reset_question};
 
 /// What a lookup came to.
 pub(in crate::session) struct Looked {
@@ -211,7 +213,7 @@ impl Session {
             )
         } else {
             format!(
-                "{}'s keys changed and nothing vouches for the new ones yet, so nothing is shared with them.",
+                "{}'s keys changed. Accept them in Sharing first; nothing is shared with the new ones until then.",
                 pinned.login
             )
         }
@@ -296,6 +298,90 @@ impl Session {
         out
     }
 
+    /// People whose keys changed with nothing to vouch for them, whom this
+    /// persona isn't asked about as an owner: each may simply be accepted.
+    /// Worked out again by every sync, like what waits on them.
+    pub fn key_changes(&self) -> Vec<KeyChangeView> {
+        let mine = self.own_fingerprint().unwrap_or_default().0;
+        let mut out: Vec<KeyChangeView> = self
+            .changed_keys
+            .iter()
+            .filter(|(account, _)| !self.sharing.key_resets().contains_key(account))
+            .filter_map(|(account, fresh)| {
+                let login = self.sharing.contact(*account)?.login.clone();
+                Some(KeyChangeView {
+                    account_id: account.to_string(),
+                    words: change_question(&login),
+                    waiting: self.waiting_words(*account),
+                    code: fresh
+                        .fingerprint()
+                        .map(|f| joint_code(&mine, &f.digits))
+                        .unwrap_or_default(),
+                    login,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.login.cmp(&b.login));
+        out
+    }
+
+    /// Accepts the new keys of someone this persona was asked about
+    /// (D1068): this device's pin moves to them, so what they signed is
+    /// taken at the next sync. Nothing is wrapped to anyone, and nobody
+    /// else's pin moves. The keys must still be the ones asked about. With `code`, what the
+    /// person compared, it must match, and they count as compared; without
+    /// it they don't. Answers their login.
+    pub fn accept_keys(&mut self, account: &str, code: Option<&str>) -> Result<String, String> {
+        self.refuse_while_split(Paused::AcceptKeys)?;
+        let account = parse_id(account)?;
+        let pinned = self
+            .sharing
+            .contact(account)
+            .cloned()
+            .ok_or("that person isn't pinned here")?;
+        if self.sharing.key_resets().contains_key(&account) {
+            return Err(self.changed_words(&pinned));
+        }
+        let asked = self
+            .changed_keys
+            .get(&account)
+            .cloned()
+            .ok_or("that person's keys haven't changed")?;
+        let (transport, token, server) = self.online()?;
+        let sth = self.verified_sth(&transport, &token, &server)?;
+        // Through the log again: a hand-over or the owner's word that
+        // arrived meanwhile moves the pin by itself.
+        let looked = self.look_up(&transport, &token, &sth, Ok(account))?;
+        if looked.changed {
+            if self.sharing.key_resets().contains_key(&account) {
+                return Err(self.changed_words(&pinned));
+            }
+            let fresh = self
+                .changed_keys
+                .get(&account)
+                .cloned()
+                .ok_or("that person's keys haven't changed")?;
+            if fresh.pinned_keys() != asked.pinned_keys() {
+                return Err(format!(
+                    "{}'s keys changed again since you were asked; look at the question again.",
+                    pinned.login
+                ));
+            }
+            let mut moved = pinned.moved_to(&fresh, KeyMove::Accepted);
+            if let Some(code) = code {
+                if !self.code_matches(&fresh, code)? {
+                    return Err("those numbers don't match; nothing was accepted".into());
+                }
+                moved.verified_at = Some(lockdown_vault::Timestamp::now());
+            }
+            self.move_pin(&pinned, moved)?;
+        } else if let Some(code) = code {
+            self.verify_contact(&account.to_string(), code)?;
+        }
+        self.save()?;
+        Ok(pinned.login)
+    }
+
     /// The owner's yes: lets `account` back in under the new keys the
     /// server's log shows, the keys this persona was asked about. Each
     /// vault this persona owns that they are in gets a membership change
@@ -339,7 +425,7 @@ impl Session {
             .take_lookup(&fresh, &[], &|_| true)
             .map_err(|e| e.to_string())?
         {
-            Lookup::Moved(c, KeyMove::LetBackIn) | Lookup::Moved(c, KeyMove::HandedOver) => c,
+            Lookup::Moved(c, _) => c,
             Lookup::Continues(_) | Lookup::Changed(_) => {
                 self.sharing.clear_key_reset(account);
                 self.save_sharing()?;

@@ -10,6 +10,8 @@ export interface ContactView {
   persona: string
   /** Six groups of five digits, the same on their screen as their own. */
   fingerprint: string
+  /** Twelve groups of five digits, the same on both people's screens: what the two compare. */
+  code?: string
   /** The same as a QR payload (`lockdown:contact:v1:…`), for scanning later. */
   qr: string
   /** Whether the two of you compared the numbers and they matched. */
@@ -123,6 +125,21 @@ export interface KeyResetView {
   seen_at: number
 }
 
+/**
+ * Someone whose keys changed, for you to accept (docs/plan/94-unicron-2.md,
+ * D1068). Whoever waits on you as an owner is a `KeyResetView` instead.
+ */
+export interface KeyChangeView {
+  account_id: string
+  login: string
+  /** "carol@example.com's keys changed. Accept their changes?" */
+  words: string
+  /** "3 changes in Family wait.", or empty. */
+  waiting: string
+  /** The twelve groups to compare first, for whoever wants to. */
+  code: string
+}
+
 export interface SharingOverview {
   /** While the server's public log disagrees with a mirror: what is paused and why (D328 as changed by D375). */
   paused?: string | null
@@ -138,6 +155,8 @@ export interface SharingOverview {
   waiting_on_you: number
   /** People waiting on you to let them back in after a reset; absent when none. */
   resets?: KeyResetView[]
+  /** People whose keys changed, for you to accept; absent when none. */
+  key_changes?: KeyChangeView[]
 }
 
 export type EmergencyAction = "accept" | "decline" | "request" | "stop" | "revoke"
@@ -189,6 +208,8 @@ export interface SharingClient {
   copyLink(link: number[], clearAfterSecs: number): Promise<Copied>
   /** The owner's yes to someone who reset their account, through the `Approve` gate; answers their login. */
   letBackIn(account: string, gate?: GateInput): Promise<string>
+  /** Accepts someone's new keys on this device, with the code compared first if it was; answers their login. */
+  acceptKeys(account: string, code?: string): Promise<string>
 }
 
 const bytes = async (cmd: string, args?: Record<string, unknown>) => new Uint8Array(await invoke<ArrayBuffer>(cmd, args))
@@ -227,6 +248,7 @@ export const tauriSharingClient: SharingClient = {
   copyOpened: (index, clearAfterSecs) => invoke("opened_copy", { index, clearAfterSecs }),
   copyLink: (link, clearAfterSecs) => invoke("link_copy", { link, clearAfterSecs }),
   letBackIn: (account, gate) => invoke("sharing_let_back_in", { account, gate }),
+  acceptKeys: (account, code) => invoke("sharing_accept_keys", { account, code: code ?? null }),
 }
 
 const SharingClientContext = createContext<SharingClient>(tauriSharingClient)

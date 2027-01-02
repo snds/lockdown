@@ -234,7 +234,7 @@ function Root() {
     const read = () =>
       sharing
         .overview()
-        .then((o) => live && setSharingMark((o.resets?.length ?? 0) + o.waiting_on_you))
+        .then((o) => live && setSharingMark((o.resets?.length ?? 0) + (o.key_changes?.length ?? 0) + o.waiting_on_you))
         .catch(() => {})
     void read()
     const timer = window.setInterval(() => void read(), 60_000)

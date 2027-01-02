@@ -66,13 +66,15 @@ export async function lookUp(page: Page, login: string): Promise<Locator> {
   const invite = page.getByRole("dialog", { name: "Invite someone" })
   await invite.getByLabel("Their sign-in").fill(login)
   await invite.getByRole("button", { name: "Look up" }).click()
-  await page.getByRole("button", { name: "Compare fingerprints" }).click({ timeout: 60_000 })
-  return page.getByRole("dialog", { name: new RegExp(`Compare fingerprints with ${login}`) })
+  await page.getByRole("button", { name: "Compare codes" }).click({ timeout: 60_000 })
+  return page.getByRole("dialog", { name: new RegExp(`Compare codes with ${login}`) })
 }
 
-/** Types what they read out and says the fingerprints match. */
+/** Types what they read out and says the codes match. */
 export async function theyMatch(compare: Locator, code: string) {
-  await compare.getByLabel("What they read out").fill(code)
+  const field = compare.getByRole("textbox", { name: "Their code" })
+  if (!(await field.isVisible())) await compare.getByRole("button", { name: "Type theirs" }).click()
+  await field.fill(code)
   await compare.getByRole("button", { name: "They match" }).click()
 }
 

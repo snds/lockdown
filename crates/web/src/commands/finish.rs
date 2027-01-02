@@ -89,6 +89,12 @@ pub(super) fn dispatch(web: &mut WebVault, cmd: &str, args: &Value) -> AppResult
             let account: String = req(args, "account")?;
             json(web.app().let_back_in(&account, gate(args)?)?)
         }
+        // Someone's new keys, accepted on this tab's device (D1068).
+        "sharing_accept_keys" => {
+            let account: String = req(args, "account")?;
+            let code: Option<String> = opt(args, "code")?;
+            json(web.app().accept_keys(&account, code.as_deref())?)
+        }
         // --- hygiene (§6–§7) --------------------------------------------------------
         "memory_report" => json(web.app().memory_report()),
         "capture_protect" => json(false),

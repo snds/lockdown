@@ -28,9 +28,8 @@ import { describeError } from "@/core/client"
 import type { VaultView } from "@/core/types"
 import { count } from "@/lib/format"
 import { PhraseIncomingList, SayPhrase } from "@/features/depth/key-check"
-import { CameraView } from "@/features/scan/camera-view"
-import { useScanClient, type Frame } from "@/features/scan/scan-client"
 
+import { CompareCodes } from "./compare-codes"
 import { RESET_HINT } from "./key-resets-words"
 import { personLine } from "./people-words"
 import { useSharingClient, type ContactView, type KeyResetView, type SharingOverview } from "./sharing-client"
@@ -61,11 +60,11 @@ interface PeopleTabProps {
  *
  * Looking someone up (`InviteDialog`) checks their keys against the
  * server's key-transparency log before anything is pinned
- * (docs/plan/18-sharing.md §3). A pinned person whose keys later change is
- * refused until they are forgotten and looked up again, so a swapped key
- * never slips in.
+ * (docs/plan/18-sharing.md §3). When a pinned person's keys change, nothing
+ * of theirs is taken until you accept it (`KeyChanges`, D1068).
  */
 export function PeopleTab({ overview, vaults, selected, onSelect, onChanged, onNotice, onInvite, onOpenVaults }: PeopleTabProps) {
+  const sharing = useSharingClient()
   const [comparing, setComparing] = useState<ContactView | null>(null)
   const [forgetting, setForgetting] = useState<ContactView | null>(null)
   const open = overview.contacts.find((c) => c.account_id === selected) ?? null
@@ -98,7 +97,7 @@ export function PeopleTab({ overview, vaults, selected, onSelect, onChanged, onN
                     onClick={() => onSelect(c.account_id)}
                     action={
                       <AdaptiveMenu title={c.login} align="end" trigger={<IconButton label={`More for ${c.login}`} icon="overflow-menu--horizontal" variant="ghost" size="icon-sm" />}>
-                        {!c.verified && <AdaptiveMenuItem onSelect={() => setComparing(c)}>Compare fingerprints</AdaptiveMenuItem>}
+                        {!c.verified && <AdaptiveMenuItem onSelect={() => setComparing(c)}>Compare codes</AdaptiveMenuItem>}
                         <AdaptiveMenuItem variant="destructive" onSelect={() => setForgetting(c)}>
                           Forget
                         </AdaptiveMenuItem>
@@ -136,14 +135,17 @@ export function PeopleTab({ overview, vaults, selected, onSelect, onChanged, onN
           onChanged()
         }}
       />
-      <CompareFingerprints
-        contact={comparing}
+      <CompareCodes
+        who={comparing}
+        description="For extra certainty, check these numbers match the ones on their device, in person or on a call."
         onClose={() => setComparing(null)}
-        onVerified={(c) => {
+        onMatch={async (code) => {
+          const c = await sharing.verify(comparing!.account_id, code)
           setComparing(null)
-          onNotice(`The fingerprints match: ${c.login} is verified`)
+          onNotice(`The codes match: ${c.login} is verified`)
           onChanged()
         }}
+        onDiffer={() => onNotice(`Not verified. Ask ${comparing!.login} before you share more with them`)}
       />
     </>
   )
@@ -215,7 +217,7 @@ export function YourCodeDialog({ open, overview, onClose, onCopy }: { open: bool
       onOpenChange={(o) => !o && onClose()}
       size="question"
       title="Your code"
-      description="Read this out, or send it, when someone compares fingerprints with you."
+      description="Read this out, or send it, when someone compares codes with you."
       footer={
         <>
           {onCopy && (
@@ -301,7 +303,7 @@ function PersonDetail({ contact, line, reset, online, offline, onCompare, onShar
   const more = useMemo(
     () => (
       <OverflowMenu label={`More actions for ${contact.login}`} trigger={<FloatButton label={`More actions for ${contact.login}`} icon="overflow-menu--horizontal" size="l" />}>
-        {compare && <AdaptiveMenuItem onSelect={onCompare}>Compare fingerprints</AdaptiveMenuItem>}
+        {compare && <AdaptiveMenuItem onSelect={onCompare}>Compare codes</AdaptiveMenuItem>}
         {!contact.verified && online && <AdaptiveMenuItem onSelect={() => setPhrase(true)}>Check with a phrase</AdaptiveMenuItem>}
         <AdaptiveMenuItem variant="destructive" onSelect={onForget}>
           Forget
@@ -332,7 +334,7 @@ function PersonDetail({ contact, line, reset, online, offline, onCompare, onShar
           )}
           {compare && !inTopBar && (
             <Button type="button" variant="secondary" onClick={onCompare}>
-              Compare fingerprints
+              Compare codes
             </Button>
           )}
           {!inTopBar && !contact.verified && (
@@ -362,101 +364,5 @@ function PersonDetail({ contact, line, reset, online, offline, onCompare, onShar
       </SectionHeader>
       <SayPhrase login={contact.login} open={phrase} onClose={() => setPhrase(false)} onVerified={onChanged} />
     </div>
-  )
-}
-
-/**
- * Compare fingerprints (brief S2): a Form. They read theirs out, or show
- * their QR, or send the code under it; what they read is checked here
- * against the keys pinned for them, and THEY MATCH marks them verified.
- * A mismatch says so under the field, in the core's words.
- */
-function CompareFingerprints({ contact, onClose, onVerified }: { contact: ContactView | null; onClose: () => void; onVerified: (c: ContactView) => void }) {
-  const sharing = useSharingClient()
-  const scanner = useScanClient()
-  const frame = useAppFrame()
-  const [error, setError] = useState<string | null>(null)
-  const [scanning, setScanning] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const check = async (typed: string) => {
-    if (!contact) return
-    setError(null)
-    setBusy(true)
-    try {
-      onVerified(await sharing.verify(contact.account_id, typed))
-    } catch (err) {
-      setError(describeError(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    await check(String(new FormData(e.currentTarget).get("fingerprint") ?? ""))
-  }
-  // Their screen's QR code, read by the core from the camera's frames (D190's `lockdown:contact:v1:` payload).
-  const onFrame = async (f: Frame) => {
-    const qr = await scanner.contactFrame(f)
-    if (!qr) return false
-    setScanning(false)
-    await check(qr)
-    return true
-  }
-  const close = () => {
-    setError(null)
-    setScanning(false)
-    onClose()
-  }
-  return (
-    <AdaptiveDialog
-      open={contact !== null}
-      onOpenChange={(o) => !o && close()}
-      size="form"
-      overline="People · compare"
-      title={`Compare fingerprints with ${contact?.login ?? ""}`}
-      description="Ask them to read out their fingerprint, in person or on a call you trust."
-      closeOnOutsideClick={false}
-      footer={
-        <>
-          <Button type="button" variant="ghost" onClick={close}>
-            Not now
-          </Button>
-          {frame.phone ? (
-            <FloatButton label="They match" icon="checkmark" kind="primary" size="l" extended type="submit" form="compare-fingerprint" disabled={busy} />
-          ) : (
-            <Button type="submit" form="compare-fingerprint" loading={busy}>
-              They match
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div className="flex flex-col items-start gap-4">
-        <form id="compare-fingerprint" aria-label="Compare fingerprints" className="w-full" onSubmit={(e) => void submit(e)}>
-          <TextField
-            label="What they read out"
-            name="fingerprint"
-            inputMode="numeric"
-            autoComplete="off"
-            helper={error ? undefined : "Spaces don't matter. The code under their QR can be pasted here too."}
-            invalid={error !== null}
-            aria-describedby={error ? "compare-error" : undefined}
-          />
-          {/* The mismatch, under the field, in the core's words; said at once. */}
-          {error && (
-            <p id="compare-error" role="alert" className="type-caption text-critical-text pt-1">
-              {error}
-            </p>
-          )}
-        </form>
-        {scanning ? (
-          <CameraView label="The camera's picture of their QR code" onFrame={onFrame} onError={setError} />
-        ) : (
-          <Button type="button" variant="ghost" onClick={() => setScanning(true)}>
-            Scan their QR code
-          </Button>
-        )}
-      </div>
-    </AdaptiveDialog>
   )
 }

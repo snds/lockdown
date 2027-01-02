@@ -214,10 +214,20 @@ enum Command {
 
 #[derive(Subcommand, Debug)]
 enum SharingWhat {
-    /// List who reset their account and waits on you, as the owner of a
-    /// shared vault they are in or of an item shared with them, to let
-    /// them back in (the default).
+    /// List who waits on you: whose keys changed, to accept, and who reset
+    /// their account, to let back in as the owner of a shared vault they
+    /// are in or of an item shared with them (the default).
     Resets,
+    /// Accept someone's new keys on this computer, so the changes they made
+    /// with them come in. Hands nobody a key.
+    Accept {
+        /// Their login name, as `lockdown sharing` prints it.
+        login: String,
+        /// The numbers `lockdown sharing` prints for them, if the two of
+        /// you compared them: they then count as compared.
+        #[arg(long, value_name = "NUMBERS")]
+        code: Option<String>,
+    },
     /// Let someone who reset their account back in: every vault you own
     /// that they are in, and every item you shared with them on its own,
     /// goes to their new keys. Asks for the account password (on a vault
@@ -855,21 +865,43 @@ fn sharing_command(paths: &Paths, what: SharingWhat) -> Result<Vec<String>, Stri
     let waiting = core.key_resets().map_err(|e| e.message)?;
     match what {
         SharingWhat::Resets => {
-            if waiting.is_empty() {
-                return Ok(vec!["nobody is waiting on you to let them back in".into()]);
+            let changed = core.key_changes().map_err(|e| e.message)?;
+            if waiting.is_empty() && changed.is_empty() {
+                return Ok(vec!["nobody is waiting on you".into()]);
             }
-            Ok(waiting
-                .iter()
-                .flat_map(|r| {
-                    [
-                        r.words.clone(),
-                        format!(
-                            "  to let them back in: lockdown sharing let-back-in {}",
-                            r.login
-                        ),
-                    ]
-                })
-                .collect())
+            let mut lines: Vec<String> = Vec::new();
+            for c in &changed {
+                lines.push(c.words.clone());
+                if !c.waiting.is_empty() {
+                    lines.push(format!("  {}", c.waiting));
+                }
+                lines.push("  accept if you know they got a new device:".into());
+                lines.push(format!("  lockdown sharing accept {}", c.login));
+                lines.push(format!(
+                    "  numbers to compare first, if you want: {}",
+                    c.code
+                ));
+            }
+            lines.extend(waiting.iter().flat_map(|r| {
+                [
+                    r.words.clone(),
+                    format!(
+                        "  to let them back in: lockdown sharing let-back-in {}",
+                        r.login
+                    ),
+                ]
+            }));
+            Ok(lines)
+        }
+        SharingWhat::Accept { login, code } => {
+            let changed = core.key_changes().map_err(|e| e.message)?;
+            let Some(c) = changed.iter().find(|c| c.login == login.trim()) else {
+                return Err(format!("{}'s keys haven't changed", login.trim()));
+            };
+            let login = core
+                .accept_keys(&c.account_id, code.as_deref())
+                .map_err(|e| e.message)?;
+            Ok(vec![format!("{login}'s changes are in")])
         }
         SharingWhat::LetBackIn {
             login,
