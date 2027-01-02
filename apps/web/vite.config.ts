@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react"
 import type { Plugin } from "vite"
 import { defineConfig } from "vitest/config"
 
+import { protectedWords } from "../desktop/unicron-words.ts"
 import { buildStamp } from "./build-stamp.ts"
 
 const here = import.meta.dirname
@@ -83,7 +84,7 @@ export default defineConfig({
   base: "/vault/",
   // `buildStamp` runs once the files are written, so the id it makes covers
   // them as they are served (docs/plan/66-shared-feed.md §4).
-  plugins: [sonnerWithoutInlineStyle(), react(), tailwindcss(), subresourceIntegrity(), buildStamp()],
+  plugins: [sonnerWithoutInlineStyle(), protectedWords(), react(), tailwindcss(), subresourceIntegrity(), buildStamp()],
   define: {
     __LOCKDOWN_WASM_SHA384__: JSON.stringify(wasmHash()),
   },

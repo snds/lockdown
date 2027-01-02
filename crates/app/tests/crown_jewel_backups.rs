@@ -139,7 +139,7 @@ fn restore(app: &App, bytes: Vec<u8>, name: &str) -> (usize, usize) {
 fn restored_as_crown_jewels(b: &App, v: &Vault) {
     for id in [&v.wallet, &v.codes, &v.bank] {
         let d = b.show(id, false).unwrap();
-        assert!(d.crown_jewel, "{id} came back a crown jewel");
+        assert!(d.crown_jewel, "{id} came back a protected item");
         assert!(!d.export_opt_in, "{id} came back not opted in");
     }
     let row = b

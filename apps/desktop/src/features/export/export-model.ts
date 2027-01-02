@@ -68,8 +68,8 @@ export function carriesLine(p: ExportPreview): string {
   if (p.crown_jewels_included)
     parts.push(
       p.crown_jewels_all
-        ? `${plural(p.crown_jewels_included, "crown jewel")}, protected by the file's password`
-        : `${plural(p.crown_jewels_included, "crown jewel")} you chose to include`,
+        ? `${plural(p.crown_jewels_included, "protected item")}, protected by the file's password`
+        : `${plural(p.crown_jewels_included, "protected item")} you chose to include`,
     )
   return `This file will hold ${parts.join(", ")}.`
 }
@@ -78,7 +78,7 @@ export function carriesLine(p: ExportPreview): string {
 export function leftOutLine(p: ExportPreview): string | null {
   if (!p.crown_jewels_left_out) return null
   const names = p.left_out.map((l) => l.title).join(", ")
-  return `${plural(p.crown_jewels_left_out, "crown jewel")} stay${p.crown_jewels_left_out === 1 ? "s" : ""} out: ${names}. To include one, open it and turn on "Include in exports and backups".`
+  return `${plural(p.crown_jewels_left_out, "protected item")} stay${p.crown_jewels_left_out === 1 ? "s" : ""} out: ${names}. To include one, open it and turn on "Include in exports and backups".`
 }
 
 /** The folder a saved file is in, for the toast "Saved to {folder}" (brief T7). */

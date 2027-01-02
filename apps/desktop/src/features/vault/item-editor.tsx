@@ -529,13 +529,13 @@ function EditorForm({
                 (template.crown_jewel ? (
                   <p className="type-caption text-text-secondary flex items-center gap-2">
                     <CrownJewelMark size="sm" />
-                    Always kept as a crown jewel: showing or using it asks it's you first, and it is never filled into a page.
+                    Always protected: showing or using it asks it's you first, and it is never filled into a page.
                   </p>
                 ) : (
                   <ToggleRow
                     id="editor-crown-jewel"
-                    label="Keep as a crown jewel"
-                    description="Showing or using it will ask it's you first, and it is never filled into a page. To undo it later, choose Stop keeping as a crown jewel in the item's menu; it asks for your master password."
+                    label="Protected"
+                    description="Showing or using it will ask it's you first, and it is never filled into a page. To undo it later, choose Stop protecting in the item's menu; it asks for your master password."
                     checked={crownJewel}
                     onCheckedChange={setCrownJewel}
                     rule="none"

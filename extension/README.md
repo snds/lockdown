@@ -48,4 +48,4 @@ CI runs the same steps in the `extension` job of `.github/workflows/ci.yml`.
 
 ## What crosses where
 
-Between the page and the extension: nothing from the vault but the one value being filled, after the app's `fill` verdict, into the field it was approved for. Between the extension and the app: page addresses, measured facts, item summaries (title, username, site; a crown jewel by title only), verdicts and their words, and that one value. Never a key, a seed, or a list of the vault. The matcher boundary (`decide`, `fill_check`) carries addresses only, as before.
+Between the page and the extension: nothing from the vault but the one value being filled, after the app's `fill` verdict, into the field it was approved for. Between the extension and the app: page addresses, measured facts, item summaries (title, username, site; a protected item by title only), verdicts and their words, and that one value. Never a key, a seed, or a list of the vault. The matcher boundary (`decide`, `fill_check`) carries addresses only, as before.

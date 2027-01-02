@@ -425,7 +425,7 @@ impl Session {
         }
         if self.vault_by_id(vault_id)?.has_crown_jewels() {
             return Err(
-                "this vault holds a crown jewel, which never leaves your own key; move it to another vault first"
+                "this vault holds a protected item, which never leaves your own key; move it to another vault first"
                     .into(),
             );
         }
@@ -436,7 +436,7 @@ impl Session {
     pub(crate) fn refuse_crown_in_shared(&self, vault_id: Id) -> Result<(), String> {
         if self.sharing.vault(vault_id).is_some() || self.vault_right(vault_id).is_some() {
             return Err(
-                "a crown jewel can't be in a shared vault; it stays under your own key".into(),
+                "a protected item can't be in a shared vault; it stays under your own key".into(),
             );
         }
         Ok(())
@@ -776,7 +776,7 @@ impl Session {
         let me = self.sharing.account_id();
         let right = self.vault_right(vault_id).unwrap_or(Right::Manage);
         let blocked = vault.has_crown_jewels().then(|| {
-            "this vault holds a crown jewel, which never leaves your own key; move it to another vault to share this one".to_string()
+            "this vault holds a protected item, which never leaves your own key; move it to another vault to share this one".to_string()
         });
         let Some(roster) = self.rosters.get(&vault_id) else {
             return Ok(VaultSharingView {
@@ -2011,7 +2011,7 @@ impl Session {
         let vault = self.holding(item_id)?;
         let item = vault.item(item_id).map_err(|e| e.to_string())?;
         if item.class == lockdown_vault::ItemClass::CrownJewel {
-            return Err("a crown jewel never goes into a share link".into());
+            return Err("a protected item never goes into a share link".into());
         }
         if !matches!(item.state, ItemState::Live | ItemState::Archived) {
             return Err("only a live item can be shared".into());
@@ -2939,7 +2939,7 @@ impl Session {
                 grant_id: Some(grant.grant_id),
             };
             let signer = owner_keys.get(&env.by_device).ok_or(
-                "a crown jewel's key came from a device its owner's identity doesn't list; refused",
+                "a protected item's key came from a device its owner's identity doesn't list; refused",
             )?;
             let key: ItemKey = env
                 .open(&self.kem_secret()?, &expected, signer)

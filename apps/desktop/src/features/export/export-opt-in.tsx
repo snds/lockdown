@@ -57,8 +57,8 @@ export function ExportOptIn({ item, onChanged }: ExportOptInProps) {
         label="Include in exports and backups"
         description={
           on
-            ? "This crown jewel leaves in every export and backup you make, protected only as well as that file is."
-            : "Crown jewels stay out of plain exports unless you include them here, one by one. Locked backups carry them unless you turn that off in Settings, Backups."
+            ? "This protected item leaves in every export and backup you make, protected only as well as that file is."
+            : "Protected items stay out of plain exports unless you include them here, one by one. Locked backups carry them unless you turn that off in Settings, Backups."
         }
         checked={on}
         disabled={busy}

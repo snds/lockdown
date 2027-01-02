@@ -59,8 +59,8 @@ describe("the crown-jewel treatment on this host (D98, D101)", () => {
     const { client, reveal } = crownJewelClient()
     const { container } = mount(client)
     const user = userEvent.setup()
-    expect(screen.getByRole("region", { name: "Crown jewel: Ledger" })).toBeInTheDocument()
-    expect(screen.getByText("Crown jewel")).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Protected: Ledger" })).toBeInTheDocument()
+    expect(screen.getByText("Protected")).toBeInTheDocument()
 
     // Inside the surface the reveal is a tap, whatever the setting says
     // (the default is hold): the component does it, the host forces nothing.
@@ -123,14 +123,14 @@ describe("the crown-jewel treatment on this host (D98, D101)", () => {
   it("names the platform's check where there is one, and says the password for both where there is none (`biometricName={null}`)", async () => {
     const user = userEvent.setup()
     const platform = mount(crownJewelClient().client)
-    await user.click(await screen.findByRole("button", { name: "What crown jewel means" }))
+    await user.click(await screen.findByRole("button", { name: "What protected means" }))
     expect(await screen.findByText("To use it, Touch ID confirms it's you, every time.")).toBeInTheDocument()
     platform.unmount()
 
     const approvalRoute = vi.fn<Client["approvalRoute"]>(() => Promise.resolve({ route: "password", method: "password" }))
     mount(crownJewelClient({ approvalRoute }).client)
     await waitFor(() => expect(approvalRoute).toHaveBeenCalledWith("use"))
-    await user.click(screen.getByRole("button", { name: "What crown jewel means" }))
+    await user.click(screen.getByRole("button", { name: "What protected means" }))
     expect(await screen.findByText("To use it, show it in full or export it, you type your account password, every time.")).toBeInTheDocument()
     expect(screen.queryByText(/your account password confirms/)).not.toBeInTheDocument()
   })
@@ -160,7 +160,7 @@ describe("the crown-jewel treatment on this host (D98, D101)", () => {
     expect(await screen.findByRole("button", { name: "More actions for Recovery phrase" })).toBeEnabled()
   })
 
-  it("a crown jewel's large type asks it's you first, then shows the value in the viewer (brief I9)", async () => {
+  it("a protected item's large type asks it's you first, then shows the value in the viewer (brief I9)", async () => {
     const { client, reveal } = crownJewelClient()
     render(
       <ClientProvider value={client}>

@@ -245,7 +245,7 @@ pub fn check_item_generation(state: &AppState, vault_id: Id, item: &Item) -> Api
     };
     if item.class == ItemClass::CrownJewel {
         return Err(ApiError::forbidden(
-            "a crown jewel can't be in a shared vault",
+            "a protected item can't be in a shared vault",
         ));
     }
     if let Some(key) = &item.item_key
@@ -710,7 +710,7 @@ pub async fn share_item(
     let item = Item::from_bytes(&item.body)
         .map_err(|_| ApiError::internal("a stored item didn't decode"))?;
     if item.class == ItemClass::CrownJewel {
-        return Err(ApiError::forbidden("a crown jewel is never shared"));
+        return Err(ApiError::forbidden("a protected item is never shared"));
     }
     let key = device_key(&state, &session, session.device_id)?;
     let env = ShareEnvelope::from_bytes(&create.envelope)

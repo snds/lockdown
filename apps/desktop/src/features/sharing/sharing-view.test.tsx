@@ -437,12 +437,12 @@ describe("the Sharing screen", () => {
     expect(within(detail).queryByRole("form", { name: "Add someone" })).not.toBeInTheDocument()
   })
 
-  it("a vault with a crown jewel says why it can't be shared and offers no Add", async () => {
-    const view: VaultSharingView = { vault_id: "v1", shared: false, kind: "shared", right: "manage", can_manage: true, members: [], history: [], blocked: "Move the crown jewels out first." }
+  it("a vault with a protected item says why it can't be shared and offers no Add", async () => {
+    const view: VaultSharingView = { vault_id: "v1", shared: false, kind: "shared", right: "manage", can_manage: true, members: [], history: [], blocked: "Move the protected items out first." }
     mount(fakeSharing({ ...empty, overview: () => Promise.resolve(overview()), vault: () => Promise.resolve(view) }))
     const user = userEvent.setup()
     const detail = await openVault(user, "Personal")
-    expect(await within(detail).findByText("Move the crown jewels out first.")).toBeInTheDocument()
+    expect(await within(detail).findByText("Move the protected items out first.")).toBeInTheDocument()
     expect(within(detail).queryByRole("button", { name: "Add" })).not.toBeInTheDocument()
   })
 

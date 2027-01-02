@@ -295,9 +295,9 @@ impl App {
             core.refuse_confined()?;
             core.session()?;
             let reason = if on {
-                "put your crown jewels in your locked backups"
+                "put your protected items in your locked backups"
             } else {
-                "leave your crown jewels out of your locked backups"
+                "leave your protected items out of your locked backups"
             };
             core.approve(ApprovalKind::Reveal, reason, &gate)?;
             let mut settings = core.settings.clone();

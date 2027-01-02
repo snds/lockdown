@@ -73,7 +73,7 @@ describe("the import wizard", () => {
     const kinds = within(region).getAllByRole("listitem")
     expect(kinds[0]).toHaveTextContent("Login")
     expect(within(kinds[0]!).getByLabelText("3 items")).toHaveTextContent("3")
-    expect(region).toHaveTextContent("1 item will be kept as a crown jewel")
+    expect(region).toHaveTextContent("1 item will be protected")
     expect(screen.getByRole("region", { name: "What can't come along" })).toHaveTextContent("linked field")
     const sent = importPreview.mock.calls[0]![0]
     expect(sent.format).toBe("auto")

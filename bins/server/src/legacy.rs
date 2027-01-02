@@ -98,7 +98,9 @@ pub async fn put_items(
         ));
     }
     if body.envelopes.len() > MAX_ITEMS {
-        return Err(ApiError::bad_request("too many crown jewels on one grant"));
+        return Err(ApiError::bad_request(
+            "too many protected items on one grant",
+        ));
     }
     let grant = EmergencyGrant::from_bytes(&row.body)
         .map_err(|_| ApiError::internal("a stored grant didn't decode"))?;
@@ -110,7 +112,7 @@ pub async fn put_items(
         let p = &env.place;
         let Some(item) = p.item_id else {
             return Err(ApiError::bad_request(
-                "a crown jewel's envelope names its item",
+                "a protected item's envelope names its item",
             ));
         };
         if p.purpose != SharePurpose::Emergency
@@ -122,7 +124,7 @@ pub async fn put_items(
             || env.by_device != session.device_id
         {
             return Err(ApiError::bad_request(
-                "a crown jewel's envelope is for another grant, person or vault",
+                "a protected item's envelope is for another grant, person or vault",
             ));
         }
         env.verify(&key)

@@ -334,12 +334,12 @@ impl Session {
                 ok: true,
                 words: if opted.is_empty() {
                     format!(
-                        "{} crown jewel(s) stay out of emergency access; open one to include it.",
+                        "{} protected item(s) stay out of emergency access; open one to include it.",
                         crown.len()
                     )
                 } else {
                     format!(
-                        "{} of {} crown jewels go to your emergency contacts after the wait: {}.",
+                        "{} of {} protected items go to your emergency contacts after the wait: {}.",
                         opted.len(),
                         crown.len(),
                         opted.join(", ")

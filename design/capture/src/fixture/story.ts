@@ -376,7 +376,7 @@ export function sharingOverview(world: World): SharingOverview {
         ],
         blocked: null,
       },
-      { vault_id: vaultId("personal"), shared: false, kind: "shared", right: "manage", can_manage: true, members: [members[0]!], history: [], blocked: "Personal holds crown jewels (Cold wallet, Northwind Mail recovery codes), which never leave your own vaults." },
+      { vault_id: vaultId("personal"), shared: false, kind: "shared", right: "manage", can_manage: true, members: [members[0]!], history: [], blocked: "Personal holds protected items (Cold wallet, Northwind Mail recovery codes), which never leave your own vaults." },
       { vault_id: vaultId("work"), shared: false, kind: "shared", right: "manage", can_manage: true, members: [members[0]!], history: [], blocked: null },
     ],
     households: [{ vault_id: vaultId("family"), name: "Family", organizer: PERSON.login, organizing: true, members }],

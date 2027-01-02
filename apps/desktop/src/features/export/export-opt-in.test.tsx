@@ -11,7 +11,7 @@ import { ExportOptIn } from "./export-opt-in"
 
 const wallet: ItemDetail = { id: "w1", kind: "crypto-wallet", state: "live", version: 1, edited_at: 1, crown_jewel: true, export_opt_in: false, fields: [] }
 
-describe("a crown jewel's export opt-in (D121)", () => {
+describe("a protected item's export opt-in (D121)", () => {
   it("turning it on goes through the gate and the item says so after", async () => {
     let on = false
     const setExportOptIn = vi.fn<Client["setExportOptIn"]>((_id, next, gate?: GateInput) => {

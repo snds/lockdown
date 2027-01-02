@@ -55,7 +55,7 @@ describe("the bridges views", () => {
     expect(siteFixSet).toHaveBeenLastCalledWith("i1", { never: true, fields: [] })
   })
 
-  it("a crown jewel has no fill fix (never filled); without the right to edit there is no CHANGE", async () => {
+  it("a protected item has no fill fix (never filled); without the right to edit there is no CHANGE", async () => {
     const siteFix = vi.fn(() => Promise.resolve({ never: true, fields: [] }))
     const { container, unmount } = mount(<FillFixPanel itemId="i1" crownJewel canEdit onNotice={vi.fn()} />, fakeBridges({ siteFix }))
     expect(container.textContent).toBe("")

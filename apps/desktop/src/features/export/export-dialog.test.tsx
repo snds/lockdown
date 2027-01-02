@@ -15,7 +15,7 @@ const preview = (format: ExportPreview["format"]): ExportPreview => ({
   attachments: format === "lockdown" ? 2 : 0,
   crown_jewels_included: 0,
   crown_jewels_left_out: 1,
-  left_out: [{ id: "w", title: "Cold wallet", kind: "crypto-wallet", reason: "It's a crown jewel" }],
+  left_out: [{ id: "w", title: "Cold wallet", kind: "crypto-wallet", reason: "It's protected" }],
   dropped: format === "csv" ? ["3 items that aren't logins: a CSV holds logins only"] : [],
   encrypted: false,
 })
@@ -57,7 +57,7 @@ describe("the export dialog", () => {
     expect(screen.queryByRole("radio", { name: /not protected/ })).toBeNull()
     const region = await screen.findByRole("region", { name: "What the file will hold" })
     await waitFor(() => expect(region).toHaveTextContent("This file will hold 12 items, 2 attached files."))
-    expect(region).toHaveTextContent("1 crown jewel stays out: Cold wallet.")
+    expect(region).toHaveTextContent("1 protected item stays out: Cold wallet.")
 
     await user.type(screen.getByLabelText("A password for the file"), "abcd1234")
     await user.type(screen.getByLabelText("The same password again"), "abcd1235")
@@ -108,8 +108,8 @@ describe("the export dialog", () => {
   })
 })
 
-describe("crown jewels in a locked backup (doc 48)", () => {
-  it("a locked Lockdown backup counts every crown jewel; the readable one still leaves them out", async () => {
+describe("protected items in a locked backup (doc 48)", () => {
+  it("a locked Lockdown backup counts every protected item; the readable one still leaves them out", async () => {
     const exportPreview = vi.fn<Client["exportPreview"]>((f, _vault, sealed) =>
       Promise.resolve(
         f === "lockdown" && sealed
@@ -120,13 +120,13 @@ describe("crown jewels in a locked backup (doc 48)", () => {
     mount({ exportPreview })
     const user = userEvent.setup()
     const region = await screen.findByRole("region", { name: "What the file will hold" })
-    await waitFor(() => expect(region).toHaveTextContent("This file will hold 12 items, 2 attached files, 1 crown jewel, protected by the file's password."))
+    await waitFor(() => expect(region).toHaveTextContent("This file will hold 12 items, 2 attached files, 1 protected item, protected by the file's password."))
     expect(region).not.toHaveTextContent("stays out")
     expect(exportPreview).toHaveBeenCalledWith("lockdown", null, true)
 
     await user.click(screen.getByRole("button", { name: /^More kinds/ }))
     await user.click(screen.getByRole("radio", { name: "A readable Lockdown file (not protected)" }))
-    await waitFor(() => expect(region).toHaveTextContent("1 crown jewel stays out: Cold wallet."))
+    await waitFor(() => expect(region).toHaveTextContent("1 protected item stays out: Cold wallet."))
     expect(exportPreview).toHaveBeenLastCalledWith("lockdown", null, false)
   })
 })
@@ -136,7 +136,7 @@ describe("the export wording", () => {
     expect(passwordProblem("short", "short")).toMatch(/at least 8/)
     expect(passwordProblem("long enough", "long enough")).toBeNull()
     expect(leftOutLine({ ...preview("cxf"), crown_jewels_left_out: 0, left_out: [] })).toBeNull()
-    expect(carriesLine({ ...preview("cxf"), crown_jewels_included: 2 })).toBe("This file will hold 12 items, 2 crown jewels you chose to include.")
+    expect(carriesLine({ ...preview("cxf"), crown_jewels_included: 2 })).toBe("This file will hold 12 items, 2 protected items you chose to include.")
     expect(folderOf("/Users/sam/Desktop/lockdown-export.ldx")).toBe("/Users/sam/Desktop")
     expect(folderOf("C:\\Users\\sam\\out.ldx")).toBe("C:\\Users\\sam")
   })

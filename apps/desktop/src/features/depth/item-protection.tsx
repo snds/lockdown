@@ -170,7 +170,7 @@ export function EmergencyAccess({ itemId, canEdit = true }: EmergencyAccessProps
     <>
       <ToggleRow
         label="Include in emergency access"
-        description={on ? "Your emergency contacts get this item after their wait." : "Crown jewels stay out of emergency access unless you include them here."}
+        description={on ? "Your emergency contacts get this item after their wait." : "Protected items stay out of emergency access unless you include them here."}
         checked={on}
         disabled={busy}
         onCheckedChange={(v) => void change(v)}

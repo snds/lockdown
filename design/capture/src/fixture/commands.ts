@@ -239,7 +239,7 @@ export function commands(world: World): Record<string, Handler> {
   }
   const editFrom = (input: Args): number => {
     const item = byId(input.id)
-    if (item.crown) needPassword(input.gate as GateInput | undefined, "Saving a change to a crown jewel")
+    if (item.crown) needPassword(input.gate as GateInput | undefined, "Saving a change to a protected item")
     if (typeof input.title === "string" && input.title) item.title = input.title
     for (const c of (input.changes as FieldChangeInput[] | undefined) ?? []) {
       if (!c.field_id) continue
@@ -344,14 +344,14 @@ export function commands(world: World): Record<string, Handler> {
     },
     reveal: (a) => {
       const item = byId(a.id)
-      if (item.crown) needPassword(a.gate as GateInput | undefined, `Showing a field of “${item.title}”, a crown jewel`)
+      if (item.crown) needPassword(a.gate as GateInput | undefined, `Showing a field of “${item.title}”, a protected item`)
       const v = valueOf(item, str(a, "fieldId"))
       if (v === null) fail("refused", "This field couldn't be decrypted on this device.")
       return bytes(v)
     },
     copy_secret: (a) => {
       const item = byId(a.id)
-      if (item.crown) needPassword(a.gate as GateInput | undefined, `Copying a field of “${item.title}”, a crown jewel`)
+      if (item.crown) needPassword(a.gate as GateInput | undefined, `Copying a field of “${item.title}”, a protected item`)
       return copied()
     },
     copy_code: () => copied(),
@@ -497,8 +497,8 @@ export function commands(world: World): Record<string, Handler> {
       crown_jewels_included: 0,
       crown_jewels_left_out: 2,
       left_out: [
-        { id: world.items.find((i) => i.title === "Cold wallet")!.id, title: "Cold wallet", kind: "crypto-wallet", reason: "A crown jewel stays out unless you opt it in." },
-        { id: world.items.find((i) => i.title === "Northwind Mail recovery codes")!.id, title: "Northwind Mail recovery codes", kind: "document", reason: "A crown jewel stays out unless you opt it in." },
+        { id: world.items.find((i) => i.title === "Cold wallet")!.id, title: "Cold wallet", kind: "crypto-wallet", reason: "A protected item stays out unless you opt it in." },
+        { id: world.items.find((i) => i.title === "Northwind Mail recovery codes")!.id, title: "Northwind Mail recovery codes", kind: "document", reason: "A protected item stays out unless you opt it in." },
       ],
       dropped: a.format === "csv" ? ["Passkeys, codes and attachments have no column in a CSV."] : [],
       encrypted: a.format !== "csv",
@@ -511,7 +511,7 @@ export function commands(world: World): Record<string, Handler> {
     },
     set_export_opt_in: (a) => {
       const item = byId(a.id)
-      if (a.on) needPassword(a.gate as GateInput | undefined, "Letting a crown jewel into exports and backups")
+      if (a.on) needPassword(a.gate as GateInput | undefined, "Letting a protected item into exports and backups")
       item.exportOptIn = Boolean(a.on)
       touchItem(item)
       return item.version
@@ -522,7 +522,7 @@ export function commands(world: World): Record<string, Handler> {
     backup_now: () => ({ ...backupStatus(true), last_success_at: NOW }),
     backup_off: () => backupStatus(false, world.settings.backup?.include_crown_jewels !== false),
     backup_crown_jewels: (a) => {
-      needPassword(a.gate as GateInput | undefined, a.on ? "Putting your crown jewels in your locked backups" : "Leaving your crown jewels out of your locked backups")
+      needPassword(a.gate as GateInput | undefined, a.on ? "Putting your protected items in your locked backups" : "Leaving your protected items out of your locked backups")
       const backup = world.settings.backup ?? { enabled: false, folder: null, interval_hours: 24, keep_last: 10 }
       world.settings = { ...world.settings, backup: { ...backup, include_crown_jewels: Boolean(a.on) } }
       return backupStatus(backup.enabled, Boolean(a.on))
@@ -561,14 +561,14 @@ export function commands(world: World): Record<string, Handler> {
     rename_tag: () => 1,
     move_item: (a) => {
       const item = byId(a.id)
-      if (item.crown) needPassword(a.gate as GateInput | undefined, "Moving a crown jewel to another vault")
+      if (item.crown) needPassword(a.gate as GateInput | undefined, "Moving a protected item to another vault")
       item.vault = vaultKey(a.vaultId)
       item.folder = undefined
       return item.id
     },
     set_crown_jewel: (a) => {
       const item = byId(a.id)
-      if (!a.on) needPassword(a.gate as GateInput | undefined, "Taking an item out of the crown-jewel class")
+      if (!a.on) needPassword(a.gate as GateInput | undefined, "Taking protection off an item")
       item.crown = Boolean(a.on)
       return item.id
     },
@@ -695,7 +695,7 @@ export function commands(world: World): Record<string, Handler> {
         tier: item.crown ? "app-only" : high ? "ask" : "fill",
         source: item.crown ? "crown-jewel" : high ? "high-risk" : "default",
         default_tier: item.crown ? "app-only" : high ? "ask" : "fill",
-        reason: item.crown ? "A crown jewel's values stay in the app." : high ? "Cards and bank details ask before they fill." : null,
+        reason: item.crown ? "A protected item's values stay in the app." : high ? "Cards and bank details ask before they fill." : null,
         choices: item.crown ? ["app-only"] : ["app-only", "ask", "fill"],
       }
     },
@@ -731,7 +731,7 @@ export function commands(world: World): Record<string, Handler> {
       { what: "kit", ok: true, words: "The recovery kit opens the vault (drilled 5 months ago)." },
       { what: "secret-key", ok: true, words: "The Secret Key on this device matches the kit." },
       { what: "contact", ok: true, words: "Alex Rivera can start emergency access, with a 7-day wait." },
-      { what: "crown-jewels", ok: false, words: "2 crown jewels are left out of backups: only the kit and your password bring them back." },
+      { what: "crown-jewels", ok: false, words: "2 protected items are left out of backups: only the kit and your password bring them back." },
     ],
     phrase_invite: (a) => ({ verify_id: uid("verify", 1), role: "inviter", login: str(a, "login"), account_id: CONTACTS[2]!.account_id, phrase: "maple anchor velvet", state: "waiting", words: "Say these three words to Priya; the check passes when she types them.", expires_at: ahead(0.01) }),
     phrase_incoming: () => [],
@@ -1009,7 +1009,7 @@ export function commands(world: World): Record<string, Handler> {
     web_join_cancel: () => undefined,
     reveal_to_use: (a) => {
       const item = byId(a.id)
-      if (item.crown) needPassword(a.gate as GateInput | undefined, `Copying a field of \u201c${item.title}\u201d, a crown jewel`)
+      if (item.crown) needPassword(a.gate as GateInput | undefined, `Copying a field of \u201c${item.title}\u201d, a protected item`)
       return bytes(valueOf(item, str(a, "fieldId")) ?? "")
     },
     code_now: (a) => bytes(codesOf([byId(a.itemId)]).find((c) => c.field_id === a.fieldId)?.current ?? ""),

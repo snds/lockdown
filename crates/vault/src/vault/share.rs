@@ -128,7 +128,7 @@ impl Vault {
         let item = self.item(item_id)?;
         if item.class == ItemClass::CrownJewel {
             return Err(Error::Invalid(
-                "a crown jewel is never shared; it stays under your own key".into(),
+                "a protected item is never shared; it stays under your own key".into(),
             ));
         }
         if !matches!(item.state, ItemState::Live | ItemState::Archived) {
@@ -168,7 +168,7 @@ impl Vault {
     pub fn rotate_vault_key(&mut self) -> Result<Id> {
         if self.has_crown_jewels() {
             return Err(Error::Invalid(
-                "this vault holds a crown jewel, which can't live in a shared vault".into(),
+                "this vault holds a protected item, which can't live in a shared vault".into(),
             ));
         }
         let new_id = Id::new();
@@ -200,7 +200,7 @@ impl Vault {
     pub fn rekey_item(&mut self, item_id: Id) -> Result<()> {
         let item = self.item(item_id)?;
         if item.class == ItemClass::CrownJewel {
-            return Err(Error::Invalid("a crown jewel is never shared".into()));
+            return Err(Error::Invalid("a protected item is never shared".into()));
         }
         let old = self.item_key(item)?;
         self.move_item_to_fresh_key(item_id, &old)?;
@@ -418,7 +418,7 @@ impl Vault {
                 });
             }
             if item.class != ItemClass::Standard {
-                return Err(Error::Invalid("a crown jewel is never shared".into()));
+                return Err(Error::Invalid("a protected item is never shared".into()));
             }
             if item.v > ITEM_V {
                 return Err(Error::SchemaTooNew {

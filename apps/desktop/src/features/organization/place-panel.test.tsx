@@ -66,7 +66,7 @@ const jewel: ItemDetail = {
 }
 
 describe("where an item is, in Details (brief I4)", () => {
-  it("shows its vault, folder and tags as rows, and moves a crown jewel to another vault only after asking", async () => {
+  it("shows its vault, folder and tags as rows, and moves a protected item to another vault only after asking", async () => {
     const moveItem = vi.fn<Client["moveItem"]>((_id, _to, gate) =>
       gate?.confirmed ? Promise.resolve("moved-id") : Promise.reject({ code: "approval_needed", message: "confirm in this window", detail: "window" }),
     )

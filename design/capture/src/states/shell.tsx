@@ -112,9 +112,9 @@ export const SHELL_STATES: StateDef[] = [
   d({
     id: "desktop-item-wallet-gate",
     screen: "Item detail",
-    state: "Crown jewel: password asked",
+    state: "Protected item: password asked",
     brief_row: "Item detail",
-    notes: "Revealing a crown jewel's field asks for the master password: unicron's gate, CONFIRM IT'S YOU, the reason, the field, CONFIRM and CANCEL; a question 480 on a desktop, a sheet on a phone (D98, D101, brief X5; D763).",
+    notes: "Revealing a protected item's field asks for the master password: unicron's gate, CONFIRM IT'S YOU, the reason, the field, CONFIRM and CANCEL; a question 480 on a desktop, a sheet on a phone (D98, D101, brief X5; D763).",
     built: { area: "gate", screen: "master-password", kind: "undrawn" },
     setup: (w) => {
       w.settings = { ...w.settings, reveal: "toggle" }

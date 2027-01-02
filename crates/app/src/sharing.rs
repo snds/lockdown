@@ -843,7 +843,7 @@ impl App {
                 .is_crown_jewel(&id)
                 .map_err(AppError::refused)?
             {
-                return Err(AppError::refused("a crown jewel is never shared"));
+                return Err(AppError::refused("a protected item is never shared"));
             }
             paused(core, Paused::ShareItem)?;
             core.approve(ApprovalKind::Approve, "share this item", &gate)?;
@@ -882,7 +882,7 @@ impl App {
                 .map_err(AppError::refused)?
             {
                 return Err(AppError::refused(
-                    "a crown jewel never goes into a share link",
+                    "a protected item never goes into a share link",
                 ));
             }
             paused(core, Paused::ShareLink)?;

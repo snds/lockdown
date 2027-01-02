@@ -102,7 +102,7 @@ describe("an item by the person's right in it", () => {
     expect(within(ways).getByText("As a link…")).toBeInTheDocument()
   })
 
-  it("a crown jewel offers no sharing at all", async () => {
+  it("a protected item offers no sharing at all", async () => {
     mount({ ...login(), crown_jewel: true })
     expect(await screen.findByRole("button", { name: "More for this item" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument()

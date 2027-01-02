@@ -146,7 +146,7 @@ describe("sharing an item", () => {
     expect(await screen.findByRole("dialog", { name: "A link to Router" })).toBeInTheDocument()
   })
 
-  it("offers nothing for an item shared with the person, whatever the right, or for a crown jewel", () => {
+  it("offers nothing for an item shared with the person, whatever the right, or for a protected item", () => {
     for (const access of ["fill-only", "view", "edit"] as const) {
       const { unmount } = mount(login(access))
       expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument()

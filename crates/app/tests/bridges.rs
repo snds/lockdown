@@ -431,7 +431,7 @@ fn an_alias_is_made_through_the_use_gate_with_a_crown_jewel_key_and_joins_the_mo
         .into_iter()
         .find(|r| r.id == item)
         .unwrap();
-    assert!(row.crown_jewel, "the API key is a crown jewel");
+    assert!(row.crown_jewel, "the API key is a protected item");
     assert_eq!(
         app.alias_overview().unwrap().configured[0].service,
         "simple_login"

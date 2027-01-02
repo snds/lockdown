@@ -269,7 +269,7 @@ fn steam_files_put_the_identity_secret_in_a_crown_jewel_and_never_the_session() 
             let code = code_of(c);
             assert_eq!(code.variant, Variant::Steam);
             is_rfc_key(&code);
-            assert!(!c.crown_jewel, "the everyday code isn't a crown jewel");
+            assert!(!c.crown_jewel, "the everyday code isn't a protected item");
         }
         for j in jewels {
             assert!(j.fields.iter().any(|f| f.label == "Identity secret"));

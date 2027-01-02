@@ -48,7 +48,7 @@ function ThisWebVault({ server, login, onSignOut }: { server: string; login: str
       <div className="flex flex-col gap-4">
         <p className="type-caption text-text-secondary">
           The page's code comes from that server too, so it can only be as trustworthy as the server that sends it; the desktop app's code comes signed
-          from Lockdown. For crown jewels and recovery, prefer the desktop app. This tab is one of your devices: signing out forgets its key, and another
+          from Lockdown. For protected items and recovery, prefer the desktop app. This tab is one of your devices: signing out forgets its key, and another
           device can then remove it from the list.
         </p>
         <div>

@@ -178,7 +178,7 @@ describe("the quick-access palette (D111)", () => {
     expect(onNotice).toHaveBeenCalledWith("Copied the password for Forum, clears in 30 s")
   })
 
-  it("a crown jewel's copy asks first (the core's gate)", async () => {
+  it("a protected item's copy asks first (the core's gate)", async () => {
     const copySecret = vi.fn<Client["copySecret"]>((_id, _f, _s, gate?: GateInput) =>
       gate?.confirmed ? Promise.resolve({ clears_in_secs: 30, copy: 2 }) : Promise.reject({ code: "approval_needed", detail: "window", message: "confirm in this window to copy this protected value" }),
     )
@@ -259,7 +259,7 @@ describe("the quick-access palette (D111)", () => {
     expect(screen.getByRole("button", { name: /Show code/ })).toBeInTheDocument()
   })
 
-  it("Shift+Enter fills a login in the browser; never a crown jewel", async () => {
+  it("Shift+Enter fills a login in the browser; never a protected item", async () => {
     const quickFill = vi.fn<QuickClient["quickFill"]>(() => Promise.resolve({ url: "https://forum.example.com/login", host: "forum.example.com", waits_secs: 120 }))
     const onNotice = vi.fn()
     render(<Harness client={fakeClient({ templates: () => Promise.resolve(TEMPLATES) })} onOpen={() => {}} onNotice={onNotice} quick={fakeQuick(ROWS, { quickFill })} />)
@@ -413,7 +413,7 @@ describe("the quick-access palette (D111)", () => {
       expect(onGo).not.toHaveBeenCalled()
     })
 
-    it("marks the matched words in an item's title and its mono line, a crown jewel's in its title only", async () => {
+    it("marks the matched words in an item's title and its mono line, a protected item's in its title only", async () => {
       render(<GoHarness onGo={() => {}} onLock={() => {}} />)
       const user = userEvent.setup()
       const input = await screen.findByPlaceholderText("Search your items and places")

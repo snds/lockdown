@@ -271,7 +271,7 @@ impl Pack {
                 }
                 if extras.crown_jewel && f.size.is_some() {
                     return Err(what(format!(
-                        "the placeholder file '{}' can't go on a crown jewel (adding it would ask for Touch ID while the demo opens)",
+                        "the placeholder file '{}' can't go on a protected item (adding it would ask for Touch ID while the demo opens)",
                         f.name
                     )));
                 }

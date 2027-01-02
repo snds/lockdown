@@ -3,11 +3,13 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
 
+import { protectedWords } from "./unicron-words.ts"
+
 // Tauri expects a fixed port and must not clear its own console output.
 const host = process.env.TAURI_DEV_HOST
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [protectedWords(), react(), tailwindcss()],
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
     // One instance each across the app and @unicron/ui, or hooks and Base UI's

@@ -72,7 +72,7 @@ impl Session {
         let (default_tier, _) = default_for(item.kind, item.class, &fields, ctx);
         let reason = match source {
             ExposureSource::HighRisk => high_risk(item.kind, &fields, ctx),
-            ExposureSource::CrownJewel => Some("a crown jewel always asks first".to_string()),
+            ExposureSource::CrownJewel => Some("a protected item always asks first".to_string()),
             _ => None,
         };
         let choices = Exposure::ALL

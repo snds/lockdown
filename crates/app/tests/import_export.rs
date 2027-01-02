@@ -490,7 +490,7 @@ fn backups_are_sealed_kept_to_n_and_restore_on_this_device_without_the_password(
     assert_eq!(s.backups.len(), 1, "one written at once");
     assert!(
         s.include_crown_jewels,
-        "crown jewels go into backups by default"
+        "protected items go into backups by default"
     );
     assert_eq!(s.crown_jewels_left_out, 0, "the wallet is in, sealed");
     assert!(s.last_success_at.is_some() && s.last_error.is_none());

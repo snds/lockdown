@@ -142,22 +142,22 @@ fn hard_rule(action: Action, subject: &Subject) -> Option<PolicyDecision> {
         })
     };
     match action {
-        Action::Autofill => deny("crown-jewel items are never autofilled"),
+        Action::Autofill => deny("protected items are never autofilled"),
         Action::AgentAccess if !subject.agent_opt_in => {
-            deny("crown-jewel items are never given to agents unless you opt this item in")
+            deny("protected items are never given to agents unless you opt this item in")
         }
         Action::Export | Action::LegacyRelease if !subject.export_opt_in => deny(
-            "crown-jewel items stay out of bulk export and legacy release unless you opt this item in",
+            "protected items stay out of bulk export and legacy release unless you opt this item in",
         ),
         Action::Reveal | Action::Export => {
-            step_up("revealing or exporting a crown-jewel item needs your full account password")
+            step_up("revealing or exporting a protected item needs your full account password")
         }
         Action::Copy
         | Action::Share
         | Action::Send
         | Action::AgentAccess
         | Action::LegacyRelease => {
-            step_up("using a crown-jewel item needs a fresh biometric check and a deliberate tap")
+            step_up("using a protected item needs a fresh biometric check and a deliberate tap")
         }
     }
 }

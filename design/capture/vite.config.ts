@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 
+import { protectedWords } from "../../apps/desktop/unicron-words.ts"
 import { readTemplates } from "./scripts/rust-templates.ts"
 
 const here = import.meta.dirname
@@ -34,7 +35,7 @@ function coreTemplates(): Plugin {
  */
 export default defineConfig({
   base: "./",
-  plugins: [coreTemplates(), react(), tailwindcss()],
+  plugins: [coreTemplates(), protectedWords(), react(), tailwindcss()],
   define: {
     // The web vault's worker module is never loaded here; its type file reads this name.
     __LOCKDOWN_WASM_SHA384__: JSON.stringify(""),
