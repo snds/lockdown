@@ -24,7 +24,10 @@ export type ToBackground =
   | { t: "provider_button"; name: string }
   // from the menu or prompt frame
   | { t: "menu_data"; nonce: string }
-  | { t: "menu_pick"; nonce: string; item_id: string; what: PickWhat; field?: string | null; confirmed: boolean; frame_visible: boolean | null }
+  | { t: "menu_pick"; nonce: string; item_id: string; what: PickWhat; field?: string | null; confirmed: boolean; other_site?: boolean; frame_visible: boolean | null }
+  // a login saved for another site (G12): find one, and allow this site
+  | { t: "menu_search"; nonce: string; query: string }
+  | { t: "menu_allow"; nonce: string; item_id: string; what: PickWhat; frame_visible: boolean | null }
   | { t: "menu_passkey_other"; nonce: string }
   | { t: "menu_close"; nonce: string }
   | { t: "menu_fix"; nonce: string }

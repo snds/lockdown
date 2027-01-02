@@ -63,6 +63,8 @@
   --g-base-text-body-stone: #1A1B1E;
   --g-base-text-label-graphite: #BABABA;
   --g-base-text-label-stone: #686A70;
+  --g-label-amber-graphite: #E8A33D;
+  --g-label-amber-stone: #9A6700;
   --g-critical-text-graphite: #FF978A;
   --g-critical-text-stone: #B6322D;
   --g-critical-soft-graphite: #3E1F1B;
@@ -134,6 +136,7 @@
   --swatch-10: var(--g-swatch-violet-stone);
   --swatch-11: var(--g-swatch-plum-stone);
   --swatch-12: var(--g-swatch-rose-stone);
+  --label-amber: var(--g-label-amber-stone);
   --ring: var(--primary-fill);
   --radius: var(--g-radius-control);
   --radius-lg: var(--g-radius-lg);
@@ -161,6 +164,7 @@
     --swatch-10: var(--g-swatch-violet-graphite);
     --swatch-11: var(--g-swatch-plum-graphite);
     --swatch-12: var(--g-swatch-rose-graphite);
+    --label-amber: var(--g-label-amber-graphite);
     --ring: var(--primary-fill);
   }
 }

@@ -22,6 +22,7 @@ fn facts(page: &str) -> PageFacts {
         frame: page.into(),
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     }
 }
 

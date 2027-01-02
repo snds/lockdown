@@ -104,6 +104,15 @@ struct Fill {
     field_visible: bool,
     #[serde(default)]
     user_confirmed: bool,
+    /// The person chose Fill once for a login saved for another site (G12).
+    #[serde(default)]
+    other_site: bool,
+}
+
+#[derive(Deserialize)]
+struct AllowSite {
+    item_id: String,
+    frame: String,
 }
 
 #[derive(Deserialize)]
@@ -195,6 +204,11 @@ pub fn handle(shared: &Shared, conn: &mut Conn, frame: &[u8]) -> Zeroizing<Vec<u
             .map(|w| json!({ "entries": w }))
             .map_err(Refusal::from),
         "fill" => return fill(shared, &head.id, frame),
+        // Allow this site: the login the person picked there gains the address.
+        "allow_site" => args::<AllowSite>(frame).and_then(|a| {
+            shared.app.allow_site(&a.item_id, &a.frame)?;
+            Ok(json!({ "allowed": true }))
+        }),
         "basic_auth" => return basic_auth(shared, &head.id, frame),
         "search" => args::<Search>(frame).and_then(|a| search(&shared.app, &a.query, a.limit)),
         "copy" => args::<ItemRef>(frame).and_then(|a| copy(shared, &a)),
@@ -347,6 +361,11 @@ fn verdict_frame(id: &Value, outcome: FillOutcome) -> Zeroizing<Vec<u8>> {
         FillOutcome::Confirm(reason) => {
             ok_frame(id, &json!({ "verdict": "confirm", "reason": reason }))
         }
+        // An extension from before G12 shows the reason as a refusal.
+        FillOutcome::OtherSite { reason, allow } => ok_frame(
+            id,
+            &json!({ "verdict": "other_site", "reason": reason, "allow": allow }),
+        ),
         FillOutcome::Refuse(reason) => {
             ok_frame(id, &json!({ "verdict": "refuse", "reason": reason }))
         }
@@ -363,6 +382,7 @@ fn fill(shared: &Shared, id: &Value, frame: &[u8]) -> Zeroizing<Vec<u8>> {
         frame: a.frame,
         field_visible: a.field_visible,
         user_confirmed: a.user_confirmed,
+        other_site: a.other_site,
     };
     match shared
         .app
@@ -408,6 +428,7 @@ fn basic_auth(shared: &Shared, id: &Value, frame: &[u8]) -> Zeroizing<Vec<u8>> {
         // The browser's own sign-in prompt, not a page: nothing can cover it.
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     };
     match shared
         .app

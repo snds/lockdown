@@ -159,7 +159,13 @@ export function background(s: ExtScenario): (msg: Record<string, unknown>) => un
       case "pk_sheet":
       case "pk_sheet_retry":
         return s.sheet ? withSite(s.sheet) : { error: "This request isn't open any more." }
+      case "menu_search": {
+        const q = String(msg.query).toLowerCase()
+        const items = world.items.filter((i) => i.kind === "login" && i.title.toLowerCase().includes(q)).slice(0, 8)
+        return { items: items.map((i) => ({ item_id: i.id, kind: "login", title: i.title, username: candidate(i).username, host: "", subtitle: "", crown_jewel: i.crown ?? false, copy: null })) }
+      }
       case "menu_pick":
+        if (s.menu?.search) return { other_site: { reason: "Saved for secure.bluefin-bank.example, not this site.", allow: true } }
         return { confirm: "Fill the card ending 1111 into this page?" }
       case "pk_sheet_pick":
         return { confirm: "Sign in to pixelforge.example as sam_r?" }

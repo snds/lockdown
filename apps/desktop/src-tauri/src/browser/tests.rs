@@ -243,13 +243,23 @@ fn a_paired_browser_matches_fills_copies_and_saves_through_the_core() {
     assert_eq!(covered["verdict"], "refuse");
     assert!(covered.get("values").is_none());
     let elsewhere = "https://evil.test/";
-    assert_eq!(
-        host.ok(
-            "fill",
-            json!({ "item_id": id, "what": "login", "top": elsewhere, "frame": elsewhere, "field_visible": true }),
-        )["verdict"],
-        "refuse"
+    // Another site (G12): nothing is read until the person says so, once or
+    // for good.
+    let ask = json!({ "item_id": id, "what": "login", "top": elsewhere, "frame": elsewhere, "field_visible": true });
+    let other = host.ok("fill", ask.clone());
+    assert_eq!(other["verdict"], "other_site");
+    assert_eq!(other["reason"], "Saved for example.com, not this site.");
+    assert!(other.get("values").is_none());
+    let mut once = ask.clone();
+    once["other_site"] = json!(true);
+    assert_eq!(host.ok("fill", once)["verdict"], "fill");
+    assert_eq!(host.ok("fill", ask.clone())["verdict"], "other_site");
+    host.ok(
+        "allow_site",
+        json!({ "item_id": id, "frame": "https://shop.test/in" }),
     );
+    let m = host.ok("matches", json!({ "frame": "https://shop.test/" }));
+    assert_eq!(m["logins"][0]["item_id"], id);
 
     let found = host.ok("search", json!({ "query": "exam me" }));
     assert_eq!(found["items"][0]["item_id"], id);

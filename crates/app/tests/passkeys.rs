@@ -725,6 +725,7 @@ fn the_upgrade_after_a_password_sign_in_needs_lockdowns_own_recent_fill() {
         frame: "https://example.com/login".into(),
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     };
     app.fill(&login, FillWhat::Login, None, facts).unwrap();
     let made = done(
@@ -874,6 +875,7 @@ fn an_automatic_upgrade_is_silent_then_said_on_the_item_and_once_as_a_toast() {
         frame: "https://example.com/login".into(),
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     };
     app.fill(&login, FillWhat::Login, None, facts).unwrap();
     let mut req = create_req(None, "me", b"me");
@@ -918,6 +920,7 @@ fn an_automatic_upgrade_is_silent_then_said_on_the_item_and_once_as_a_toast() {
         frame: "https://shop.example/login".into(),
         field_visible: true,
         user_confirmed: false,
+        other_site: false,
     };
     app.fill(&shop, FillWhat::Login, None, facts).unwrap();
     let mut req = create_req(None, "buyer", b"buyer");

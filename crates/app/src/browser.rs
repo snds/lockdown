@@ -19,6 +19,12 @@
 //! saved for `https` is never filled into a plain `http` frame, and cards
 //! and identities fill only into a secure frame (`https`, or the machine
 //! itself).
+//!
+//! A login saved for another site, a look-alike's target included, is the
+//! person's call (G12, docs/plan/94-unicron-2.md, D1067): the answer is
+//! [`FillOutcome::OtherSite`], which reads nothing, and they choose Fill
+//! once (`PageFacts::other_site`) or Allow this site ([`App::allow_site`]).
+//! Every other check still applies to that choice.
 
 use std::time::Instant;
 
@@ -26,7 +32,10 @@ use lockdown_matcher::{
     FillContext, FillKind, FillVerdict, MatchDecision, MatchRule, MatcherData, Origin, SavedUrl,
     decide_with, fill_check,
 };
-use lockdown_vault::{FieldKind, FieldValue, Id, ItemClass, ItemKind, ItemState, PlainField};
+use lockdown_vault::{
+    Change, FieldChange, FieldInput, FieldKind, FieldValue, Id, ItemClass, ItemKind, ItemState,
+    PlainField,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::session::Session;
@@ -49,6 +58,10 @@ pub struct PageFacts {
     /// The person already took a second deliberate action for this fill.
     #[serde(default)]
     pub user_confirmed: bool,
+    /// The person was told this login is saved for another site, or for a
+    /// secure page this isn't, and chose Fill once.
+    #[serde(default)]
+    pub other_site: bool,
 }
 
 /// What is being filled.
@@ -119,7 +132,7 @@ pub struct PageMatches {
     /// Logins whose saved address matches, strongest decision first, then
     /// the most recently edited.
     pub logins: Vec<LoginCandidate>,
-    /// Saved hosts this page looks like but is not (a hard stop). A crown
+    /// Saved hosts this page looks like but is not. A crown
     /// jewel's host is never named; it counts as "a protected login".
     pub lookalike_of: Vec<String>,
     /// `https`, or the machine itself.
@@ -159,6 +172,14 @@ pub enum FillOutcome {
     Fill(Vec<FillValue>),
     /// Ask the person first; the words say why.
     Confirm(String),
+    /// The login is saved for another site: nothing was read, and the
+    /// person decides.
+    OtherSite {
+        /// What it is saved for and that this isn't it, in words.
+        reason: String,
+        /// Whether Allow this site is on offer: only on a secure page.
+        allow: bool,
+    },
     /// Do not fill; the words say why.
     Refuse(String),
 }
@@ -502,6 +523,59 @@ impl App {
         })
     }
 
+    /// Allow this site: adds `page`'s own address to a login the person
+    /// picked there, for exactly that host, so it fills there from now on.
+    /// A new version of the login, like any edit, so History can undo it;
+    /// a protected login's `Use` gate comes first. Nothing changes when the
+    /// login already fits the page.
+    pub fn allow_site(&self, item_id: &str, page: &str) -> AppResult<()> {
+        let (item_id, page) = (item_id.to_string(), page.to_string());
+        self.call(move |core| {
+            core.clock.touch(Instant::now());
+            let current = parse_page(&page)?;
+            if !is_secure(&current) {
+                return Err(AppError::refused(
+                    "this page isn't secure (https), so it can't be added to the login",
+                ));
+            }
+            core.refuse_app_only(&item_id)?;
+            let id = parse_item_id(&item_id)?;
+            let data = matcher_data()?;
+            let session = core.session()?;
+            let vault = session.holding(id).map_err(AppError::refused)?;
+            let item = vault
+                .item(id)
+                .map_err(|e| AppError::refused(e.to_string()))?;
+            if item.kind != ItemKind::Login || item.state != ItemState::Live {
+                return Err(AppError::refused("only a login you use can allow a site"));
+            }
+            let fields = vault
+                .open_item(id)
+                .map_err(|e| AppError::refused(e.to_string()))?;
+            if is_match(best_decision(&saved_urls(&fields), &current, &data).0) {
+                return Ok(());
+            }
+            let site = match current.port {
+                Some(port) => format!("{}://{}:{port}", current.scheme, current.host),
+                None => format!("{}://{}", current.scheme, current.host),
+            };
+            let url = FieldInput::Url {
+                value: site,
+                match_rule: rule_name(MatchRule::ExactHost).into(),
+            };
+            // The next website row, beside the login's own.
+            let n = (0..)
+                .find(|n| !has_field(&fields, &format!("url.{n}")))
+                .unwrap_or_default();
+            let website = FieldChange::new(&format!("url.{n}"), Change::Set(url));
+            let changes = session
+                .keep_all_but(id, vec![website])
+                .map_err(AppError::refused)?;
+            core.edit_item(&item_id, None, changes, &GateInput::default())?;
+            Ok(())
+        })
+    }
+
     /// What saving the sign-in the person just made at `page` would do:
     /// new, update, or nothing. The password is compared here and goes no
     /// further.
@@ -646,26 +720,28 @@ fn decide_fill(
         .map_err(|e| AppError::refused(e.to_string()))?;
     let decision = match what {
         FillWhat::Login | FillWhat::Code => {
-            let (decision, matched) = best_decision(&saved_urls(&fields), &frame, &data);
-            if let Some((_, _, saved)) = &matched
-                && is_match(decision)
-                && saved.scheme == "https"
-                && frame.scheme != "https"
+            let urls = saved_urls(&fields);
+            let (decision, matched) = best_decision(&urls, &frame, &data);
+            let downgraded = is_match(decision)
                 && !is_secure(&frame)
-            {
-                return Ok(Err(FillOutcome::Refuse(format!(
-                    "this login was saved for a secure (https) site and {} isn't secure; Lockdown won't fill here",
-                    frame.host
-                ))));
+                && matched.is_some_and(|(_, _, saved)| saved.scheme == "https");
+            if is_match(decision) && !downgraded {
+                decision
+            } else if facts.other_site {
+                // The person's own choice stands in for the match; the
+                // field, the frame and the second action are still checked.
+                MatchDecision::Exact
+            } else {
+                let protected = item.class == ItemClass::CrownJewel;
+                return Ok(Err(other_site(&urls, protected, downgraded, &frame)));
             }
-            decision
         }
         FillWhat::Card | FillWhat::Identity => {
             if let Some(domain) =
                 crate::security::imitated_site(&facts.frame, &saved_sites(session)?)
             {
                 return Ok(Err(FillOutcome::Refuse(format!(
-                    "{} looks like {domain} but isn't; Lockdown won't fill here",
+                    "{} looks like {domain} but isn't, so cards and addresses stay out",
                     frame.host
                 ))));
             }
@@ -713,6 +789,44 @@ fn decide_fill(
         _ => None,
     };
     Ok(Ok(FillPlan { what, code_field }))
+}
+
+/// The words for a login saved for another site. A protected login's site is
+/// never named (D113).
+fn other_site(
+    urls: &[(String, MatchRule)],
+    protected: bool,
+    downgraded: bool,
+    frame: &Origin,
+) -> FillOutcome {
+    let secure = is_secure(frame);
+    let never = urls.iter().any(|(u, rule)| {
+        *rule == MatchRule::Never && Origin::parse(u).is_ok_and(|o| o.host == frame.host)
+    });
+    if never && !protected {
+        return FillOutcome::OtherSite {
+            reason: "You set this login not to match this site.".into(),
+            allow: false,
+        };
+    }
+    let saved = urls
+        .iter()
+        .find_map(|(u, _)| Origin::parse(u).ok())
+        .filter(|_| !protected)
+        .map(|o| o.host);
+    let reason = match saved {
+        _ if downgraded => {
+            "Saved for the secure version of this site. This page isn't secure.".into()
+        }
+        None if urls.is_empty() => "Saved without a website.".to_string(),
+        None => "Saved for another site, not this one.".to_string(),
+        Some(host) if secure => format!("Saved for {host}, not this site."),
+        Some(host) => format!("Saved for {host}, not this site. This page isn't secure."),
+    };
+    FillOutcome::OtherSite {
+        reason,
+        allow: secure,
+    }
 }
 
 /// Reads what a decided fill puts into the page. Secrets come through the
@@ -813,6 +927,7 @@ mod tests {
             frame: frame.into(),
             field_visible: true,
             user_confirmed: false,
+            other_site: false,
         }
     }
 
@@ -888,7 +1003,7 @@ mod tests {
         let other = "https://example.org/login";
         assert!(matches!(
             app.fill(&id, FillWhat::Login, None, facts(other, other)).unwrap(),
-            FillOutcome::Refuse(r) if r.contains("no saved login")
+            FillOutcome::OtherSite { reason, allow: true } if reason == "Saved for example.com, not this site."
         ));
         // Covered: refused even when confirmed.
         let mut hidden = facts(page, page);
@@ -912,18 +1027,83 @@ mod tests {
             values(app.fill(&id, FillWhat::Login, None, confirmed).unwrap()).len(),
             2
         );
-        // An https login never goes into a plain http frame.
+        // An https login in a plain http frame: theirs to decide, once.
         let plain = "http://example.com/login";
         assert!(matches!(
             app.fill(&id, FillWhat::Login, None, facts(plain, plain)).unwrap(),
-            FillOutcome::Refuse(r) if r.contains("isn't secure")
+            FillOutcome::OtherSite { reason, allow: false } if reason.contains("isn't secure")
         ));
-        // A lookalike is a hard stop.
+        // A lookalike says what it isn't, and reads nothing.
         let evil = "https://examp1e.com/login";
         assert!(matches!(
             app.fill(&id, FillWhat::Login, None, facts(evil, evil))
                 .unwrap(),
+            FillOutcome::OtherSite { allow: true, .. }
+        ));
+    }
+
+    #[test]
+    fn a_login_for_another_site_fills_once_or_allows_the_site() {
+        let (_dir, app) = fresh();
+        let id = app
+            .add_login("https://example.com", "me", b"s3cret".to_vec(), None)
+            .unwrap();
+        let other = "https://example.org/login";
+        let once = PageFacts {
+            other_site: true,
+            ..facts(other, other)
+        };
+        let got = app.fill(&id, FillWhat::Login, None, once.clone()).unwrap();
+        assert_eq!(values(got).len(), 2);
+        // Once is once: nothing was saved.
+        assert!(app.page_matches(other).unwrap().logins.is_empty());
+        // The choice is about the site only: a covered field is still
+        // refused, and another site's frame still asks.
+        let hidden = PageFacts {
+            field_visible: false,
+            user_confirmed: true,
+            ..once.clone()
+        };
+        assert!(matches!(
+            app.fill(&id, FillWhat::Login, None, hidden).unwrap(),
             FillOutcome::Refuse(_)
+        ));
+        let framed = PageFacts {
+            top: "https://news.test/article".into(),
+            ..once
+        };
+        assert!(matches!(
+            app.fill(&id, FillWhat::Login, None, framed).unwrap(),
+            FillOutcome::Confirm(_)
+        ));
+        // Allowing adds that one address, and the password stays as it was.
+        assert!(app.allow_site(&id, "http://example.org/login").is_err());
+        app.allow_site(&id, other).unwrap();
+        app.allow_site(&id, other).unwrap();
+        assert_eq!(app.page_matches(other).unwrap().logins.len(), 1);
+        let got = app
+            .fill(&id, FillWhat::Login, None, facts(other, other))
+            .unwrap();
+        assert_eq!(values(got)[1].1, "s3cret");
+        let sub = "https://login.example.org/";
+        assert!(app.page_matches(sub).unwrap().logins.is_empty());
+        let home = "https://example.com/";
+        assert_eq!(app.page_matches(home).unwrap().logins.len(), 1);
+    }
+
+    #[test]
+    fn a_protected_login_never_names_its_site_on_another() {
+        let (_dir, app) = fresh();
+        let id = app
+            .add_login("https://example.com", "me", b"s3cret".to_vec(), None)
+            .unwrap();
+        let id = app
+            .set_crown_jewel(&id, true, GateInput::default())
+            .unwrap();
+        let other = "https://example.org/login";
+        assert!(matches!(
+            app.fill(&id, FillWhat::Login, None, facts(other, other)).unwrap(),
+            FillOutcome::OtherSite { reason, .. } if !reason.contains("example.com")
         ));
     }
 

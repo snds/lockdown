@@ -7,7 +7,7 @@
 
 import type { PickWhat } from "../shared/messages"
 import { letterOf, tintOf } from "../shared/tile"
-import type { LinkState, LoginCandidate, MenuData, PasskeyOption, PickAnswer, SaveOffer, SheetData, WalletEntry } from "../shared/protocol"
+import type { LinkState, LoginCandidate, MenuData, PasskeyOption, PickAnswer, SaveOffer, SearchItem, SheetData, WalletEntry } from "../shared/protocol"
 
 const [mode, nonce] = location.hash.slice(1).split(":")
 const root = document.getElementById("app") as HTMLElement
@@ -204,13 +204,19 @@ function cue(b: HTMLButtonElement, arming: boolean, waited: number) {
   b.dataset.arming = since
 }
 
-async function pick(data: MenuData, itemId: string, what: PickWhat, field: string | null, confirmed: boolean) {
+async function pick(data: MenuData, itemId: string, what: PickWhat, field: string | null, confirmed: boolean, picked?: Picked, otherSite = false) {
   if (visible === false) {
-    message(data.host, "Something on this page covers Lockdown's menu, so Lockdown won't fill.", "stop")
+    message(data.host, "Something on the page covers Lockdown's menu. Close it, then try again.", "stop")
     return
   }
-  const answer = await send<PickAnswer & { error?: string }>({ t: "menu_pick", item_id: itemId, what, field, confirmed, frame_visible: visible })
+  const answer = await send<PickAnswer & { error?: string }>({ t: "menu_pick", item_id: itemId, what, field, confirmed, other_site: otherSite, frame_visible: visible })
+  await answered(data, itemId, what, field, answer, picked, otherSite)
+}
+
+/** What the app said to a pick: done, a question, or why not. */
+async function answered(data: MenuData, itemId: string, what: PickWhat, field: string | null, answer: (PickAnswer & { error?: string }) | undefined, picked?: Picked, otherSite = false) {
   if (answer?.done) return
+  if (answer?.other_site) return renderOtherSite(data, itemId, what, field, answer.other_site, picked)
   if (answer?.confirm) {
     root.replaceChildren(header(data.host))
     const p = el("p", "msg ask", answer.confirm)
@@ -218,7 +224,7 @@ async function pick(data: MenuData, itemId: string, what: PickWhat, field: strin
     const row = el("div", "actions")
     const go = el("button", "primary", what === "card" ? "Fill card" : what === "code" ? "Fill code" : what === "passkey" ? "Sign in" : "Fill")
     go.addEventListener("click", (e) => {
-      if (deliberate(e)) void pick(data, itemId, what, field, true)
+      if (deliberate(e)) void pick(data, itemId, what, field, true, picked, otherSite)
     })
     const no = el("button", "secondary", "Cancel")
     no.addEventListener("click", close)
@@ -237,7 +243,7 @@ async function pick(data: MenuData, itemId: string, what: PickWhat, field: strin
  *  pick (never before) and written into the field by the content script. */
 async function suggestPick(data: MenuData) {
   if (visible === false) {
-    message(data.host, "Something on this page covers Lockdown's menu, so Lockdown won't fill.", "stop")
+    message(data.host, "Something on the page covers Lockdown's menu. Close it, then try again.", "stop")
     return
   }
   const answer = await send<PickAnswer & { error?: string }>({ t: "menu_suggest", frame_visible: visible })
@@ -245,11 +251,128 @@ async function suggestPick(data: MenuData) {
   refusedOr(data.host, answer?.refuse, answer?.error ?? "Lockdown didn't fill.")
 }
 
+/** The login a question is about, as its row showed it. */
+interface Picked {
+  title: string
+  sub: string
+}
+
+/**
+ * A login saved for another site (G12): what it is saved for, then the
+ * person's choice. Fill once changes nothing; Allow this site adds the
+ * address to the login. Neither is the bronze button: nothing here is the
+ * expected next step.
+ */
+function renderOtherSite(data: MenuData, itemId: string, what: PickWhat, field: string | null, other: { reason: string; allow: boolean }, picked?: Picked) {
+  const card = el("div", "other")
+  if (picked) {
+    const head = el("div", "item still")
+    const words = el("span", "words")
+    words.append(el("span", "title", picked.title || "Untitled"))
+    if (picked.sub) words.append(el("span", "sub", picked.sub))
+    head.append(tile(picked.title), words)
+    card.append(head)
+  }
+  const note = el("p", "note")
+  note.setAttribute("role", "status")
+  note.append(glyph("warning"), el("span", undefined, other.reason))
+  const actions = el("div", "actions")
+  const once = el("button", "secondary", "Fill once")
+  once.addEventListener("click", (e) => {
+    if (deliberate(e)) void pick(data, itemId, what, field, false, picked, true)
+  })
+  actions.append(once)
+  if (other.allow) {
+    const allow = el("button", "secondary", "Allow this site")
+    allow.addEventListener("click", async (e) => {
+      if (!deliberate(e)) return
+      const answer = await send<PickAnswer & { error?: string }>({ t: "menu_allow", item_id: itemId, what, frame_visible: visible })
+      await answered(data, itemId, what, field, answer, picked)
+    })
+    actions.append(allow)
+  }
+  card.append(note, actions)
+  root.replaceChildren(header(data.host), card)
+  size(true)
+  shownAt = Date.now()
+  arm()
+  once.focus()
+}
+
+/**
+ * No login is saved for this site: a search of all of them (G12). The menu
+ * is the field alone until something is typed, and lists nothing on its
+ * own, so an unknown page never puts a login one press away.
+ */
+function renderSearch(data: MenuData) {
+  const bar = el("div", "search")
+  bar.append(glyph("search"))
+  const input = el("input")
+  input.type = "search"
+  input.placeholder = "Search logins"
+  input.setAttribute("aria-label", "Search logins")
+  input.autocomplete = "off"
+  input.spellcheck = false
+  bar.append(input)
+  const status = el("p", "sr-only", "No saved logins for this site.")
+  status.setAttribute("role", "status")
+  const found = el("div", "found")
+  root.replaceChildren(bar, status, found)
+  size(false)
+  let turn = 0
+  let wait: ReturnType<typeof setTimeout> | undefined
+  const look = async () => {
+    const mine = ++turn
+    const query = input.value
+    if (!query.trim()) {
+      found.replaceChildren()
+      status.textContent = "No saved logins for this site."
+      return size(false)
+    }
+    const r = await send<{ items?: SearchItem[]; error?: string }>({ t: "menu_search", query })
+    // An older search that answers late never replaces a newer one.
+    if (mine !== turn) return
+    const items = r?.items ?? []
+    const what = data.kind
+    if (items.length === 0) {
+      const none = r?.error ?? "No logins match."
+      found.replaceChildren(el("p", "msg", none))
+      status.textContent = none
+    } else {
+      const rows = items.map((i) => {
+        const sub = i.crown_jewel ? "Protected" : i.username || i.host
+        return row(i.title, sub, (e) => {
+          if (deliberate(e)) void pick(data, i.item_id, what, null, false, { title: i.title, sub })
+        })
+      })
+      found.replaceChildren(choices("Logins found", rows))
+      status.textContent = items.length === 1 ? "1 login" : `${items.length} logins`
+    }
+    // What is under the pointer just changed: a press counts after a moment.
+    shownAt = Date.now()
+    size(true)
+    arm()
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(wait)
+    wait = setTimeout(() => void look(), 120)
+  })
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "Enter") return
+    const first = found.querySelector<HTMLButtonElement>("button.item:not(:disabled)")
+    if (!first) return
+    e.preventDefault()
+    first.focus()
+  })
+}
+
 /** Unicron's glyphs (Material Symbols Rounded), as paths: a frame loads no font and no sheet of icons. */
 const GLYPHS = {
   lock: "M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z",
   passkey: "M481-779q108 0 203.5 46T843-601q3 5 2.5 8t-3.5 6q-3 3-7.5 3t-8.5-5q-59-82-150.5-126T481-759q-103 0-193 44.5T138-589q-4 5-7.5 6t-7.5-1q-4-2-4-6.5t2-8.5q62-86 157-133t203-47Zm0 96q136 0 233.5 90T812-371q0 46-34 78t-82 32q-49 0-84-32t-35-78q0-39-28.5-65T481-462q-39 0-68 26t-29 65q0 104 63 173.5T604-100q6 2 7.5 5t.5 7q-1 5-4 7t-8 0q-103-26-169.5-103T364-371q0-47 34.5-79t82.5-32q48 0 82.5 32t34.5 79q0 38 29.5 64t68.5 26q38 0 66.5-26t28.5-64q0-123-91.5-206T481-660q-127 0-218.5 83T171-371q0 24 5.5 62.5T200-221q2 5 0 7.5t-5 4.5q-4 2-8.5 1t-6.5-6q-13-38-20.5-77.5T152-371q0-129 98-220.5T481-683Zm0-197q65 0 127.5 16T728-819q5 2 5.5 6t-1.5 7q-2 3-5.5 5t-8.5 0q-55-27-115-42.5T481-859q-62 0-121 14.5T247-801q-5 2-7.5.5T235-805q-2-2-2-6t3-6q57-31 119.5-47T481-880Zm0 298q92 0 158.5 61T706-371q0 5-2.5 7.5T696-361q-5 0-8-2.5t-3-7.5q0-81-60.5-136T481-562q-83 0-142.5 55T279-371q0 85 29.5 145T396-106q4 4 3.5 7.5T396-92q-2 2-6.5 3.5T381-92q-58-60-90.5-126T258-371q0-89 65.5-150T481-582Zm-1 200q5 0 7.5 3t2.5 8q0 81 59.5 133.5T687-185q8 0 19-1t24-3q5-1 8 1.5t4 5.5q1 4-.5 7t-6.5 4q-18 5-31.5 5.5t-16.5.5q-88 0-152.5-58.5T470-371q0-5 2.5-8t7.5-3Z",
   password: "M111-261h739q13 0 21.5 8.5T880-231q0 13-9 22t-22 9H110q-13 0-21.5-9T80-231q0-13 9-21.5t22-8.5Zm45-260-27 48q-5 8-13.5 10.5T99-465q-8-5-11-14t2-17l28-48H62q-9 0-15.5-7T40-567q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17T98-668q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T213-668q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T272-567q0 9-6.5 16t-15.5 7h-56l28 48q5 8 2.5 17T214-465q-8 5-17 2t-14-11l-27-47Zm324 0-26 47q-5 8-14.5 10.5T422-466q-8-5-10.5-14.5T414-498l28-48h-56q-9 0-15.5-7t-6.5-16q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17t10.5-14q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T537-670q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T596-569q0 9-6.5 16t-15.5 7h-56l29 48q5 8 2 17.5T538-466q-8 5-17.5 2T506-475l-26-46Zm324 0-26 47q-5 8-14.5 10.5T746-466q-8-5-10.5-14.5T738-498l28-48h-56q-9 0-15.5-7t-6.5-16q0-9 7-15.5t16-6.5h55l-28-48q-5-8-2.5-17t10.5-14q8-5 17-2t14 11l27 47 27-48q5-8 13.5-10.5T861-670q8 5 11 14t-2 17l-28 48h56q9 0 15.5 6.5T920-569q0 9-6.5 16t-15.5 7h-56l29 48q5 8 2 17.5T862-466q-8 5-17.5 2T830-475l-26-46Z",
+  search: "M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z",
+  warning: "M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z",
   enter: "m236-449 145 145q9 9 8.5 21t-9.5 21q-9 9-21.5 9t-21.5-9L141-458q-5-5-7-10t-2-11q0-6 2-11t7-10l197-197q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L235-508h545v-142q0-13 8.5-21.5T810-680q13 0 21.5 8.5T840-650v141q0 25-17.5 42.5T780-449H236Z",
 }
 
@@ -335,13 +458,6 @@ function renderMenu(data: MenuData) {
   if (data.link.link !== "ready") return message(data.host, data.link.message || "Lockdown isn't reachable.")
   if (!data.link.paired) return renderPairOffer(data)
   if (data.link.locked) return message(data.host, "Lockdown is locked. Unlock it to fill.")
-  if (data.lookalike_of.length > 0 && data.logins.length === 0) {
-    return message(
-      data.host,
-      `Stop: ${data.host} isn't ${data.lookalike_of.join(", ")}. It looks like a site you have a login for, so Lockdown won't fill here.`,
-      "stop",
-    )
-  }
   const list: HTMLElement[] = []
   const what = data.kind
   // A sign-up's or a change's password field: a strong password first.
@@ -358,7 +474,7 @@ function renderMenu(data: MenuData) {
       const sub = c.crown_jewel ? "Protected" : what === "code" ? `One-time code · ${c.username}` : c.username || c.saved || ""
       list.push(
         row(c.title, sub, (e) => {
-          if (deliberate(e)) void pick(data, c.item_id, what, what === "code" ? c.code_field : null, false)
+          if (deliberate(e)) void pick(data, c.item_id, what, what === "code" ? c.code_field : null, false, { title: c.title, sub })
         }, c.decision === "exact" ? undefined : c.decision === "equivalent" ? "Related site" : "Same site"),
       )
     }
@@ -379,9 +495,7 @@ function renderMenu(data: MenuData) {
       }, undefined, { icon: "passkey" }),
     )
   }
-  // Nothing to offer on a field that merely looks like a sign-in field (a
-  // sign-up form, a new site): the menu gets out of the way.
-  if (list.length === 0) return close()
+  if (list.length === 0) return data.search ? renderSearch(data) : close()
   const after: HTMLElement[] = []
   if ((data.passkeys ?? []).length > 0) {
     const other = el("button", "link", "Other device or key")
@@ -419,7 +533,7 @@ function renderPairOffer(data: MenuData) {
 }
 
 async function startPairing(data: MenuData) {
-  if (visible === false) return message(data.host, "Something on this page covers Lockdown's menu, so Lockdown won't start pairing.", "stop")
+  if (visible === false) return message(data.host, "Something on the page covers Lockdown's menu. Close it, then try again.", "stop")
   const state = await send<LinkState & { error?: string }>({ t: "menu_pair", frame_visible: visible })
   if (!state || state.error) return message(data.host, state?.error ?? "Lockdown couldn't start pairing.", "fact")
   if (!state.pairing) return message(data.host, state.message || "Lockdown couldn't start pairing.", "fact")
@@ -509,7 +623,7 @@ function anotherDevice(): HTMLButtonElement {
 }
 
 async function sheetPick(d: SheetData, o: PasskeyOption, confirmed: boolean) {
-  if (visible === false) return stop(d.host, "Something on this page covers Lockdown, so Lockdown won't sign in.")
+  if (visible === false) return stop(d.host, "Something on the page covers Lockdown. Close it, then try again.")
   if (confirmed) busy(d.host, "Checking it's you…")
   const a = await send<PickAnswer & { error?: string }>({ t: "pk_sheet_pick", item_id: o.item_id, credential_id: o.credential_id, confirmed, frame_visible: visible })
   if (a?.done) return
@@ -536,7 +650,7 @@ async function sheetPick(d: SheetData, o: PasskeyOption, confirmed: boolean) {
 }
 
 async function sheetCreate(d: SheetData) {
-  if (visible === false) return stop(d.host, "Something on this page covers Lockdown, so Lockdown won't make a passkey.")
+  if (visible === false) return stop(d.host, "Something on the page covers Lockdown. Close it, then try again.")
   busy(d.host, "Saving the passkey…")
   const a = await send<PickAnswer & { error?: string }>({ t: "pk_sheet_create", frame_visible: visible })
   if (a?.done) return

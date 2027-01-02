@@ -319,6 +319,7 @@ fn fill_fixes_live_on_the_login_and_join_the_community_list() {
         frame: page.into(),
         field_visible: true,
         user_confirmed: true,
+        other_site: false,
     };
     match app
         .fill(

@@ -154,11 +154,14 @@ const login = (title: string, username: string, decision = "exact", crown = fals
   item_id: title, title, username, saved: null, rule: null, decision, crown_jewel: crown, password: true, code_field: null, edited_at: 0,
 });
 const MENU = { kind: "login", link: READY, host: "accounts.northwind.example", logins: [], wallet: [], lookalike_of: [], note: null, passkeys: [], suggest: null };
-const MENU_STATES: Record<string, { data: Record<string, unknown>; press?: string; want: number }> = {
+const MENU_STATES: Record<string, { data: Record<string, unknown>; type?: string; press?: string; then?: string; want: number }> = {
   logins: { data: { ...MENU, logins: [login("Northwind", "sam"), login("Northwind (old)", "sam.r", "equivalent"), login("Northwind (work)", "", "exact", true)] }, want: 232 },
   locked: { data: { ...MENU, link: { ...READY, locked: true } }, want: 64 },
   "no-app": { data: { ...MENU, link: { ...READY, link: "no_app", message: "Lockdown isn't running on this computer." } }, want: 64 },
-  lookalike: { data: { ...MENU, host: "accounts.n0rthwind.example", lookalike_of: ["northwind.example"] }, want: 232 },
+  // No login of its own, a look-alike included (G12): the search alone, then what it finds, then the choice.
+  search: { data: { ...MENU, host: "accounts.n0rthwind.example", lookalike_of: ["northwind.example"], search: true }, want: 64 },
+  found: { data: { ...MENU, search: true }, type: "north", want: 232 },
+  "other-site": { data: { ...MENU, search: true }, type: "north", press: "Northwind", then: "Allow this site", want: 232 },
   unpaired: { data: { ...MENU, link: { ...READY, paired: false } }, want: 232 },
   "card-confirm": { data: { ...MENU, kind: "card", wallet: [{ item_id: "visa", kind: "card", title: "Visa", subtitle: "Visa ending 1111", crown_jewel: false }] }, press: "Visa", want: 232 },
 };
@@ -175,6 +178,8 @@ for (const [name, state] of Object.entries(MENU_STATES)) {
         });
         const answer = (msg: { t: string }) => {
           if (msg.t === "menu_data") return data;
+          if (msg.t === "menu_search") return { items: [{ item_id: "n", kind: "login", title: "Northwind", username: "sam", host: "mail.northwind.example", subtitle: "", crown_jewel: false, copy: null }] };
+          if (msg.t === "menu_pick" && data.search) return { other_site: { reason: "Saved for mail.accounts.northwind.example, not this site.", allow: true } };
           if (msg.t === "menu_pick") return { confirm: "Fill Visa ending 1111 into this page?" };
           return {};
         };
@@ -185,11 +190,16 @@ for (const [name, state] of Object.entries(MENU_STATES)) {
     const frame = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "chromium", "frame.html")).href;
     await page.goto(`${frame}#menu:${NONCE}`);
     await expect(page.locator("#app")).not.toBeEmpty();
+    if (state.type) {
+      await expect(page.getByRole("status")).toHaveText("No saved logins for this site.");
+      await page.getByRole("searchbox", { name: "Search logins" }).fill(state.type);
+      await expect(page.getByRole("button", { name: /Northwind/ })).toBeVisible();
+    }
     if (state.press) {
       const pick = page.getByRole("button", { name: new RegExp(state.press) });
       await expect(pick).toBeEnabled();
       await pick.click();
-      await expect(page.getByRole("button", { name: "Fill card" })).toBeVisible();
+      await expect(page.getByRole("button", { name: state.then ?? "Fill card" })).toBeVisible();
     }
     const heights = await page.evaluate(() => (window as unknown as { __heights: number[] }).__heights);
     expect(heights.length).toBeGreaterThan(0);

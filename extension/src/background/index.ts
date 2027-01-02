@@ -5,7 +5,7 @@
 
 import type { ToBackground, ToContent, Measured, MenuKind, PickWhat } from "../shared/messages"
 import { extensionOrigin } from "../shared/messages"
-import type { FillAnswer, LinkState, LoginCandidate, MenuData, PageMatches, PasswordSuggestion, PickAnswer, SaveOffer, SheetData, WalletEntry } from "../shared/protocol"
+import type { FillAnswer, LinkState, LoginCandidate, MenuData, PageMatches, PasswordSuggestion, PickAnswer, SaveOffer, SearchItem, SheetData, WalletEntry } from "../shared/protocol"
 import * as bridges from "./bridges"
 import { DesktopError, Link } from "./link"
 import * as matcher from "./matcher"
@@ -27,6 +27,11 @@ interface Menu {
   created: number
   /** What the menu offered, so a pick is checked against it. */
   offered: Map<string, LoginCandidate | WalletEntry>
+  /** What a search in the menu found: logins for other sites. */
+  found: Set<string>
+  /** Logins the person was told are saved for another site, so Fill once or
+   *  Allow this site may follow. The app said so, never the page. */
+  otherSite: Set<string>
   /** The passkeys it offered, as `item:credential`. */
   passkeys: Set<string>
   /** The field takes a new password, so the menu may suggest one. */
@@ -122,7 +127,8 @@ async function menuData(m: Menu): Promise<MenuData> {
       // A page asking for a passkey with conditional mediation: its
       // passkeys join its logins in the menu.
       if (kind === "login") base.passkeys = passkeys.menuOptions(m.tabId, m.frameId)
-      if (base.logins.length === 0 && base.passkeys.length === 0 && pm.lookalike_of.length === 0)
+      base.search = base.logins.length === 0 && base.passkeys.length === 0
+      if (base.search)
         base.note = kind === "code" ? `No saved login for ${host} has a one-time code.` : `No saved login for ${host}.`
     } else {
       const w = await link.call<{ entries: WalletEntry[] }>("wallet")
@@ -148,28 +154,35 @@ async function pickPasskey(m: Menu, itemId: string, credentialId: string, confir
   const measured = await sendToFrame<Measured>(m, { t: "measure", nonce: nonceOf(m) })
   if (!measured?.ok) return { refuse: "The field isn't on the page any more." }
   if (frameVisible === null && measured.menu_visible === false)
-    return { refuse: "Something on the page covers Lockdown's menu, so Lockdown won't sign in." }
+    return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
   return passkeys.menuPick(m.tabId, m.frameId, itemId, credentialId, confirmed, measured.visible)
 }
 
 /** One fill, from a pick in the menu, the popup or the shortcut. */
-async function pick(m: Menu, itemId: string, what: PickWhat, field: string | null, confirmed: boolean, frameVisible: boolean | null): Promise<PickAnswer> {
+async function pick(m: Menu, itemId: string, what: PickWhat, field: string | null, confirmed: boolean, frameVisible: boolean | null, otherSite = false): Promise<PickAnswer> {
   // A "never fill here" fix (the app refuses such a fill too).
   const never = await fixes.neverWhy(m.frameUrl)
   if (never) return { refuse: never }
-  if (frameVisible === false) return { refuse: "Something on the page covers Lockdown's menu, so Lockdown won't fill." }
+  if (frameVisible === false) return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
   if (what === "passkey") return pickPasskey(m, itemId, field ?? "", confirmed, frameVisible)
   const offered = m.offered.get(itemId)
-  if (!offered) return { refuse: "That item wasn't offered for this field." }
+  // Found by searching: it isn't saved for this site, and the app says so
+  // until the person has answered (G12).
+  if (!offered && !((what === "login" || what === "code") && m.found.has(itemId))) return { refuse: "That item wasn't offered for this field." }
+  if (otherSite && !m.otherSite.has(itemId)) return { refuse: "Choose the login again." }
   const measured = await sendToFrame<Measured>(m, { t: "measure", nonce: nonceOf(m) })
   if (!measured?.ok) return { refuse: "The field isn't on the page any more." }
   if (frameVisible === null && measured.menu_visible === false)
-    return { refuse: "Something on the page covers Lockdown's menu, so Lockdown won't fill." }
+    return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
   const top = await topUrl(m.tabId)
-  const decision = "decision" in offered ? (offered.saved ? await matcher.decision(offered.saved, m.frameUrl, offered.rule) : offered.decision) : "exact"
+  // Fill once is the deliberate press a code asks for, unless the field
+  // sits in another site's page: that is a question of its own.
+  if (otherSite && sameOrigin(top, m.frameUrl)) confirmed = true
+  const decision = offered && !otherSite && "decision" in offered ? (offered.saved ? await matcher.decision(offered.saved, m.frameUrl, offered.rule) : offered.decision) : "exact"
   const pre = await matcher.check({ top, frame: m.frameUrl, field_visible: measured.visible, user_confirmed: confirmed, kind: what, decision })
-  if (pre.verdict === "refuse") return { refuse: pre.reason ?? "Lockdown won't fill here." }
-  if (pre.verdict === "confirm" && !confirmed) return { confirm: pre.reason ?? "Confirm before filling." }
+  if (pre.verdict === "refuse") return { refuse: pre.reason ?? "Lockdown couldn't fill here." }
+  // A found login's own question comes first, from the app.
+  if (pre.verdict === "confirm" && !confirmed && (offered || otherSite)) return { confirm: pre.reason ?? "Confirm before filling." }
   const answer = await link.call<FillAnswer>("fill", {
     item_id: itemId,
     what,
@@ -178,7 +191,12 @@ async function pick(m: Menu, itemId: string, what: PickWhat, field: string | nul
     frame: m.frameUrl,
     field_visible: measured.visible,
     user_confirmed: confirmed,
+    other_site: otherSite,
   })
+  if (answer.verdict === "other_site") {
+    m.otherSite.add(itemId)
+    return { other_site: { reason: answer.reason, allow: answer.allow } }
+  }
   if (answer.verdict === "fill") {
     const filled = await sendToFrame<{ filled: number }>(m, { t: "apply", nonce: nonceOf(m), what, values: answer.values })
     for (const v of answer.values) v.value = ""
@@ -188,16 +206,48 @@ async function pick(m: Menu, itemId: string, what: PickWhat, field: string | nul
   return { refuse: answer.reason }
 }
 
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin
+  } catch {
+    return false
+  }
+}
+
+/** Logins by name, for a site with none of its own. Title and username only, as the popup's search. */
+async function searchLogins(m: Menu, query: string): Promise<{ items: SearchItem[] }> {
+  if (!query.trim()) return { items: [] }
+  const r = await link.call<{ items: SearchItem[] }>("search", { query: query.slice(0, 200) })
+  const items = r.items.filter((i) => i.kind === "login").slice(0, 8)
+  for (const i of items) m.found.add(i.item_id)
+  return { items }
+}
+
+/** Allow this site: the app adds this address to the login, then it fills as any login for the site does. */
+async function allowSite(m: Menu, itemId: string, what: PickWhat, frameVisible: boolean | null): Promise<PickAnswer> {
+  if (!m.otherSite.has(itemId)) return { refuse: "Choose the login again." }
+  const never = await fixes.neverWhy(m.frameUrl)
+  if (never) return { refuse: never }
+  if (frameVisible === false) return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
+  const measured = await sendToFrame<Measured>(m, { t: "measure", nonce: nonceOf(m) })
+  if (!measured?.ok) return { refuse: "The field isn't on the page any more." }
+  if (frameVisible === null && measured.menu_visible === false) return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
+  await link.call("allow_site", { item_id: itemId, frame: m.frameUrl })
+  m.found.add(itemId)
+  const confirmed = sameOrigin(await topUrl(m.tabId), m.frameUrl)
+  return pick(m, itemId, what, null, confirmed, frameVisible)
+}
+
 /** A strong password for a new-password field, picked in the menu: the
  *  field and the menu measured as for a fill, then made in the app under
  *  the site's rules and written into the field and its repeat. */
 async function suggest(m: Menu, frameVisible: boolean | null): Promise<PickAnswer> {
-  if (frameVisible === false) return { refuse: "Something on the page covers Lockdown's menu, so Lockdown won't fill." }
+  if (frameVisible === false) return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
   const measured = await sendToFrame<Measured>(m, { t: "measure", nonce: nonceOf(m) })
   if (!measured?.ok) return { refuse: "The field isn't on the page any more." }
-  if (!measured.visible) return { refuse: "The field is hidden or covered, so Lockdown won't fill it." }
+  if (!measured.visible) return { refuse: "The field is hidden or covered. Bring it into view, then try again." }
   if (frameVisible === null && measured.menu_visible === false)
-    return { refuse: "Something on the page covers Lockdown's menu, so Lockdown won't fill." }
+    return { refuse: "Something on the page covers Lockdown's menu. Close it, then try again." }
   const made = await link.call<{ value: string }>("suggest", { frame: m.frameUrl })
   const filled = await sendToFrame<{ filled: number }>(m, { t: "apply_new", nonce: nonceOf(m), value: made.value })
   made.value = ""
@@ -217,7 +267,7 @@ function register(nonce: string, kind: MenuKind, sender: chrome.runtime.MessageS
     mine.sort((a, b) => a[1].created - b[1].created)
     menus.delete(mine[0][0])
   }
-  menus.set(nonce, { tabId, frameId: sender.frameId, frameUrl: sender.url, kind, created: Date.now(), offered: new Map(), passkeys: new Set(), newPassword: kind === "login" && newPassword })
+  menus.set(nonce, { tabId, frameId: sender.frameId, frameUrl: sender.url, kind, created: Date.now(), offered: new Map(), found: new Set(), otherSite: new Set(), passkeys: new Set(), newPassword: kind === "login" && newPassword })
 }
 
 async function offerSave(username: string, password: string, sender: chrome.runtime.MessageSender): Promise<SaveOffer | { error: string }> {
@@ -304,7 +354,22 @@ async function route(msg: ToBackground, sender: chrome.runtime.MessageSender): P
       const m = menuFor(msg.nonce, sender)
       if (m.kind === "prompt") throw new Error("refused")
       try {
-        const answer = await pick(m, msg.item_id, msg.what, msg.field ?? null, msg.confirmed === true, msg.frame_visible)
+        const answer = await pick(m, msg.item_id, msg.what, msg.field ?? null, msg.confirmed === true, msg.frame_visible, msg.other_site === true)
+        if (answer.done) void sendToFrame(m, { t: "close", nonce: msg.nonce }).catch(() => undefined)
+        return answer
+      } catch (e) {
+        return { refuse: words(e) }
+      }
+    }
+    case "menu_search":
+      if (!isExtensionPage(sender, "frame.html")) throw new Error("refused")
+      return searchLogins(menuFor(msg.nonce, sender), String(msg.query ?? ""))
+    case "menu_allow": {
+      if (!isExtensionPage(sender, "frame.html")) throw new Error("refused")
+      const m = menuFor(msg.nonce, sender)
+      if (m.kind === "prompt") throw new Error("refused")
+      try {
+        const answer = await allowSite(m, msg.item_id, msg.what, msg.frame_visible)
         if (answer.done) void sendToFrame(m, { t: "close", nonce: msg.nonce }).catch(() => undefined)
         return answer
       } catch (e) {
@@ -385,10 +450,10 @@ async function route(msg: ToBackground, sender: chrome.runtime.MessageSender): P
       if (!isExtensionPage(sender, "frame.html")) throw new Error("refused")
       const m = menuFor(msg.nonce, sender)
       if (m.kind === "prompt") throw new Error("refused")
-      if (msg.frame_visible === false) return { error: "Something on this page covers Lockdown's menu, so Lockdown won't start pairing." }
+      if (msg.frame_visible === false) return { error: "Something on the page covers Lockdown's menu. Close it, then try again." }
       if (msg.frame_visible === null) {
         const measured = await sendToFrame<Measured>(m, { t: "measure", nonce: msg.nonce }).catch(() => null)
-        if (measured?.menu_visible === false) return { error: "Something on this page covers Lockdown's menu, so Lockdown won't start pairing." }
+        if (measured?.menu_visible === false) return { error: "Something on the page covers Lockdown's menu. Close it, then try again." }
       }
       try {
         return await link.pair()
