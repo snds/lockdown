@@ -1310,6 +1310,11 @@ pub async fn emergency_step(
             return Err(refuse("accept the grant before asking for access"));
         }
         (EmergencyAction::Request, _) => return Err(refuse("access was already asked for")),
+        (EmergencyAction::Withdraw, "requested") => ("accepted", None),
+        (EmergencyAction::Withdraw, "released") => {
+            return Err(refuse("the vaults were already opened"));
+        }
+        (EmergencyAction::Withdraw, _) => return Err(refuse("nothing is waiting to take back")),
         (EmergencyAction::Stop, "requested") => ("accepted", None),
         (EmergencyAction::Stop, "released") => {
             return Err(refuse(

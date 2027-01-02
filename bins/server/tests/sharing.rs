@@ -1095,6 +1095,26 @@ async fn emergency_access_waits_can_be_stopped_and_releases_once() {
             .0,
         StatusCode::FORBIDDEN
     );
+    // Bob takes it back, which is his step alone, and only while it waits;
+    // he stays the contact and can ask again.
+    assert_eq!(
+        step(&h, &alice, g, EmergencyAction::Withdraw)
+            .await
+            .unwrap_err()
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let w = step(&h, &bob, g, EmergencyAction::Withdraw).await.unwrap();
+    assert_eq!(w.state, EmergencyState::Accepted);
+    assert_eq!(w.release_at, None);
+    assert_eq!(
+        step(&h, &bob, g, EmergencyAction::Withdraw)
+            .await
+            .unwrap_err()
+            .0,
+        StatusCode::CONFLICT
+    );
+    step(&h, &bob, g, EmergencyAction::Request).await.unwrap();
     // Alice stops it; the clock running out then releases nothing.
     assert_eq!(
         step(&h, &alice, g, EmergencyAction::Stop)
@@ -1153,7 +1173,7 @@ async fn emergency_access_waits_can_be_stopped_and_releases_once() {
     assert_eq!(
         kinds,
         [
-            "created", "accept", "request", "stop", "request", "released"
+            "created", "accept", "request", "withdraw", "request", "stop", "request", "released"
         ]
     );
     assert_eq!(list.as_contact[0].state, EmergencyState::Released);

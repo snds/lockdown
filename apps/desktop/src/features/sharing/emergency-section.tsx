@@ -1,51 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 
-import {
-  Button,
-  Checkbox,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  FieldLabel,
-  FieldLegend,
-  FieldRow,
-  FieldSet,
-  FloatButton,
-  ListRow,
-  LogRow,
-  NativeSelect,
-  NativeSelectOption,
-  SectionHeader,
-  useViewport,
-} from "@unicron/ui"
+import { AdaptiveDialog, Button, Checkbox, ConfirmDialog, Icon, NativeSelect, NativeSelectOption, useAppFrame } from "@unicron/ui"
 
-import { useDetailBottomRow } from "@/app/detail-bottom-row"
 import { useGate } from "@/app/gate"
 import { useNeedsYouSource, type NeedsYouEntry } from "@/app/needs-you"
-import { usePlaces } from "@/app/places"
+import { usePlaces, vaultPlace } from "@/app/places"
+import { Card, CardGroup, CardLink, CardRow } from "@/components/card-rows"
+import { PersonMark } from "@/components/person-mark"
 import { describeError } from "@/core/client"
-import type { VaultView } from "@/core/types"
-import { count, countName, rowDate } from "@/lib/format"
+import type { ItemSummary, VaultView } from "@/core/types"
+import { countName, rowDate } from "@/lib/format"
 
-import {
-  STATE_WORDS,
-  asksForYours,
-  dateTime,
-  daysWords,
-  grantActions,
-  grantLine,
-  requestLine,
-  requestTitle,
-  standingLine,
-  stoppedWords,
-  useShownGrant,
-  wantGrant,
-  type GrantAction,
-} from "./emergency-model"
+import { CompareCodes } from "./compare-codes"
+import { ProtectedItems } from "./emergency-protected"
+import { asksForYours, contactLine, dayAndTime, daysWords, readyForYou, requestWords, shownGrants, stoppedWords, theirLine, useShownGrant, vaultNames, wantGrant } from "./emergency-model"
 import { OFFLINE_REASON } from "./people-section"
-import { ShareLayer } from "./share-layer"
-import { useSharingClient, type ContactView, type EmergencyView } from "./sharing-client"
-import { ShareList, SharingPanes, paneHeading } from "./sharing-panes"
+import { useSharingClient, type ContactView, type EmergencyAction, type EmergencyView } from "./sharing-client"
+import { SharingPanes } from "./sharing-panes"
 
 const WAITS = [1, 2, 3, 7, 14, 30]
 
@@ -53,6 +24,8 @@ interface EmergencyTabProps {
   grants: EmergencyView[]
   contacts: ContactView[]
   vaults: VaultView[]
+  /** The rows, for the protected items that stay out. */
+  rows: ItemSummary[]
   /** The server can be used now (online, and no split view pausing emergency steps). */
   online: boolean
   /** Not online at all: the disabled controls say so. A split view's pause is the page's Banner's to explain. */
@@ -63,66 +36,81 @@ interface EmergencyTabProps {
   onGrants: (grants: EmergencyView[]) => void
   onChanged: () => void
   onNotice: (text: string) => void
-  /** OPEN PEOPLE, when nobody is compared yet. */
-  onOpenPeople: () => void
+  /** Someone to add first, when there is nobody yet. */
+  onInvite: () => void
 }
 
 /**
- * Sharing → EMERGENCY (brief S5, doc 91): someone you trust, whose keys
- * checked out against the log and whose fingerprint you compared, can ask
- * for your vaults; you have the waiting period to stop it, and only after
- * it runs out does the server hand over the keys you sealed to them
- * (docs/plan/18-sharing.md §6). A list of the grants, both ways, and one
- * grant's detail: where it stands, its Field Rows, what you can do, and
- * WHAT HAPPENED as Log Rows.
+ * Sharing → Emergency (the approved boards, D1072): who can ask for your
+ * vaults, and whose you can ask for. You have the time you picked to stop
+ * someone, and only after it runs out does the server hand over the keys
+ * you sealed to them (docs/plan/18-sharing.md §6).
  *
- * A request for your vaults is needs-you row 4 (`EmergencyRequests`), the
- * screen's one yellow; on the grant's own detail its solid action is STOP
- * IT, which acts at once with no gate (D196, D221). Ending asks first.
+ * Someone who can ask for yours opens as a page; someone whose vaults you
+ * can ask for opens as a dialog. A request for yours is needs-you row 4
+ * (`EmergencyRequests`): Stop it acts at once, with no gate (D196, D221).
  */
-export function EmergencyTab({ grants, contacts, vaults, online, offline = !online, selected, onSelect, onGrants, onChanged, onNotice, onOpenPeople }: EmergencyTabProps) {
+export function EmergencyTab({ grants, contacts, vaults, rows, online, offline = !online, selected, onSelect, onGrants, onChanged, onNotice, onInvite }: EmergencyTabProps) {
+  const sharing = useSharingClient()
+  const phone = useAppFrame().phone
   const [adding, setAdding] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [failed, setFailed] = useState<{ grant: string; words: string } | null>(null)
   const open = grants.find((g) => g.grant_id === selected) ?? null
-  const mine = grants.filter((g) => g.mine)
-  const theirs = grants.filter((g) => !g.mine)
-  const reason = offline ? OFFLINE_REASON : undefined
-  const row = (g: EmergencyView) => (
-    <ListRow
-      key={g.grant_id}
-      role="listitem"
-      size="compact"
-      selected={g.grant_id === selected}
-      title={g.other}
-      meta={grantLine(g)}
-      metaStyle="label"
-      status={STATE_WORDS[g.state]}
-      onClick={() => onSelect(g.grant_id)}
-    />
-  )
+  const mine = shownGrants(grants, true)
+  const theirs = shownGrants(grants, false)
+
+  const answer = async (g: EmergencyView, action: "accept" | "decline") => {
+    setFailed(null)
+    setBusy(g.grant_id)
+    try {
+      onGrants(await sharing.emergencyStep(g.grant_id, action))
+      onNotice(action === "accept" ? `You're ${g.other}'s emergency contact` : `Declined ${g.other}`)
+    } catch (e) {
+      setFailed({ grant: g.grant_id, words: describeError(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const invite = (g: EmergencyView) => {
+    const buttons = (
+      <>
+        <Button type="button" variant="ghost" size="sm" disabled={!online || busy !== null} aria-label={`Decline ${g.other}`} onClick={() => void answer(g, "decline")}>
+          Decline
+        </Button>
+        <Button type="button" size="sm" disabled={!online} loading={busy === g.grant_id} aria-label={`Accept ${g.other}`} onClick={() => void answer(g, "accept")}>
+          Accept
+        </Button>
+      </>
+    )
+    return (
+      <CardRow
+        key={g.grant_id}
+        lead={<PersonMark name={g.other} />}
+        title={`${g.other} wants you as their emergency contact`}
+        detail={
+          <div className="flex flex-col gap-2">
+            {theirLine(g)}
+            {failed?.grant === g.grant_id && <Refused words={failed.words} />}
+            {phone && <div className="flex gap-2">{buttons}</div>}
+          </div>
+        }
+        end={phone ? undefined : buttons}
+      />
+    )
+  }
   const list = (
     <>
-      <p className="type-body text-text-secondary">Someone you trust can ask for your vaults. You get a waiting period to stop it.</p>
-      <div>
-        <Button type="button" variant="secondary" disabled={!online} disabledReason={reason} onClick={() => setAdding(true)}>
-          Add emergency contact
-        </Button>
-      </div>
-      {grants.length === 0 && <EmptyState size="sm" overline={`Emergency · ${count(0)}`} title="No emergency contacts." body="Name someone whose fingerprint you compared." />}
-      {mine.length > 0 && (
-        <section aria-label="Your emergency contacts" className="flex flex-col">
-          <SectionHeader title="Your emergency contacts" count={mine.length} />
-          <ShareList label="Your emergency contacts">
-            {mine.map(row)}
-          </ShareList>
-        </section>
-      )}
+      <CardGroup title="Can ask for your vaults">
+        {mine.map((g) => (
+          <CardLink key={g.grant_id} lead={<PersonMark name={g.other} />} title={g.other} detail={contactLine(g)} onClick={() => onSelect(g.grant_id)} />
+        ))}
+        <CardLink title="Add someone" detail={offline ? OFFLINE_REASON : undefined} end="add" disabled={!online} onClick={() => setAdding(true)} />
+      </CardGroup>
       {theirs.length > 0 && (
-        <section aria-label="People who trust you" className="flex flex-col">
-          <SectionHeader title="People who trust you" count={theirs.length} />
-          <ShareList label="People who trust you">
-            {theirs.map(row)}
-          </ShareList>
-        </section>
+        <CardGroup title="You can ask for theirs">
+          {theirs.map((g) => (g.state === "invited" ? invite(g) : <CardLink key={g.grant_id} lead={<PersonMark name={g.other} />} title={g.other} detail={theirLine(g)} onClick={() => onSelect(g.grant_id)} />))}
+        </CardGroup>
       )}
     </>
   )
@@ -133,223 +121,281 @@ export function EmergencyTab({ grants, contacts, vaults, online, offline = !onli
         backLabel="Emergency"
         onBack={() => onSelect(null)}
         list={list}
-        detail={open ? <GrantDetail key={open.grant_id} grant={open} vaults={vaults} online={online} reason={reason} onGrants={onGrants} onChanged={onChanged} onNotice={onNotice} /> : null}
+        detail={open?.mine ? <ContactDetail key={open.grant_id} grant={open} online={online} onGrants={onGrants} onNotice={onNotice} onRemoved={() => onSelect(null)} /> : null}
       />
-      <AddEmergency
-        open={adding}
-        contacts={contacts}
-        vaults={vaults}
-        onOpenPeople={() => {
-          setAdding(false)
-          onOpenPeople()
-        }}
-        onClose={() => setAdding(false)}
-        onAdded={(list, login) => {
-          setAdding(false)
-          onGrants(list)
-          onNotice(`Asked ${login} to be your emergency contact`)
-        }}
-      />
+      {open && !open.mine && open.state !== "invited" && (
+        <TheirVaults key={open.grant_id} grant={open} vaults={vaults} online={online} onClose={() => onSelect(null)} onGrants={onGrants} onChanged={onChanged} onNotice={onNotice} />
+      )}
+      {adding && (
+        <AddEmergency
+          contacts={contacts}
+          vaults={vaults}
+          rows={rows}
+          onInvite={() => {
+            setAdding(false)
+            onInvite()
+          }}
+          onClose={() => setAdding(false)}
+          onCompared={onChanged}
+          onNotice={onNotice}
+          onAdded={(list, login) => {
+            setAdding(false)
+            onGrants(list)
+            onNotice(`Asked ${login} to be your emergency contact`)
+          }}
+        />
+      )}
     </>
   )
 }
 
-/** The words of the Question before a step that asks (brief S5). */
-function questionOf(g: EmergencyView, a: GrantAction): { title: string; description: string; confirm: string } {
-  if (a.action === "revoke")
-    return {
-      title: `End emergency access for ${g.other}?`,
-      description:
-        g.state === "released"
-          ? "They already opened your vaults. Ending it stops new access, and you should change what matters."
-          : "The keys you sealed for them are dropped, and they can't ask again.",
-      confirm: "End it",
-    }
-  if (a.action === "request")
-    return {
-      title: `Ask for ${g.other}'s vaults?`,
-      description: `The ${daysWords(g.wait_days)} wait starts now, and they are told. They can stop it.`,
-      confirm: "Ask for access",
-    }
-  return { title: `Step down for ${g.other}?`, description: "You stop being their emergency contact. They can name you again.", confirm: "Step down" }
+/** Why something was refused, where it was pressed. */
+function Refused({ words }: { words: string }) {
+  return (
+    <p role="alert" className="type-caption text-critical-text">
+      {words}
+    </p>
+  )
 }
 
-/** One grant (brief S5): where it stands, WAITING PERIOD, VAULTS, OPENS, what you can do, WHAT HAPPENED. */
-function GrantDetail({ grant, vaults, online, reason, onGrants, onChanged, onNotice }: {
-  grant: EmergencyView
-  vaults: VaultView[]
-  online: boolean
-  reason?: string
-  onGrants: (grants: EmergencyView[]) => void
-  onChanged: () => void
-  onNotice: (text: string) => void
-}) {
+/** Someone who can ask for your vaults: what they could open, how long you have to stop it, and what happened. */
+function ContactDetail({ grant, online, onGrants, onNotice, onRemoved }: { grant: EmergencyView; online: boolean; onGrants: (grants: EmergencyView[]) => void; onNotice: (text: string) => void; onRemoved: () => void }) {
   const sharing = useSharingClient()
-  const stacked = useViewport().widthClass === "compact"
-  const [busy, setBusy] = useState(false)
-  const [asking, setAsking] = useState<GrantAction | null>(null)
+  const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const actions = grantActions(grant)
-  const primary = actions.find((a) => a.emphasis === "primary")
-
-  const run = async (a: GrantAction) => {
+  const over = grant.state === "declined" || grant.state === "revoked"
+  const history = [...grant.history].sort((a, b) => b.at - a.at)
+  const remove = async () => {
     setError(null)
-    setBusy(true)
     try {
-      if (a.action === "open") {
-        onGrants(await sharing.emergencyOpen(grant.grant_id))
-        onNotice(`${grant.other}'s vaults are open to read, in the sidebar`)
-        onChanged()
-      } else {
-        onGrants(await sharing.emergencyStep(grant.grant_id, a.action))
-        onNotice(DONE_WORDS[a.action](grant))
-      }
+      onGrants(await sharing.emergencyStep(grant.grant_id, "revoke"))
     } catch (e) {
       setError(describeError(e))
       throw e
-    } finally {
-      setBusy(false)
     }
+    setAsking(false)
+    onNotice(`${grant.other} is no longer your emergency contact`)
+    onRemoved()
   }
-  const press = (a: GrantAction) => (a.asks ? setAsking(a) : void run(a).catch(() => undefined))
-  const latest = useRef(() => {})
-  useLayoutEffect(() => {
-    latest.current = () => primary && press(primary)
-  })
-  const pa = primary?.action
-  const pl = primary?.label
-
-  // On a phone, ACCEPT and OPEN THEIR VAULTS sit at the end of the detail bottom row, with their word (brief S5).
-  const end = useMemo(
-    () => (pa && pl ? <FloatButton label={pl} icon={pa === "open" ? "unlocked" : "checkmark"} kind="primary" size="l" extended disabled={!online || busy} onClick={() => latest.current()} /> : undefined),
-    [pa, pl, online, busy],
-  )
-  const inRow = useDetailBottomRow({ end })
-  const names = grant.vaults.map((id) => vaults.find((v) => v.id === id)?.name).filter((n): n is string => Boolean(n))
-  const size = stacked ? "stacked" : "default"
-  const question = asking ? questionOf(grant, asking) : null
-  const standing = standingLine(grant)
-
   return (
     <div className="flex flex-col gap-6">
-      {paneHeading(`Emergency access · ${STATE_WORDS[grant.state]}`, grant.other, grant.mine ? "Your emergency contact" : "Trusts you")}
-      {standing && <p className="type-body text-text-body">{standing}</p>}
-      <div className="flex flex-col">
-        <FieldRow size={size} label="Waiting period" rule="none">
-          {daysWords(grant.wait_days)}
-        </FieldRow>
-        <FieldRow size={size} label="Vaults">
-          {names.length === grant.vaults.length && names.length > 0 ? names.join(", ") : countName(grant.vaults.length, "vault")}
-        </FieldRow>
-        {grant.release_at && (
-          <FieldRow size={size} label="Opens">
-            {dateTime(grant.release_at)}
-          </FieldRow>
-        )}
-      </div>
-      {actions.length > 0 && (
-        <div className="flex flex-wrap items-start gap-2">
-          {actions.map((a) =>
-            a.emphasis === "primary" && inRow ? null : (
-              <Button
-                key={a.action}
-                type="button"
-                variant={a.emphasis === "primary" ? "default" : a.emphasis === "secondary" ? "secondary" : a.emphasis === "critical" ? "ghost-destructive" : "ghost"}
-                disabled={!online || busy}
-                disabledReason={reason}
-                loading={busy && a.emphasis === "primary"}
-                onClick={() => press(a)}
-              >
-                {a.label}
-              </Button>
-            ),
-          )}
+      <header className="flex items-center gap-3">
+        <PersonMark name={grant.other} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="type-ui break-words text-text-body">{grant.other}</h2>
+          <p className="type-caption text-text-secondary">{grant.state === "accepted" || asksForYours(grant) ? "Your emergency contact" : contactLine(grant)}</p>
         </div>
-      )}
-      {error && (
-        <p role="alert" className="type-caption text-critical-text">
-          {error}
-        </p>
-      )}
-      {grant.history.length > 0 && (
-        <section aria-label="What happened" className="flex flex-col">
-          <SectionHeader title="What happened" count={grant.history.length} />
-          <ol aria-label="What happened" className="flex flex-col">
-            {grant.history.map((h, i) => (
-              <LogRow key={i} render={<li />} time={rowDate(h.at)} dateTime={new Date(h.at * 1000).toISOString()}>
-                {h.words}
-              </LogRow>
-            ))}
-          </ol>
-        </section>
+        {!over && (
+          <Button type="button" variant="ghost-destructive" size="sm" disabled={!online} onClick={() => setAsking(true)}>
+            Remove
+          </Button>
+        )}
+      </header>
+      <Card label="Emergency access">
+        <CardRow title="Could open" end={<span className="text-text-secondary">{vaultNames(grant.vaults)}</span>} />
+        <CardRow title="Time to stop it" end={<span className="text-text-secondary">{daysWords(grant.wait_days)}</span>} />
+      </Card>
+      {history.length > 0 && (
+        <CardGroup title="What happened" level={3}>
+          {history.map((h, i) => (
+            <CardRow key={i} title={h.words} detail={<time dateTime={new Date(h.at * 1000).toISOString()}>{rowDate(h.at)}</time>} />
+          ))}
+        </CardGroup>
       )}
       <ConfirmDialog
-        open={asking !== null}
-        onOpenChange={(o) => !o && setAsking(null)}
-        overline={`Emergency access · ${grant.other}`}
-        title={question?.title ?? ""}
-        description={question?.description}
-        confirmLabel={question?.confirm ?? ""}
-        tone={asking?.action === "request" ? "default" : "destructive"}
+        open={asking}
+        onOpenChange={(o) => !o && setAsking(false)}
+        title={`Remove ${grant.other}?`}
+        description={grant.state === "released" ? "They already opened your vaults. Removing them stops new access, and you should change what matters." : "They can no longer ask for your vaults."}
+        confirmLabel="Remove"
+        tone="destructive"
         error={error ?? undefined}
-        onConfirm={async () => {
-          const a = asking
-          if (!a) return
-          await run(a)
-          setAsking(null)
-        }}
+        onConfirm={remove}
       />
     </div>
   )
 }
 
-/** The toast after a step, naming who (brief X2: no full stop). */
-const DONE_WORDS: Record<GrantAction["action"], (g: EmergencyView) => string> = {
-  accept: (g) => `You're ${g.other}'s emergency contact`,
-  decline: (g) => (g.state === "invited" ? `Declined ${g.other}'s request` : `Stepped down for ${g.other}`),
-  request: (g) => `Asked for ${g.other}'s vaults. The wait starts now`,
-  stop: stoppedWords,
-  revoke: (g) => `Ended emergency access for ${g.other}`,
-  open: (g) => `${g.other}'s vaults are open to read, in the sidebar`,
-}
-
-/**
- * Needs-you row 4 (brief X3): someone you named asked for your vaults and
- * the wait runs. EMERGENCY ACCESS // OPENS NOV 20, "{them} asked for your
- * vaults.", REVIEW, which opens the grant; on that grant's own screen the
- * solid action is STOP IT, which stops it at once: taking access away
- * never asks for the gate (D196, D221). No text action. Offline, or while
- * a split view pauses emergency steps, STOP IT would fail, so it waits
- * and REVIEW still opens the grant.
- */
-export function EmergencyRequests({ grants, online, onGrants, onReview, onNotice, onError }: {
-  grants: EmergencyView[]
+/** Someone whose vaults you can ask for: ask, wait, then open. */
+function TheirVaults({ grant, vaults, online, onClose, onGrants, onChanged, onNotice }: {
+  grant: EmergencyView
+  vaults: VaultView[]
   online: boolean
+  onClose: () => void
   onGrants: (grants: EmergencyView[]) => void
-  /** Opens the grant (Sharing → Emergency, its detail). */
-  onReview: (grant: string) => void
+  onChanged: () => void
   onNotice: (text: string) => void
-  onError?: (words: string) => void
 }) {
+  const sharing = useSharingClient()
+  const { go } = usePlaces()
+  const [busy, setBusy] = useState<EmergencyAction | "open" | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const who = grant.other
+  const wait = daysWords(grant.wait_days)
+  const opened = vaults.filter((v) => v.sharing?.kind === "emergency" && v.sharing.owner === who)
+
+  const step = async (action: EmergencyAction | "open") => {
+    setError(null)
+    setBusy(action)
+    try {
+      onGrants(action === "open" ? await sharing.emergencyOpen(grant.grant_id) : await sharing.emergencyStep(grant.grant_id, action))
+      if (action === "open") onChanged()
+      if (action === "withdraw") onNotice(`Taken back. ${who} stays as they were`)
+      return true
+    } catch (e) {
+      setError(describeError(e))
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+  const leave = (
+    <div className="me-auto">
+      <Button type="button" variant="ghost-destructive" disabled={!online || busy !== null} onClick={() => setLeaving(true)}>
+        Stop being their contact
+      </Button>
+    </div>
+  )
+  const done = (variant: "default" | "ghost") => (
+    <Button type="button" variant={variant} onClick={onClose}>
+      Done
+    </Button>
+  )
+
+  const view = {
+    accepted: {
+      title: `${who}'s vaults`,
+      body: <p className="type-body text-text-secondary">{`If ${who} can't get to their vaults, you can ask. They're told right away and have ${wait} to stop it.`}</p>,
+      footer: (
+        <>
+          {leave}
+          <Button type="button" disabled={!online} loading={busy === "request"} onClick={() => void step("request")}>
+            Ask for access
+          </Button>
+        </>
+      ),
+    },
+    requested: {
+      title: `${who}'s vaults`,
+      body: (
+        <Card>
+          <CardRow icon="time" title={grant.release_at ? `Opens ${dayAndTime(grant.release_at)}` : `Opens after ${wait}`} detail={`${who} has been told and can stop it. Lockdown tells you when it opens.`} />
+        </Card>
+      ),
+      footer: (
+        <>
+          <Button type="button" variant="ghost" disabled={!online} loading={busy === "withdraw"} onClick={() => void step("withdraw")}>
+            Take it back
+          </Button>
+          {done("default")}
+        </>
+      ),
+    },
+    ready: {
+      title: `${who}'s vaults`,
+      body: <p className="type-body text-text-secondary">{`The ${wait} ran out, so you can open them. You can read and copy, but not change anything.`}</p>,
+      footer: (
+        <>
+          {leave}
+          <Button type="button" disabled={!online} loading={busy === "open"} onClick={() => void step("open")}>
+            Open their vaults
+          </Button>
+        </>
+      ),
+    },
+    released: {
+      title: `${who}'s vaults are open`,
+      body: (
+        <>
+          {opened.length > 0 && (
+            <Card label="Their vaults">
+              {opened.map((v, i) => (
+                <CardRow
+                  key={v.id}
+                  icon="folder"
+                  title={v.name}
+                  detail={countName(v.items, "item")}
+                  end={
+                    <Button type="button" variant={i === 0 ? "default" : "secondary"} size="sm" aria-label={`Open ${v.name}`} onClick={() => go(vaultPlace(v.id))}>
+                      Open
+                    </Button>
+                  }
+                />
+              ))}
+            </Card>
+          )}
+          <p className="type-body text-text-secondary">They're in your sidebar too. You can read and copy, but not change anything.</p>
+        </>
+      ),
+      footer: done("ghost"),
+    },
+  }[grant.state as "accepted" | "requested" | "ready" | "released"] as { title: string; body: ReactNode; footer: ReactNode } | undefined
+
+  if (!view) return null
   return (
     <>
-      {grants.filter(asksForYours).map((g) => (
-        <EmergencyRequest key={g.grant_id} grant={g} online={online} onGrants={onGrants} onReview={onReview} onNotice={onNotice} onError={onError} />
-      ))}
+      <AdaptiveDialog open={!leaving} onOpenChange={(o) => !o && onClose()} size="form" title={view.title} footer={view.footer}>
+        <div className="flex flex-col gap-4">
+          {view.body}
+          {error && <Refused words={error} />}
+        </div>
+      </AdaptiveDialog>
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={(o) => !o && setLeaving(false)}
+        title={`Stop being ${who}'s contact?`}
+        description="You can no longer ask for their vaults. They can add you again."
+        confirmLabel="Stop"
+        tone="destructive"
+        error={error ?? undefined}
+        onConfirm={async () => {
+          if (!(await step("decline"))) throw new Error("refused")
+          onNotice(`You're no longer ${who}'s emergency contact`)
+          onClose()
+        }}
+      />
     </>
   )
 }
 
-function EmergencyRequest({ grant, online, onGrants, onReview, onNotice, onError }: {
-  grant: EmergencyView
+interface EmergencyRequestsProps {
+  grants: EmergencyView[]
   online: boolean
+  /** On Sharing itself, Stop it is there at once. From another screen, Review comes here first. */
+  here?: boolean
   onGrants: (grants: EmergencyView[]) => void
+  /** Opens the grant (Sharing → Emergency). */
   onReview: (grant: string) => void
   onNotice: (text: string) => void
   onError?: (words: string) => void
-}) {
+}
+
+/**
+ * Needs-you row 4: someone asked for your vaults, or vaults you asked for
+ * can be opened. Stop it stops a request at once: taking access away never
+ * asks for the gate (D196, D221). Offline, or while a split view pauses
+ * emergency steps, Stop it would fail, so Review stands in for it.
+ */
+export function EmergencyRequests({ grants, ...rest }: EmergencyRequestsProps) {
+  const shown = useShownGrant()
+  const [later, setLater] = useState<string[]>([])
+  return (
+    <>
+      {grants.filter(asksForYours).map((g) => (
+        <EmergencyRequest key={g.grant_id} grant={g} {...rest} />
+      ))}
+      {grants
+        .filter((g) => readyForYou(g) && g.grant_id !== shown && !later.includes(g.grant_id))
+        .map((g) => (
+          <EmergencyReady key={g.grant_id} grant={g} onReview={rest.onReview} onLater={() => setLater((l) => [...l, g.grant_id])} />
+        ))}
+    </>
+  )
+}
+
+function EmergencyRequest({ grant, online, here = false, onGrants, onReview, onNotice, onError }: Omit<EmergencyRequestsProps, "grants"> & { grant: EmergencyView }) {
   const sharing = useSharingClient()
-  const shown = useShownGrant() === grant.grant_id
   const [busy, setBusy] = useState(false)
   const entry = useMemo<NeedsYouEntry>(() => {
     const stop = async () => {
@@ -366,22 +412,39 @@ function EmergencyRequest({ grant, online, onGrants, onReview, onNotice, onError
     return {
       id: `emergency:${grant.grant_id}`,
       priority: 4,
-      title: requestTitle(grant),
-      line: requestLine(grant),
-      action: shown && online ? { label: "Stop it", onClick: () => void stop(), busy } : { label: "Review", onClick: () => onReview(grant.grant_id) },
+      ...requestWords(grant),
+      action: here && online ? { label: "Stop it", onClick: () => void stop(), busy } : { label: "Review", onClick: () => onReview(grant.grant_id) },
       shows: "every",
     }
-  }, [grant, shown, online, busy, sharing, onGrants, onNotice, onError, onReview])
+  }, [grant, here, online, busy, sharing, onGrants, onNotice, onError, onReview])
+  useNeedsYouSource(entry)
+  return null
+}
+
+/** The time ran out on vaults you asked for: Lockdown said it would tell you. */
+function EmergencyReady({ grant, onReview, onLater }: { grant: EmergencyView; onReview: (grant: string) => void; onLater: () => void }) {
+  const entry = useMemo<NeedsYouEntry>(
+    () => ({
+      id: `emergency-ready:${grant.grant_id}`,
+      priority: 4,
+      title: "Emergency access",
+      line: `You can open ${grant.other}'s vaults`,
+      hint: `The ${daysWords(grant.wait_days)} ran out and they didn't stop it.`,
+      action: { label: "Review", onClick: () => onReview(grant.grant_id) },
+      textAction: { label: "Not now", onClick: onLater },
+      shows: "every",
+    }),
+    [grant, onReview, onLater],
+  )
   useNeedsYouSource(entry)
   return null
 }
 
 /**
  * Row 4 for every screen: reads the grants at mount and every minute, and
- * registers each request for your vaults. REVIEW goes to Sharing →
- * Emergency and opens the grant. For the shell to mount once beside the
- * request sources (doc 91 §7); Sharing draws `EmergencyRequests` from its
- * own overview meanwhile, so the two must not both be mounted.
+ * registers what waits. Review goes to Sharing → Emergency and opens the
+ * grant. The shell mounts it once, everywhere but on Sharing, which draws
+ * `EmergencyRequests` from its own overview.
  */
 export function EmergencyWatch({ enabled = true, onNotice }: { enabled?: boolean; onNotice: (text: string) => void }) {
   const sharing = useSharingClient()
@@ -423,118 +486,164 @@ export function EmergencyWatch({ enabled = true, onNotice }: { enabled?: boolean
 }
 
 /**
- * ADD EMERGENCY CONTACT (brief S5), a Form: Who (only people whose
- * fingerprint you compared), Waiting period, Which vaults, the caption,
- * and ASK THEM through the gate (an extended "Ask them" on a phone).
+ * "Add an emergency contact": who, how long you have to stop them, and what
+ * they could open. Someone whose codes you never compared is compared first,
+ * because they could open your vaults; here alone that isn't optional. The
+ * yes goes through the gate.
  */
-function AddEmergency({ open, contacts, vaults, onOpenPeople, onClose, onAdded }: {
-  open: boolean
+function AddEmergency({ contacts, vaults, rows, onInvite, onClose, onCompared, onNotice, onAdded }: {
   contacts: ContactView[]
   vaults: VaultView[]
-  onOpenPeople: () => void
+  rows: ItemSummary[]
+  onInvite: () => void
   onClose: () => void
+  /** Codes were compared on the way, so the person is verified now. */
+  onCompared: () => void
+  onNotice: (text: string) => void
   onAdded: (list: EmergencyView[], login: string) => void
 }) {
   const sharing = useSharingClient()
   const gate = useGate()
-  const verified = contacts.filter((c) => c.verified)
-  const own = useMemo(() => vaults.filter((v) => !v.sharing || v.sharing.owned), [vaults])
-  const [picked, setPicked] = useState<string[]>([])
+  const own = vaults.filter((v) => !v.sharing || v.sharing.owned)
+  const [who, setWho] = useState(contacts[0]?.account_id ?? "")
+  const [wait, setWait] = useState("7")
+  const [picked, setPicked] = useState<string[]>(() => own.filter((v) => v.primary).map((v) => v.id))
+  const [comparing, setComparing] = useState(false)
+  const [none, setNone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) setPicked(own.filter((v) => v.primary).map((v) => v.id))
-  }, [open, own])
-  const close = () => {
-    setError(null)
-    onClose()
-  }
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const login = String(data.get("who") ?? "")
-    const days = Number(data.get("wait") ?? 7)
-    if (!login || picked.length === 0) return
+  const contact = contacts.find((c) => c.account_id === who)
+
+  if (!contact)
+    return (
+      <AdaptiveDialog
+        open
+        onOpenChange={(o) => !o && onClose()}
+        size="form"
+        title="Add an emergency contact"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={onInvite}>
+              Invite someone
+            </Button>
+          </>
+        }
+      >
+        <p className="type-body text-text-secondary">Invite someone to Sharing first, then add them here.</p>
+      </AdaptiveDialog>
+    )
+
+  const add = async () => {
     setError(null)
     setBusy(true)
     try {
-      onAdded(await gate.run((g) => sharing.addEmergency(login, days, picked, g)), login)
-    } catch (err) {
-      setError(describeError(err))
+      onAdded(await gate.run((g) => sharing.addEmergency(contact.login, Number(wait), picked, g)), contact.login)
+    } catch (e) {
+      setError(describeError(e))
     } finally {
       setBusy(false)
     }
   }
-  const ready = verified.length > 0
+  const ask = () => {
+    setError(null)
+    if (picked.length === 0) return setNone(true)
+    if (contact.verified) void add()
+    else setComparing(true)
+  }
   return (
-    <ShareLayer
-      open={open}
-      onClose={close}
-      overline="Emergency · add a contact"
-      title="Add emergency contact"
-      footer={
-        <>
-          <Button type="button" variant="ghost" onClick={close}>
-            Cancel
-          </Button>
-          {ready && (
-            <Button type="submit" form="emergency-add" disabled={picked.length === 0} loading={busy}>
+    <>
+      <AdaptiveDialog
+        open={!comparing}
+        onOpenChange={(o) => !o && !busy && onClose()}
+        size="form"
+        closeOnOutsideClick={false}
+        title="Add an emergency contact"
+        footer={
+          <>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" loading={busy} onClick={ask}>
               Ask them
             </Button>
-          )}
-        </>
-      }
-      phoneAction={ready ? <FloatButton label="Ask them" icon="send" kind="primary" size="l" extended type="submit" form="emergency-add" disabled={picked.length === 0 || busy} /> : undefined}
-    >
-      {!ready ? (
-        <EmptyState size="sm" overline="Emergency · nobody compared" title="Compare codes first." body="Only someone whose code you compared can be an emergency contact." actionLabel="Open people" onAction={onOpenPeople} />
-      ) : (
-        <form id="emergency-add" aria-label="Add emergency contact" className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-          <Field>
-            <FieldLabel htmlFor="emergency-who">Who</FieldLabel>
-            <NativeSelect id="emergency-who" name="who" defaultValue={verified[0]?.login}>
-              {verified.map((c) => (
-                <NativeSelectOption key={c.account_id} value={c.login}>
-                  {c.login}
-                </NativeSelectOption>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <Card>
+            <CardRow
+              titleId="emergency-who"
+              title="Who"
+              end={
+                <NativeSelect aria-labelledby="emergency-who" value={who} disabled={busy} onChange={(e) => setWho(e.target.value)}>
+                  {contacts.map((c) => (
+                    <NativeSelectOption key={c.account_id} value={c.account_id}>
+                      {c.login}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              }
+            />
+            <CardRow
+              titleId="emergency-wait"
+              title="Time to stop it"
+              detail="You're told the moment they ask"
+              end={
+                <NativeSelect aria-labelledby="emergency-wait" value={wait} disabled={busy} onChange={(e) => setWait(e.target.value)}>
+                  {WAITS.map((d) => (
+                    <NativeSelectOption key={d} value={String(d)}>
+                      {daysWords(d)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              }
+            />
+          </Card>
+          <div className="flex flex-col gap-2">
+            <CardGroup title="What they could open" level={3}>
+              {own.map((v) => (
+                <label key={v.id} className="flex min-h-12 items-center gap-3 px-4 py-2 type-ui text-text-body hover:bg-state-hover">
+                  <Checkbox
+                    aria-label={v.name}
+                    checked={picked.includes(v.id)}
+                    disabled={busy}
+                    onCheckedChange={(on) => {
+                      setNone(false)
+                      setPicked((p) => (on === true ? [...p, v.id] : p.filter((x) => x !== v.id)))
+                    }}
+                  />
+                  <span className="min-w-0 flex-1">{v.name}</span>
+                  <span className="text-text-secondary">{countName(v.items, "item")}</span>
+                </label>
               ))}
-            </NativeSelect>
-          </Field>
-          <div className="flex flex-col gap-1">
-            <Field>
-              <FieldLabel htmlFor="emergency-wait">Waiting period</FieldLabel>
-              <NativeSelect id="emergency-wait" name="wait" defaultValue="7">
-                {WAITS.map((d) => (
-                  <NativeSelectOption key={d} value={String(d)}>
-                    {daysWords(d)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-            <p className="type-caption text-text-secondary">How long you have to stop it after they ask.</p>
+              <ProtectedItems items={rows.filter((r) => r.crown_jewel && r.vault_id !== undefined && picked.includes(r.vault_id))} />
+            </CardGroup>
+            {none && (
+              <p role="alert" className="flex items-center gap-1 type-caption text-critical-text">
+                <Icon name="warning" size={16} aria-hidden="true" />
+                Pick at least one vault.
+              </p>
+            )}
           </div>
-          <FieldSet>
-            <FieldLegend variant="label">Which vaults</FieldLegend>
-            {own.map((v) => (
-              <Field key={v.id} orientation="horizontal">
-                <Checkbox
-                  id={`emergency-vault-${v.id}`}
-                  checked={picked.includes(v.id)}
-                  onCheckedChange={(on) => setPicked((p) => (on === true ? [...p, v.id] : p.filter((x) => x !== v.id)))}
-                />
-                <FieldLabel htmlFor={`emergency-vault-${v.id}`}>{v.name}</FieldLabel>
-              </Field>
-            ))}
-          </FieldSet>
-          <p className="type-caption text-text-secondary">The vaults you pick are sealed to their key now. The server hands them over only after they ask and the wait runs out.</p>
-          {error && (
-            <p role="alert" className="type-caption text-critical-text">
-              {error}
-            </p>
-          )}
-        </form>
-      )}
-    </ShareLayer>
+          {error && <Refused words={error} />}
+        </div>
+      </AdaptiveDialog>
+      <CompareCodes
+        who={comparing ? contact : null}
+        required
+        description={`${contact.login} could open your vaults, so make sure it's really their device. Check these numbers match, in person or on a call.`}
+        onClose={() => setComparing(false)}
+        onMatch={async (code) => {
+          await sharing.verify(contact.account_id, code)
+          onCompared()
+          setComparing(false)
+          await add()
+        }}
+        onDiffer={() => onNotice(`Not added. Ask ${contact.login} about their device first`)}
+      />
+    </>
   )
 }
-

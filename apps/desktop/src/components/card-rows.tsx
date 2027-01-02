@@ -65,17 +65,24 @@ export function CardRow({ title, detail, lead, icon, needsYou, end, titleId }: C
   )
 }
 
+interface CardLinkProps extends Pick<CardRowProps, "title" | "detail" | "lead"> {
+  onClick: () => void
+  /** What ends the row: a chevron where it goes somewhere, a plus where it adds. */
+  end?: IconName
+  disabled?: boolean
+}
+
 /** A row that is one button and goes somewhere: a chevron ends it. */
-export function CardLink({ title, detail, lead, onClick }: Pick<CardRowProps, "title" | "detail" | "lead"> & { onClick: () => void }) {
+export function CardLink({ title, detail, lead, onClick, end = "chevron--right", disabled }: CardLinkProps) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-start hover:bg-state-hover focus-visible:-outline-offset-2">
+    <button type="button" disabled={disabled} onClick={onClick} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-start enabled:hover:bg-state-hover focus-visible:-outline-offset-2">
       {lead}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="type-ui text-text-body">{title}</span>
         {detail && <span className="type-caption text-text-secondary">{detail}</span>}
       </span>
       <span aria-hidden="true" className="flex shrink-0 text-text-secondary">
-        <Icon name="chevron--right" size={20} />
+        <Icon name={end} size={20} />
       </span>
     </button>
   )

@@ -111,7 +111,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
 
   // Something opened from a tab takes the page, at every width.
   const pushed =
-    ((tab === "people" && person !== null) || (tab === "vaults" && openVault !== null) || (tab === "emergency" && grant !== null) || (tab === "links" && linkOpen))
+    ((tab === "people" && person !== null) || (tab === "vaults" && openVault !== null) || (tab === "emergency" && grant !== null && Boolean(overview?.emergency.some((g) => g.grant_id === grant && g.mine))) || (tab === "links" && linkOpen))
 
   // A REVIEW on needs-you row 4: the Emergency tab, that grant open.
   const review = useCallback(
@@ -128,7 +128,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
     review(wanted)
     wantGrant(null)
   }, [wanted, review])
-  // Which grant is on screen, so row 4's solid action there is STOP IT.
+  // Which grant is on screen, so its own row doesn't also wait.
   const shownGrant = tab === "emergency" ? grant : null
   useEffect(() => {
     setShownGrant(shownGrant)
@@ -221,14 +221,15 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
               onError={setFailed}
             />
           )}
-          {/* Needs-you row 4 (brief X3): a request for your vaults. Until the shell mounts EmergencyWatch for every screen, Sharing registers it. */}
-          <EmergencyRequests grants={overview.emergency} online={overview.online && !overview.paused} onGrants={setGrants} onReview={review} onNotice={onNotice} onError={setFailed} />
+          {/* Needs-you row 4: a request for your vaults. The shell's EmergencyWatch does this on every other screen. */}
+          <EmergencyRequests here grants={overview.emergency} online={overview.online && !overview.paused} onGrants={setGrants} onReview={review} onNotice={onNotice} onError={setFailed} />
           {tab === "links" && <LinksTab online={overview.online} onNotice={onNotice} onDetail={setLinkOpen} />}
           {tab === "emergency" && (
             <EmergencyTab
               grants={overview.emergency}
               contacts={overview.contacts}
               vaults={vaults}
+              rows={rows}
               online={overview.online && !overview.paused}
               offline={!overview.online}
               selected={grant}
@@ -236,7 +237,7 @@ export function SharingView({ section, onSection, vault, rows, onOpenItem, onCha
               onGrants={setGrants}
               onChanged={changed}
               onNotice={onNotice}
-              onOpenPeople={() => pick("people")}
+              onInvite={() => setInviting(true)}
             />
           )}
           <InviteDialog

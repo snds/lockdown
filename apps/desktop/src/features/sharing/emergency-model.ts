@@ -1,135 +1,101 @@
 import { useSyncExternalStore } from "react"
 
-import { countName, fullDateTime } from "@/lib/format"
+import { clockTime, fullDate } from "@/lib/format"
 
-import type { EmergencyState, EmergencyView } from "./sharing-client"
+import type { EmergencyView } from "./sharing-client"
 
 /*
- * Emergency access as brief S5 shows it (doc 91): the word for each state,
- * the line under a grant's row, what each side can do, and which grant is
- * on screen, so needs-you row 4 knows when its solid action is STOP IT.
+ * Emergency access as the approved boards say it (D1072): a line for each
+ * grant, what a request says, and which grant is on screen.
  */
-
-/** The right-hand word of a grant's row (brief S5). */
-export const STATE_WORDS: Record<EmergencyState, string> = {
-  invited: "Invited",
-  accepted: "Accepted",
-  requested: "Asked for access",
-  ready: "Ready",
-  released: "Open",
-  declined: "Declined",
-  revoked: "Ended",
-}
 
 /** `7 days`, `1 day`. */
 export const daysWords = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
-
-/** A row's mono line: `wait 7 days // 2 vaults` (a count with its noun is words: a plain number). */
-export function grantLine(g: EmergencyView): string {
-  // Someone who named you: the vaults are theirs to pick, and none show until they are sealed to you.
-  if (g.vaults.length === 0) return `wait ${daysWords(g.wait_days)}`
-  return `wait ${daysWords(g.wait_days)} · ${countName(g.vaults.length, "vault")}`
-}
 
 /** `Nov 20`, as a needs-you title writes a date ahead (brief X3 row 4). */
 export function monthDay(secs: number): string {
   return new Date(secs * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
-/** `Nov 20, 14:00`, a date and its local time. */
-export const dateTime = (secs: number): string => fullDateTime(secs)
+/** `Jan 8 at 15:20`. */
+export const dayAndTime = (secs: number): string => `${fullDate(secs)} at ${clockTime(secs)}`
 
-/** Someone you named asked for your vaults, and the wait runs: needs-you row 4. */
-export const asksForYours = (g: EmergencyView) => g.mine && g.state === "requested"
-
-/** The needs-you's overline for row 4: `Emergency access · opens Nov 20`. */
-export function requestTitle(g: EmergencyView): string {
-  return g.release_at ? `Emergency access · opens ${monthDay(g.release_at)}` : "Emergency access · asked"
+/** `Personal`, `Personal and Family`, `Personal, Family and Work`. */
+export function vaultNames(names: string[]): string {
+  if (names.length < 2) return names[0] ?? "Your vaults"
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 }
 
-/** Row 4's line. */
-export const requestLine = (g: EmergencyView) => `${g.other} asked for your vaults.`
+/**
+ * The grants a list shows: what still stands, and someone who said no until
+ * they are asked again. One that either side ended is over.
+ */
+export function shownGrants(grants: EmergencyView[], mine: boolean): EmergencyView[] {
+  const stands = (g: EmergencyView) => g.state !== "declined" && g.state !== "revoked"
+  const side = grants.filter((g) => g.mine === mine)
+  return side.filter((g, i) => stands(g) || (mine && g.state === "declined" && !side.some((o, j) => o.other === g.other && (stands(o) || (o.state === "declined" && j > i)))))
+}
+
+/** The line under someone who can ask for your vaults. */
+export function contactLine(g: EmergencyView): string {
+  switch (g.state) {
+    case "invited":
+      return "Hasn't answered yet"
+    case "requested":
+      return `Asked to open your vaults${g.release_at ? `. They open ${dayAndTime(g.release_at)}` : ""}`
+    case "ready":
+      return "Can open your vaults now"
+    case "released":
+      return "Opened your vaults"
+    case "declined":
+      return "Said no, or stepped down"
+    default:
+      return `${vaultNames(g.vaults)}. You get ${daysWords(g.wait_days)} to stop it`
+  }
+}
+
+/** The line under someone whose vaults you can ask for. */
+export function theirLine(g: EmergencyView): string {
+  switch (g.state) {
+    case "invited":
+      return `You could ask for their vaults. They'd get ${daysWords(g.wait_days)} to stop it`
+    case "requested":
+      return g.release_at ? `Opens ${dayAndTime(g.release_at)}` : "You asked"
+    case "ready":
+      return "Ready to open"
+    case "released":
+      return "Open to you"
+    default:
+      return `They get ${daysWords(g.wait_days)} to stop it`
+  }
+}
+
+/** Someone asked for your vaults, and you can still stop it: the wait runs, or ran out with nothing opened yet. */
+export const asksForYours = (g: EmergencyView) => g.mine && (g.state === "requested" || g.state === "ready")
+
+/** You asked for someone's vaults and can open them now. */
+export const readyForYou = (g: EmergencyView) => !g.mine && g.state === "ready"
+
+/** What a request says: `title` is the phone strip's short line, `hint` what happens if nobody stops it. */
+export function requestWords(g: EmergencyView): { title: string; line: string; hint: string } {
+  if (g.state === "ready") return { title: "Emergency access", line: `${g.other} can open your vaults now`, hint: `The ${daysWords(g.wait_days)} ran out. You can still stop it.` }
+  const opens = g.vaults.length === 1 ? "opens" : "open"
+  return {
+    title: g.release_at ? `Opens ${dayAndTime(g.release_at)}` : "Emergency access",
+    line: `${g.other} asked to open your vaults`,
+    hint: `${vaultNames(g.vaults)} ${opens} to them ${g.release_at ? `on ${dayAndTime(g.release_at)}` : "after the wait"}, unless you stop it.`,
+  }
+}
 
 /** The toast once a request is stopped. */
 export const stoppedWords = (g: EmergencyView) => `Stopped. ${g.other} can ask again later`
 
-/** What a grant's detail says about where it stands, one line, or null. */
-export function standingLine(g: EmergencyView): string | null {
-  if (g.mine) {
-    switch (g.state) {
-      case "invited":
-        return `Waiting for ${g.other} to agree.`
-      case "accepted":
-        return `${g.other} can ask for your vaults. You'd have ${daysWords(g.wait_days)} to stop it.`
-      case "requested":
-        return g.release_at ? `They open your vaults ${dateTime(g.release_at)} unless you stop it.` : "They asked for your vaults. Stop it if you didn't expect this."
-      case "ready":
-        return "The wait ran out. They can open your vaults now."
-      case "released":
-        return "They opened your vaults."
-      case "declined":
-        return `${g.other} said no or stepped down.`
-      case "revoked":
-        return "You ended this."
-    }
-  }
-  switch (g.state) {
-    case "invited":
-      return `${g.other} named you an emergency contact.`
-    case "accepted":
-      return `You can ask for their vaults. ${g.other} has ${daysWords(g.wait_days)} to stop it.`
-    case "requested":
-      return g.release_at ? `It opens ${dateTime(g.release_at)}.` : "You asked. It opens after the wait."
-    case "ready":
-      return "The wait ran out. You can open their vaults now."
-    case "released":
-      return "You can read their vaults, in the sidebar."
-    case "declined":
-      return "You stepped down."
-    case "revoked":
-      return `${g.other} ended this.`
-  }
-}
-
-/** One thing a person can do with a grant, and how loud it is (brief S5's table). */
-export interface GrantAction {
-  action: "accept" | "decline" | "request" | "stop" | "revoke" | "open"
-  label: string
-  /** primary: the detail's one solid; secondary; text; critical: a critical text button. */
-  emphasis: "primary" | "secondary" | "text" | "critical"
-  /** Asks a Question first. */
-  asks?: boolean
-}
-
-/**
- * What each side can do by the grant's state, as the server allows it.
- * STOP IT on a request is the needs-you's solid action (row 4), so it is
- * not repeated in the detail; it acts at once, with no gate and no
- * Question (D196, D221). Ending asks first; nothing here takes the gate.
- */
-export function grantActions(g: EmergencyView): GrantAction[] {
-  if (g.state === "declined" || g.state === "revoked") return []
-  const end: GrantAction = { action: "revoke", label: "End it", emphasis: "critical", asks: true }
-  if (g.mine) {
-    if (g.state === "ready") return [{ action: "stop", label: "Stop it", emphasis: "secondary" }, end]
-    return [end]
-  }
-  const stepDown: GrantAction = { action: "decline", label: "Step down", emphasis: "text", asks: true }
-  switch (g.state) {
-    case "invited":
-      return [
-        { action: "accept", label: "Accept", emphasis: "primary" },
-        { action: "decline", label: "Decline", emphasis: "text" },
-      ]
-    case "accepted":
-      return [{ action: "request", label: "Ask for access", emphasis: "secondary", asks: true }, stepDown]
-    case "requested":
-      return [stepDown]
-    case "ready":
-      return [{ action: "open", label: "Open their vaults", emphasis: "primary" }]
-    default:
-      return []
-  }
+/** What stays out of emergency access, of the protected items in the vaults picked; null when there are none. */
+export function stayOutLine(all: number, included: number): string | null {
+  if (all === 0) return null
+  const out = all - included
+  if (out === 0) return all === 1 ? "1 protected item is included" : `${all} protected items are included`
+  return out === 1 ? "1 protected item stays out" : `${out} protected items stay out`
 }
 
 // --- which grant is open, and which one a REVIEW asked for ------------------------

@@ -973,6 +973,8 @@ pub enum EmergencyAction {
     Decline,
     /// The contact asks for access; the waiting period starts.
     Request,
+    /// The contact takes a waiting request back; they stay the contact.
+    Withdraw,
     /// The owner stops a waiting request.
     Stop,
     /// The owner ends the grant.
@@ -986,6 +988,7 @@ impl EmergencyAction {
             Self::Accept => "accept",
             Self::Decline => "decline",
             Self::Request => "request",
+            Self::Withdraw => "withdraw",
             Self::Stop => "stop",
             Self::Revoke => "revoke",
         }
@@ -997,6 +1000,7 @@ impl EmergencyAction {
             Self::Accept,
             Self::Decline,
             Self::Request,
+            Self::Withdraw,
             Self::Stop,
             Self::Revoke,
         ]
@@ -1587,6 +1591,11 @@ mod tests {
         assert!(step.verify(&alice.key.verifying_key()).is_err());
         assert_eq!(EmergencyAction::parse("stop"), Some(EmergencyAction::Stop));
         assert!(EmergencyAction::Revoke.by_owner() && !EmergencyAction::Request.by_owner());
+        assert_eq!(
+            EmergencyAction::parse("withdraw"),
+            Some(EmergencyAction::Withdraw)
+        );
+        assert!(!EmergencyAction::Withdraw.by_owner());
     }
 
     #[test]

@@ -159,7 +159,7 @@ export interface SharingOverview {
   key_changes?: KeyChangeView[]
 }
 
-export type EmergencyAction = "accept" | "decline" | "request" | "stop" | "revoke"
+export type EmergencyAction = "accept" | "decline" | "request" | "withdraw" | "stop" | "revoke"
 
 /**
  * Sharing, households and emergency access (src-tauri/src/sharing.rs),
@@ -273,55 +273,6 @@ export const RIGHT_NAMES: Record<Access, string> = {
   view: "Can view",
   edit: "Can edit",
   manage: "Can manage",
-}
-
-/** What the person reads about an emergency grant's state. */
-export function emergencyWords(e: EmergencyView): string {
-  switch (e.state) {
-    case "invited":
-      return e.mine ? `Waiting for ${e.other} to agree.` : `${e.other} named you an emergency contact.`
-    case "accepted":
-      return e.mine ? `${e.other} can ask for access; you'd have ${e.wait_days} days to stop it.` : `You can ask for access; ${e.other} has ${e.wait_days} days to stop it.`
-    case "requested":
-      return e.mine ? `${e.other} asked for access. Stop it if you didn't expect this.` : `You asked for access; it opens after the wait unless ${e.other} stops it.`
-    case "ready":
-      return e.mine ? `${e.other}'s wait ran out; they can open your vaults now.` : "The wait ran out; you can open the vaults now."
-    case "released":
-      return e.mine ? `${e.other} opened your vaults.` : "You can read these vaults."
-    case "declined":
-      return e.mine ? `${e.other} said no or stepped down.` : "You stepped down."
-    case "revoked":
-      return e.mine ? "You ended this." : `${e.other} ended this.`
-  }
-}
-
-/** What each side can do next, by the grant's state (the server holds the same rules). */
-export function emergencyActions(g: EmergencyView): Array<{ action: EmergencyAction | "open"; label: string; destructive?: boolean }> {
-  if (g.state === "declined" || g.state === "revoked") return []
-  if (g.mine) {
-    const out: Array<{ action: EmergencyAction | "open"; label: string; destructive?: boolean }> = []
-    if (g.state === "requested" || g.state === "ready") out.push({ action: "stop", label: "Stop it" })
-    out.push({ action: "revoke", label: "End this", destructive: true })
-    return out
-  }
-  switch (g.state) {
-    case "invited":
-      return [
-        { action: "accept", label: "Agree" },
-        { action: "decline", label: "Say no", destructive: true },
-      ]
-    case "accepted":
-      return [
-        { action: "request", label: "Ask for access" },
-        { action: "decline", label: "Step down", destructive: true },
-      ]
-    case "requested":
-      return [{ action: "decline", label: "Step down", destructive: true }]
-    case "ready":
-      return [{ action: "open", label: "Open the vaults" }]
-    default:
-      return []
-  }
 }
 
 /** UTF-8 bytes of some text, as the commands take them. */
